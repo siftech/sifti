@@ -1,0 +1,180 @@
+/* sifti.css: served by Dash to any app importing sifti.dash (sifti's _css_dist).
+   Every selector is scoped to a sifti- class, and sets no colors, so the theme
+   (and an app's own CSS) stays in charge of the look. */
+
+/* A model's reasoning, above a chat entry's reply: quieter than the reply,
+   set off by a rule, opened and closed by its label. */
+.sifti-chat-thinking-label {
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.sifti-chat-thinking-text {
+  margin-top: 4px;
+  padding-left: 8px;
+  border-left: 2px solid currentColor;
+  font-size: 12.5px;
+  opacity: 0.75;
+}
+.sifti-chat-thinking-text > :first-child {
+  margin-top: 0;
+}
+.sifti-chat-thinking-text > :last-child {
+  margin-bottom: 0;
+}
+
+/* Chat entries: Markdown keeps its spacing between paragraphs, but not
+   above the first or below the last, which makes cards look loose. */
+.sifti-chat-markdown > :first-child {
+  margin-top: 0;
+}
+
+.sifti-chat-markdown > :last-child {
+  margin-bottom: 0;
+}
+
+.sifti-chat-markdown p,
+.sifti-chat-markdown ul,
+.sifti-chat-markdown ol {
+  margin: 0.35em 0;
+}
+
+.sifti-chat-markdown pre {
+  margin: 0.4em 0;
+  padding: 0.5em 0.65em;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+/* A chat history scrolls; its entries (and anything else in it) keep their
+   full height rather than being squeezed to fit. */
+/* ChatHistory(h="fill"): the panel takes its container's remaining height
+   (the container: a flex column with a height), its body and the list grow
+   with it, and the list scrolls within. */
+.sifti-chat-fill {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sifti-chat-fill > div:last-child {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sifti-chat-fill .sifti-chat-history {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sifti-chat-history > * {
+  flex-shrink: 0;
+}
+
+/* A hidden panel stays hidden, even when it sets its own display (a flex
+   row, say), which would otherwise override the hidden attribute. */
+.sifti-panel[hidden] {
+  display: none !important;
+}
+
+/* Progress logs: compact steps (Mantine spaces timeline items generously,
+   which suits a few milestones but not a log of many steps). */
+.sifti-progress-timeline .mantine-Timeline-item:not(:first-of-type) {
+  margin-top: 8px;
+}
+
+/* Status lists (sifti.status): each row's mark is its marker, colored, with
+   no bullet beside it; the text wraps under itself, not under the mark. A
+   registered status's color is set on its mark directly. */
+.sifti-status-list {
+  margin: 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.sifti-status-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 1px 0;
+}
+.sifti-status-mark {
+  flex: none;
+  width: 1.1em;
+  text-align: center;
+  color: var(--mantine-color-dimmed, #868e96);
+}
+.sifti-status-passed .sifti-status-mark {
+  color: var(--mantine-color-green-7, #2f9e44);
+}
+.sifti-status-failed .sifti-status-mark {
+  color: var(--mantine-color-red-7, #c92a2a);
+}
+.sifti-status-text {
+  min-width: 0;
+}
+.sifti-status-detail {
+  color: var(--mantine-color-dimmed, #868e96);
+}
+.sifti-status-text code,
+.sifti-status-detail code {
+  font-size: 0.95em;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--mantine-color-default-hover, rgba(0, 0, 0, 0.05));
+}
+.sifti-status-empty {
+  color: var(--mantine-color-dimmed, #868e96);
+}
+
+/* Collapsible panels (Panel(collapsible=True)): a native <details>, its title
+   row the <summary>, with a chevron at the right that turns when open, as
+   Mantine's Accordion does. The browser's own marker is hidden. */
+.sifti-panel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 4px;
+  user-select: none;
+}
+.sifti-panel-toggle::-webkit-details-marker {
+  display: none;
+}
+.sifti-panel-toggle::marker {
+  content: "";
+}
+.sifti-panel-toggle:hover {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.sifti-panel-toggle:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.sifti-panel-collapsible[open] > .sifti-panel-toggle {
+  margin-bottom: var(--sifti-panel-gap, 6px);
+}
+/* A chevron drawn with two borders: pointing down when closed, up when
+   open; in the text's own color, so it suits light and dark themes. */
+.sifti-panel-chevron {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 3px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.7;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.sifti-panel-collapsible[open] > .sifti-panel-toggle > .sifti-panel-chevron {
+  margin: 3px 4px 0;
+  transform: rotate(-135deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sifti-panel-chevron {
+    transition: none;
+  }
+}

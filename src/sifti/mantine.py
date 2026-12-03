@@ -1,0 +1,528 @@
+"""Optional Mantine extras, for apps that already use dash-mantine-components.
+
+The core wrappers in `sifti.dash` don't need Mantine. Install these with
+`pip install 'sifti[mantine]'`. Since dash-mantine-components 0.14, every Mantine
+component must sit inside a `dmc.MantineProvider` in the app layout.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Any
+
+from ._optional import require
+from .theme import Theme, current_theme
+
+dmc = require("dash_mantine_components", extra="mantine")
+# Imported now, not when an icon is first drawn: Dash sends a component
+# library's code to the browser only if it was imported before the page was
+# served, so an icon first made in a callback (a notification's, say) would
+# otherwise reach a browser that can't draw it.
+iconify = require("dash_iconify", extra="mantine")
+
+
+def Alert(
+    message: Any,
+    *,
+    title: str | None = None,
+    c: str = "blue",
+    h: int | str | None = None,
+    w: int | str | None = None,
+    id: str | dict[str, Any] | None = None,
+    theme: Theme | None = None,
+) -> Any:
+    """A Mantine alert. `c` is the alert's Mantine accent color ("red", "yellow")."""
+    app = current_theme(theme).app
+    alert_arguments: dict[str, Any] = {
+        "title": title,
+        # Mantine also has a style prop named `c` meaning *text* color; ours maps
+        # to `color` so `c` keeps one meaning across sifti.
+        "color": c,
+        "style": {"fontFamily": app.font_family},
+    }
+    for dimension, value in (("h", h), ("w", w)):
+        if value is not None:
+            alert_arguments[dimension] = value
+    if id is not None:
+        alert_arguments["id"] = id
+    return dmc.Alert(message, **alert_arguments)
+
+
+# ------------------------------------------------------------------ icons
+
+
+def Icon(icon: str, **props: Any) -> Any:
+    """An icon by its Iconify name ("tabler:info-circle"), as
+    dash_iconify.DashIconify, so apps needn't import it themselves. Other
+    keyword arguments (width, color, ...) pass through."""
+    return iconify.DashIconify(icon=icon, **props)
+
+
+# ---------------------------------------------------------------- nuggets
+
+# "nugget" is each chip itself: every nugget has one, whatever pieces it has.
+NUGGET_PIECES = ("nugget", "check", "info", "delete")
+
+
+def Nuggets(
+    id: str,
+    data: Sequence[Mapping[str, Any]],
+    *,
+    name_key: str = "name",
+    info: bool = True,
+    checkbox: bool = True,
+    checked: bool | Collection[str] = True,
+    delete: bool = False,
+    shadow: str | int = "xs",
+    label: str | None = None,
+    description: str | None = None,
+    sort: bool = True,
+    p: int = 5,
+    ps: int = 3,
+    pe: int = 3,
+    bg: str | None = None,
+    check_color: str | None = None,
+    info_icon: str = "tabler:info-circle",
+    delete_icon: str = "tabler:trash-x",
+    theme: Theme | None = None,
+    **panel_options: Any,
+) -> Any:
+    """A group of nuggets: small rounded chips, one per item of `data`, each
+    with an optional checkbox, its name (or the item's own "children"), and
+    optional info and delete icons. An item's "color" fills its chip.
+
+    info, checkbox, and delete are the group's defaults; an item's own
+    "info", "checkbox", or "delete" key overrides them for that nugget:
+    {"name": "nato", "info": False} has no info icon.
+
+    Each piece's id is {"type": id, "index": position, "name": name,
+    "piece": "check" | "info" | "delete"}, and each chip's own the same with
+    "piece": "nugget": callbacks match them with nugget_pattern(id, piece),
+    and read them with nugget_names, checked_nuggets, and clicked_nugget.
+    Names are the stable key (positions follow the sorted order);
+    non-ASCII names are encoded, as next_id does (from_id decodes).
+
+    checked: True or False for every checkbox, or the names to start
+    checked. Colors default to the theme's. label, description, and other
+    keyword arguments go to the surrounding Panel.
+    """
+    from .dash import Panel
+    from .ids import id_values_safe
+
+    app = current_theme(theme).app
+    items = list(data)
+    if sort:
+        items.sort(key=lambda item: str(item[name_key]).casefold())
+    starts_checked = (
+        (lambda name: checked) if isinstance(checked, bool) else checked.__contains__
+    )
+
+    def piece_id(index: int, name: str, piece: str) -> dict[str, Any]:
+        return id_values_safe(
+            {"type": id, "index": index, "name": name, "piece": piece},
+        )
+
+    def icon_button(index: int, name: str, piece: str, icon: str, color: str) -> Any:
+        return dmc.ActionIcon(
+            Icon(icon),
+            id=piece_id(index, name, piece),
+            variant="subtle",
+            color=color,
+            size="xs",
+            radius="md",
+            p=0,
+            m=0,
+        )
+
+    nuggets = []
+    for index, item in enumerate(items):
+        name = str(item[name_key])
+        parts: list[Any] = []
+        # The group's settings, unless the item says otherwise.
+        has_checkbox = item.get("checkbox", checkbox)
+        has_info = item.get("info", info)
+        has_delete = item.get("delete", delete)
+        if has_checkbox:
+            parts.append(
+                dmc.Checkbox(
+                    id=piece_id(index, name, "check"),
+                    color=check_color or app.marks,
+                    variant="light",
+                    size=14,
+                    radius="md",
+                    checked=bool(starts_checked(name)),
+                ),
+            )
+        if item.get("children"):
+            children = item["children"]
+            many = isinstance(children, (list, tuple))
+            parts += list(children) if many else [children]
+        else:
+            parts.append(dmc.Text(name, size="xs"))
+        if has_info:
+            parts.append(icon_button(index, name, "info", info_icon, app.heading))
+        if has_delete:
+            parts.append(icon_button(index, name, "delete", delete_icon, app.text))
+        nuggets.append(
+            dmc.Paper(
+                dmc.Group(
+                    parts,
+                    gap=3,
+                    justify="center",
+                    align="center",
+                    wrap="nowrap",
+                ),
+                radius="lg",
+                ps=ps,
+                pe=pe,
+                pt=1,
+                pb=1,
+                m=0,
+                shadow=shadow,
+                bg=item.get("color", app.surface),
+                withBorder=True,
+                id=piece_id(index, name, "nugget"),  # every nugget findable
+            ),
+        )
+    tray = dmc.Paper(
+        dmc.Group(nuggets, gap=p),
+        radius="sm",
+        bg=bg or current_theme(theme).neutral,
+        shadow="none",
+        p=p,
+        withBorder=True,
+    )
+    return Panel(
+        tray,
+        title=label,
+        description=description,
+        theme=theme,
+        **panel_options,
+    )
+
+
+def nugget_pattern(id: str, piece: str = "check") -> dict[str, Any]:
+    """The pattern matching every nugget's `piece` in the group `id`, for a
+    callback's Input or State:
+
+        State(nugget_pattern("topic_nugget", "check"), "checked")
+        Input(nugget_pattern("topic_nugget", "delete"), "n_clicks")
+    """
+    from dash import ALL
+
+    if piece not in NUGGET_PIECES:
+        raise ValueError(f"nugget pieces are {', '.join(NUGGET_PIECES)}; got {piece!r}")
+    return {"type": id, "index": ALL, "name": ALL, "piece": piece}
+
+
+def nugget_names(id: str, *, grouping: Any = None) -> list[str]:
+    """The names of every nugget in the group, in display order, from the
+    callback context: the callback needs
+    State(nugget_pattern(id, "nugget"), "id")."""
+    from .dash import context_entries
+    from .ids import from_id
+
+    entries = context_entries(grouping=grouping, type=id, piece="nugget")
+    ordered = sorted(entries, key=lambda entry: entry["id"].get("index", 0))
+    return list(dict.fromkeys(from_id(entry["id"]["name"]) for entry in ordered))
+
+
+def checked_nuggets(id: str, *, grouping: Any = None) -> list[str]:
+    """The names of the group's checked nuggets, from the callback context:
+    the callback needs State(nugget_pattern(id, "check"), "checked")."""
+    from .dash import context_entries
+    from .ids import from_id
+
+    entries = context_entries(grouping=grouping, prop="checked", type=id, piece="check")
+    return [from_id(entry["id"]["name"]) for entry in entries if entry["value"]]
+
+
+def clicked_nugget(
+    id: str,
+    piece: str = "delete",
+    *,
+    triggered: Any = None,
+) -> str | None:
+    """The name of the nugget whose `piece` ("delete" or "info") triggered
+    the callback, or None: another input did, or nothing was clicked (Dash
+    can fire as nuggets are first drawn, with no clicks)."""
+    import dash
+
+    from .ids import from_id
+
+    fired = dash.ctx.triggered if triggered is None else triggered
+    for event in fired or []:
+        raw_id = event.get("prop_id", "").rsplit(".", 1)[0]
+        try:
+            component = json.loads(raw_id)
+        except ValueError:
+            continue  # a plain string id: not a nugget
+        is_nugget = (
+            isinstance(component, dict)
+            and component.get("type") == id
+            and component.get("piece") == piece
+        )
+        if is_nugget and event.get("value"):
+            return from_id(component["name"])
+    return None
+
+
+# ---------------------------------------------------------------- progress
+
+PROGRESS_BAR = "sifti-progress-bar"
+PROGRESS_TIMELINE = "sifti-progress-timeline"
+
+
+@dataclass(frozen=True)
+class ProgressIds:
+    """A progress panel's ids, from its name: the bar and the timeline."""
+
+    bar: dict[str, str]
+    timeline: dict[str, str]
+
+
+def progress_ids(name: str) -> ProgressIds:
+    """The ids of ProgressPanel(name), for callbacks."""
+    from .ids import id_values_safe
+
+    key = id_values_safe({"name": name})["name"]  # non-ASCII encoded
+    return ProgressIds(
+        bar={"type": PROGRESS_BAR, "name": key},
+        timeline={"type": PROGRESS_TIMELINE, "name": key},
+    )
+
+
+def ProgressPanel(
+    name: str,
+    *,
+    log_height: int | str = 600,
+    bar_size: str = "lg",
+    theme: Theme | None = None,
+    **panel_options: Any,
+) -> Any:
+    """A long task's progress: a bar, and a scrolling timeline of its steps
+    (when each started, how long it took, and a loader on the running one),
+    in a Panel (panel_options: title, h, w, affix=, hidden=, ...).
+
+    Fill it from a background callback: progress=progress_outputs(name),
+    running=progress_running(name) (clearing it as each run starts), and
+    log = progress_log(set_progress) inside it.
+    """
+    from .dash import Panel
+
+    ids = progress_ids(name)
+    app = current_theme(theme).app
+    log = dmc.ScrollArea(
+        dmc.Timeline(
+            [],
+            id=ids.timeline,
+            active=-1,
+            bulletSize=20,
+            lineWidth=2,
+            className=PROGRESS_TIMELINE,  # compact spacing (sifti.css)
+        ),
+        h=log_height,
+        type="always",
+        offsetScrollbars=True,
+        style={
+            "border": f"1px solid {app.border}",
+            "borderRadius": "4px",
+            "padding": "12px",
+        },
+    )
+    bar = dmc.Progress(id=ids.bar, value=0, size=bar_size, radius="md", w="100%")
+    return Panel([bar, log], arrange="stack", **panel_options)
+
+
+def progress_outputs(name: str) -> list[Any]:
+    """A background callback's progress= outputs for ProgressPanel(name): the
+    timeline's items and active step, and the bar's value."""
+    from dash import Output
+
+    ids = progress_ids(name)
+    return [
+        Output(ids.timeline, "children"),
+        Output(ids.timeline, "active"),
+        Output(ids.bar, "value"),
+    ]
+
+
+def progress_running(name: str) -> list[tuple[Any, Any, Any]]:
+    """A background callback's running= entries clearing ProgressPanel(name)
+    as each run starts, and leaving its final timeline in place after:
+
+        running=[(Output("go", "loading"), True, False), *progress_running(name)]
+
+    Without them, a rerun's first moments show the previous run's steps,
+    which the new run's updates can then appear mixed with."""
+    from dash import Output, no_update
+
+    ids = progress_ids(name)
+    return [
+        (Output(ids.timeline, "children"), [], no_update),
+        (Output(ids.timeline, "active"), -1, no_update),
+        (Output(ids.bar, "value"), 0, no_update),
+    ]
+
+
+def progress_log(set_progress: Any, *, interval: float = 0.25) -> Any:
+    """A ProgressLog showing itself through a background callback's
+    set_progress (with progress=progress_outputs(name))."""
+    from .progress import ProgressLog
+
+    return ProgressLog(
+        on_change=lambda state: set_progress(progress_items(state)),
+        interval=interval,
+    )
+
+
+PROGRESS_STEP = "sifti-progress-step"  # timeline items' id type
+
+
+def progress_items(state: Any) -> tuple[list[Any], int, int]:
+    """A log's state as the panel's outputs: timeline items (a check and a
+    duration for each ended step, a loader on the running one), the
+    timeline's active position (its line colored through the ended steps),
+    and the bar's percent."""
+    from .i18n import format_number, tr
+
+    items = []
+    for position, step in enumerate(state.steps):
+        when = step.started.strftime("%H:%M:%S")
+        if position == state.active:
+            bullet: Any = dmc.Loader(size=14, type="oval")
+        else:
+            bullet = Icon("akar-icons:circle-check-fill", width=16)
+        if step.seconds is not None and step.ended != step.started:
+            seconds = format_number(step.seconds, decimals=2)
+            when = tr("{time}; {seconds} s", time=when, seconds=seconds)
+        items.append(
+            dmc.TimelineItem(
+                dmc.Text(f"[{when}]", size="xs", c="dimmed"),
+                title=dmc.Text(step.message, size="xs", fw=500),
+                bullet=bullet,
+                # Keyed by run, step, and whether it has ended: an item drawn
+                # once isn't reliably redrawn when its content changes, so a
+                # new run's items, and a step that has just ended, are drawn
+                # afresh (else a step shown running keeps its loader and never
+                # shows its duration, and a rerun's items can show an old run's).
+                id={
+                    "type": PROGRESS_STEP,
+                    "run": state.run,
+                    "step": position,
+                    "ended": step.ended is not None,
+                },
+            ),
+        )
+    ended = sum(1 for step in state.steps if step.ended is not None)
+    return items, ended - 1, state.percent
+
+
+# The chat and rings live in their own modules, re-exported here, so apps'
+# imports from sifti.mantine keep working.
+from .chat import (  # noqa: E402  (at the end: sifti.chat imports Icon from here)
+    ATTACHMENT_OUTPUTS,
+    CHAT_ACTION,
+    CHAT_FILE_REMOVE,
+    CHAT_FILES,
+    CHAT_TEXT,
+    CHAT_TINT_SOFTEN,
+    CHAT_TRAY,
+    CHAT_UPLOAD,
+    SIDE_ACTIONS,
+    ChatAction,
+    ChatEntry,
+    ChatHistory,
+    ChatInput,
+    ChatInputIds,
+    ChatSpeaker,
+    StreamedReply,
+    _attachments_callback,
+    append_chat,
+    attachment_cards,
+    attachment_tray,
+    chat_input_ids,
+    chat_part_id,
+    chat_time,
+    chat_tint,
+    clicked_action,
+    stream_reply,
+    updated_attachments,
+)
+from .rings import (  # noqa: E402
+    BAND_NAMES,
+    CHARACTER_WIDTH,
+    CONFIDENCE_BANDS,
+    CONFIDENCE_QUINTILES,
+    ICD203_CONFIDENCE_BANDS,
+    ICD203_LIKELIHOOD_BANDS,
+    LIKELIHOOD_TERMS,
+    SMALLEST_VISIBLE,
+    Bands,
+    ConfidenceRing,
+    LikelihoodRing,
+    ScoreRing,
+    band_of,
+)
+
+__all__ = [
+    "BAND_NAMES",
+    "ATTACHMENT_OUTPUTS",
+    "Alert",
+    "Bands",
+    "CHARACTER_WIDTH",
+    "CHAT_ACTION",
+    "CHAT_FILES",
+    "CHAT_FILE_REMOVE",
+    "CHAT_TEXT",
+    "CHAT_TINT_SOFTEN",
+    "CHAT_TRAY",
+    "CHAT_UPLOAD",
+    "CONFIDENCE_BANDS",
+    "CONFIDENCE_QUINTILES",
+    "ChatAction",
+    "ChatEntry",
+    "ChatHistory",
+    "ChatInput",
+    "ChatInputIds",
+    "ChatSpeaker",
+    "ConfidenceRing",
+    "ICD203_CONFIDENCE_BANDS",
+    "ICD203_LIKELIHOOD_BANDS",
+    "Icon",
+    "LIKELIHOOD_TERMS",
+    "LikelihoodRing",
+    "NUGGET_PIECES",
+    "Nuggets",
+    "PROGRESS_BAR",
+    "PROGRESS_TIMELINE",
+    "ProgressIds",
+    "ProgressPanel",
+    "SIDE_ACTIONS",
+    "SMALLEST_VISIBLE",
+    "ScoreRing",
+    "StreamedReply",
+    "_attachments_callback",
+    "append_chat",
+    "attachment_cards",
+    "attachment_tray",
+    "band_of",
+    "chat_input_ids",
+    "chat_part_id",
+    "chat_time",
+    "chat_tint",
+    "checked_nuggets",
+    "clicked_action",
+    "clicked_nugget",
+    "nugget_names",
+    "nugget_pattern",
+    "progress_ids",
+    "progress_items",
+    "progress_log",
+    "progress_outputs",
+    "progress_running",
+    "stream_reply",
+    "updated_attachments",
+]

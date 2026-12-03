@@ -1,0 +1,49 @@
+# Format, lint, and tests on every push and pull request (the same
+# `poe check` as locally), the browser tests in headless Chromium, and the
+# tests again with Mantine Components 2.x, which sifti also supports.
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install "poetry>=2.2"
+      - run: poetry install --all-extras
+      - run: poetry run poe check
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "poetry>=2.2"
+      - run: poetry install --all-extras
+      - run: poetry run playwright install --with-deps chromium
+      - run: poetry run poe test-browser
+
+  mantine-2:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "poetry>=2.2"
+      - run: poetry install --all-extras
+      - run: poetry run pip install "dash-mantine-components>=2.8,<3"
+      - run: poetry run poe test

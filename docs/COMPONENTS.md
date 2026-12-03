@@ -1,0 +1,712 @@
+# Components
+
+sifti's Dash components: panels and their layouts, Mantine controls, and chat.
+
+## Layout and controls
+
+**Sections and properties:** a `Panel` with a `title` (and `description`) is a
+section, in pages, sidebars, and dialogs alike; `PropVals` lists properties,
+each a muted label with its value (text as small chips, components as they are):
+
+```python
+Panel(
+    PropVals({"Model": model, "Tools": tool_names, "Status": badge}, layout="list"),
+    title="Settings",
+    size="sm",
+)
+```
+
+`layout="inline"` wraps properties side by side, divided by thin rules;
+`"stacked"` puts labels and values in two aligned columns; `"list"` puts each
+label above its value, one per row, for narrow sidebars. `PropVal(label,
+value)` is one of them, for placing by hand.
+
+**Code:** `CodeView(code, language)` shows code with syntax highlighting (json,
+xml, python, markdown, and the rest highlight.js knows), scrolling past
+`max_height` (400 pixels by default; `None` for no limit), with a Copy button,
+fixed in the corner as the code scrolls, that copies `code` exactly as given,
+never a rendering of it. Its highlighting follows the page's light or dark
+theme. To show other code from a callback, return a new `CodeView` into its
+container.
+
+```python
+CodeView(json.dumps(request, indent=2), "json", max_height=320)
+```
+
+**Folding:** `collapsible=True` folds a panel under its title row, which
+toggles it (with the keyboard too), a chevron at its right. `expanded` is how
+it starts; collapsed, only the title row shows, or with
+`collapsed_layout="full"` its description too. Give it an `id` and the
+reader's choice survives redraws for the tab's session, so a live log's
+entries stay as the reader left them while the log refreshes. A `title` can be
+components, laid out as one row:
+
+```python
+Panel(code_box, title="Workflow code", collapsible=True, expanded=False)
+Panel(
+    entry_details,
+    title=[html.Span(stamp), html.B(name), html.Span(summary)],
+    collapsible=True,
+    expanded=False,
+    id={"type": "log-entry", "index": number},  # remembered across redraws
+)
+```
+
+**Rows and stacks:** any `Panel` can lay its children out as a flex row or
+column, with the panel's title, frame, and spacing around them:
+
+```python
+Panel(children, arrange="row", spacing="lg")      # FlexRow
+Panel(children, arrange="stack", spacing="sm")    # FlexStack
+Panel(children, arrange="row", wrap=True, align_items="center", justify="space-between")
+```
+
+`spacing` is the gap between children ("xs" to "xl", pixels, or CSS); `gap`
+stays the space below the title. Rows don't wrap unless `wrap=True`.
+
+`size="xs"` to `"xl"` scales a panel's title and description together, on
+Mantine's scale for an InputWrapper's label and description (xs: 12 and 10
+pixels, up to xl: 20 and 18), so panels beside Mantine inputs of the same size
+match them. Without it, titles take the theme's heading size.
+
+**Showing and hiding:** `display=` sets a panel's CSS display ("block",
+"none", "flex", ...) when it's built. To hide a panel while keeping its content
+(and the state in it) for callbacks, use `hidden=True`, and toggle it from a
+callback with `Output(panel_id, "hidden")`, returning True or False. That
+changes nothing else, whereas `Output(panel_id, "style")` would replace the
+panel's whole style (margins, size, padding). Hidden always wins, even over a
+panel's own `display`. Panels carry the class `sifti-panel`, alongside any
+`className` you give them.
+
+**Floating panels:** `affix=True` (or a dict of options) floats a panel over the
+page, opened and closed by a button pinned to a corner (Mantine's Affix and
+Popover; needs `sifti[mantine]`). Every sifti component built on `Panel` (and a domain's, like psymon's)
+takes it too, so a chat can float as one piece:
+
+```python
+Panel(
+    [ChatHistory("chat", h=400), ChatInput("inquiry", actions)],
+    affix={"label": "Chat", "icon": "tabler:messages", "w": 520},
+)
+```
+
+Options: `label`, `icon`, `color`, `variant` (the button); `opened` (open at
+first; default True); `position` (the button's corner, CSS offsets; default
+`{"bottom": 20, "left": 20}`); `side` (where the panel opens from the button;
+default "right"); `w` (the floating panel's width); `id` (the popover's, for
+`Output(id, "opened")`); `z_index`. The panel stays mounted while closed, so
+callbacks and its contents survive; it stays open while the user works
+elsewhere on the page, and closes on Escape.
+
+**Mantine controls** (`sifti.mantine`, `pip install 'sifti[mantine]'`):
+
+- `Icon("tabler:info-circle", width=16)`: an Iconify icon, without importing
+  dash-iconify yourself.
+- `Nuggets(id, data, ...)`: small chips, one per item, with an optional
+  checkbox, info icon, and delete icon; an item's `color` fills its chip, and
+  its `children` replace its name. Sorted by name unless `sort=False`;
+  `checked=` is True, False, or the names to start checked. `info`,
+  `checkbox`, and `delete` are the group's defaults; an item's own `"info"`,
+  `"checkbox"`, or `"delete"` key overrides them for that nugget.
+
+Each nugget piece's id is `{"type": id, "index": position, "name": name,
+"piece": "check" | "info" | "delete"}`, and each chip's own the same with
+`"piece": "nugget"`, so every nugget is findable whatever pieces it has; names
+are encoded like `next_id`'s. With `State(nugget_pattern(id, "nugget"), "id")`
+in a callback, `nugget_names(id)` lists every nugget, in display order. In
+callbacks:
+
+```python
+from sifti.mantine import checked_nuggets, clicked_nugget, nugget_pattern
+
+@callback(
+    Output("results", "children"),
+    Input(nugget_pattern("topic_nugget", "delete"), "n_clicks"),
+    State(nugget_pattern("topic_nugget", "check"), "checked"),
+)
+def topics_changed(clicks, checks):
+    removed = clicked_nugget("topic_nugget")  # a name, or None
+    chosen = checked_nuggets("topic_nugget")  # names checked now, decoded
+    ...
+```
+
+`clicked_nugget` returns None when nothing was actually clicked, as when
+Dash fires while nuggets are first drawn. For anything else in the callback
+context, `context_entries(type=..., piece=...)` (`sifti.dash`) gives
+matching inputs and states as `{id, property, value}` dicts.
+
+## Chat
+
+Compact message cards and a history to hold them (`sifti.mantine`):
+
+```python
+from sifti.mantine import ChatEntry, ChatHistory, ChatSpeaker, Icon, append_chat
+
+YOU = ChatSpeaker(name="you", align="right")
+CLAUDE = ChatSpeaker(name="Claude", color="#7c3aed", subtitle="assistant")
+
+layout = ChatHistory("chat", [ChatEntry("How can I help?", speaker=CLAUDE)], h=500)
+
+
+@callback(Output("chat", "children"), Input("send", "n_clicks"), State("prompt", "value"))
+def sent(clicks, prompt):
+    reply = ask_the_model(prompt)
+    return append_chat(  # only the new entries travel, not the conversation
+        ChatEntry(prompt, speaker=YOU),
+        ChatEntry(reply, speaker=CLAUDE, actions=[Icon("tabler:copy")]),
+    )
+```
+
+- **`ChatSpeaker`** holds one participant's look: name, avatar image (initials
+  without one), color (the header's tint and name), side, and subtitle.
+- **`ChatEntry(content, speaker=...)`**: Markdown (or `markdown=False` for text
+  as written, or components). `subtitle=` overrides the speaker's for one entry;
+  `actions=` sits at the header's right end; `footer=` below the message; `id=`
+  for callbacks; other keyword arguments reach the card. `w` is its widest (85%
+  by default), on its speaker's side.
+  - **`time=`** (a datetime, date, or ISO text) shows at the header's right as
+    an HTML `<time>` with the class `sifti-chat-time` (style it there), the
+    full date and time on hover. `time_format=`: `"time"` (hour and minute, the
+    default), `"datetime"` or `"date"` in the user's locale, a strftime pattern,
+    or a function of the datetime. `chat_time(moment, time_format)` makes the
+    same element anywhere.
+  - **`footer_bleed=True`** lets the footer reach the card's edges and rounded
+    corners, with no padding around it (it keeps any padding of its own), for
+    tinted footers. Footers carry the class `sifti-chat-footer`.
+  - **No content** (`ChatEntry(footer=..., speaker=...)`) means no body: just
+    the title bar and the footer, for events like "You approved
+    `post_summary`", whose substance is a footer card.
+  - **`thinking=`** shows a model's reasoning in a section above the reply,
+    closed until opened (`thinking_open=True` opens it), quieter than the
+    reply, labeled "Thought for 12 s" with `thinking_seconds=`, else
+    "Thinking". It's HTML's own collapsible `<details>`, so opening it needs
+    no callback; its classes are `sifti-chat-thinking`, `-label`, and `-text`.
+- **`ChatHistory(id, entries, h=...)`**: the id is on the list itself, so
+  `Output(id, "children")` with `append_chat(...)` adds entries; `h` scrolls it.
+  It keeps the newest entry in view (including a reply growing as it streams
+  in) while the reader is at the bottom; scrolling up to reread pauses that,
+  and scrolling back down resumes it. `autoscroll="always"` follows
+  regardless; `autoscroll=False` never scrolls by itself. This runs in the
+  browser (`sifti.js`, served with `sifti.css`), with no callbacks.
+
+### Chat input
+
+```python
+from sifti.attachments import attachment_bytes, mark_sent
+from sifti.mantine import (
+    ChatAction, ChatEntry, ChatInput, append_chat, chat_input_ids, clicked_action,
+)
+
+inquiry = ChatInput(
+    "inquiry",
+    [
+        ChatAction("send", "Submit Inquiry", icon="tabler:send", primary=True),
+        ChatAction("discuss", "Discuss", icon="tabler:messages"),
+    ],
+    attach=True,
+    accept="image/*,.pdf",
+)
+ids = chat_input_ids("inquiry")
+
+
+@callback(
+    Output("chat", "children"),
+    Output(ids.text, "value"),
+    Output(ids.files, "data", allow_duplicate=True),
+    Output(ids.tray, "children", allow_duplicate=True),
+    Input(ids.actions(), "n_clicks"),
+    State(ids.text, "value"),
+    State(ids.files, "data"),
+    prevent_initial_call=True,
+)
+def asked(clicks, prompt, files):
+    action = clicked_action("inquiry")  # "send" or "discuss", or None
+    if action is None or not (prompt or "").strip():
+        prevent_update()
+    attached = [file for file in files or [] if "error" not in file]
+    mark_sent(attached)  # a sent message refers to them: kept if the tray changes
+    contents = [(file, attachment_bytes(file)) for file in attached]
+    reply = ask_the_model(prompt, contents, mode=action)
+    sent = ChatEntry(prompt, speaker=YOU, attachments=attached)  # shown with it
+    # The new entries; then an empty text box, files, and tray.
+    return append_chat(sent, ChatEntry(reply, speaker=CLAUDE)), "", [], []
+```
+
+- **`ChatAction(key, label, icon=, color=, variant=, primary=)`**: one button;
+  without a label, a compact icon button. Ctrl+Enter (⌘+Enter) presses the
+  primary one; plain Enter adds a line.
+- **`actions_layout`**: `"side"` (a column beside the text box), `"below"` (a
+  row beneath it), `"group"` (joined as one button group beneath it, for
+  actions that are alternatives, like Discuss, Propose, Revise, and Stop), or
+  `"auto"` (beside for up to two actions, below for more). Every layout keeps
+  each action's id, color, variant, and icon, and Ctrl+Enter (⌘+Enter) still
+  presses the primary action. In a group, an icon-only action joins as a
+  button, and the attachment paperclip stays outside the group, to its left.
+- **`actions_justify`**: where the actions sit beneath the text box, in the
+  `"below"` and `"group"` layouts: `"start"`, `"center"`, or `"end"` (the
+  default). With `attach=True`, the paperclip sits at the left either way.
+- **`attach=True`** adds a paperclip; attached files show as removable chips
+  in a tray. sifti manages them itself (a callback it registers when
+  `sifti.mantine` is imported); your callback reads `State(ids.files, "data")`
+  and clears the files and tray after sending, as above. See "Attachments".
+- **Ids** come from `chat_input_ids(name)`: `text`, `files`, `upload`, `tray`,
+  `action(key)`, and `actions()` for all of them at once.
+
+### Attachments
+
+Files stay on the server; the browser holds small, signed records. On
+upload, each file is written to an attachment store, keyed by its SHA-256,
+and the chat input's files become:
+
+```python
+{"id": "ni:///sha-256;...", "name": "report.pdf", "size": 48213,
+ "type": "application/pdf", "sig": "...", "preview": "data:image/png;..."}
+# "preview": images only (a small PNG, made with Pillow, which the mantine
+# extra brings; without it, cards show an icon for the file's type)
+```
+
+so a file crosses the network once, when uploaded, not with every callback.
+
+| Function (`sifti.attachments`) | What it does |
+|---|---|
+| `attachment_bytes(record)` | the file's bytes, after checking the record's signature |
+| `mark_sent(records)` | keep these files: a sent message refers to them |
+| `discard(record)` | delete the file, unless a sent message refers to it |
+| `configure_attachments(store=, secret_key=, max_size=, scope=)` | where files go, and how records are signed |
+| `FolderStore(folder, expire_after=86400)` | the default store: files in a folder |
+| `digest(data)` | bytes' id, `ni:///sha-256;...` (RFC 6920) |
+
+- **Records are signed** with the server's secret key, since they come back
+  from the browser: `attachment_bytes` refuses anything unsigned or altered,
+  so a file can't be read by guessing or copying its hash. For per-user
+  isolation, give a **scope**, a function naming whose attachments these are
+  (`configure_attachments(scope=lambda: current_user_id())`): a record then
+  verifies only in the scope it was signed for, so one copied from someone
+  else's page is refused.
+- **The size limit is enforced on the server** (`max_size`, default 25 MB per
+  file), whatever the browser allowed. A file over it, or unreadable, is
+  stored nowhere and shows in the tray in red, saying why; such entries carry
+  an `"error"` and no `"id"`, so filter them out before sending (as above).
+- **Removing a file from the tray deletes it,** unless a sent message refers
+  to it (`mark_sent`); an upload replacing a file of the same name does too.
+- **Files expire** a day after their last use in the default `FolderStore`
+  (`expire_after`, in seconds), sent or not: for keeping attachments longer,
+  configure a store of your own. Expired files make `attachment_bytes` raise
+  `AttachmentError` ("no longer stored").
+- **`sifti.server` sets this up:** `mount_dash` uses a `FolderStore` under
+  `cache_dir` and the server's secret key (`attachment_store=` and
+  `attachment_max_size=` change that).
+- **Background callbacks** run in other processes, which find the default
+  store's folder and the key in the environment (`SIFTI_ATTACHMENTS_DIR`,
+  `SIFTI_ATTACHMENTS_KEY`), set when it's configured. A store of your own must
+  be configured in those processes too.
+- **Any store** provides `put(data) -> id`, `get(id) -> bytes`, `delete(id)`,
+  `keep(id)`, and `kept(id)` (the `AttachmentStore` protocol), so an app's own
+  content-addressed store fits directly.
+- **`ChatEntry(..., attachments=records)`** shows what a message carried, as
+  small cards (name, size, type, and a thumbnail for images);
+  `attachment_cards(records)` makes the same cards for use elsewhere.
+
+## Status lists
+
+Rows each marked by how they stand, the mark colored and standing as the row's
+marker (no bullet), with `names` in the text shown as code: a check's results,
+what was claimed against what was found, a run's summary (`sifti.status`;
+needs only Dash).
+
+```python
+from sifti.status import StatusItem, StatusList, register_status
+
+StatusList([
+    StatusItem("certified: the payback is computed", "passed"),
+    StatusItem("`production_kwh`: its unit isn't kWh", "failed", detail="found MWh"),
+    StatusItem("value: 9,100 kWh/year"),         # neutral: what something is
+])
+StatusList.from_lines(["✓ done", "✗ `x`: failed", "· note"])   # marked lines
+
+Panel(StatusList(items, empty="Nothing to check."), title="Checks")
+```
+
+- **Statuses:** `passed` (✓), `failed` (✗), and `neutral` (·, for what
+  something is rather than how it went). `register_status(name, mark=,
+  color=, label=)` adds one, or changes one, for the whole app:
+  `register_status("warning", mark="!", color="var(--mantine-color-orange-6)")`.
+  Built-in statuses take their colors from sifti.css, following Mantine's
+  light and dark themes; a registered color is applied to the mark directly.
+- **Rows:** `StatusItem(text, status="neutral", detail=None)`. Text in
+  backticks becomes code, without the backticks (an unpaired backtick stays
+  text); text can also be a component. A `detail` follows the text, dimmed.
+- **Empty:** `StatusList([])` is `None`, drawing nothing (a `Panel` around it
+  shows just its title); `empty="..."` says something instead.
+- **Layout:** the mark sits apart, so a long row wraps under its text, and rows
+  align on their first line. Marks are labeled with their status for screen
+  readers. Other keyword arguments (`id`, `style`) reach the list; classes
+  are `sifti-status-list`, `-row`, `-mark`, `-text`, `-detail`, and
+  `sifti-status-{status}`.
+- **`with_code(text)`** is the backtick rule on its own: text and code
+  elements, for drawing elsewhere.
+
+## Markdown and math
+
+sifti draws Markdown with its own `Markdown` (`sifti.dash`): Dash's
+`dcc.Markdown`, plus math and a safety net for amounts of money. sifti's chat
+uses it for each entry's message and reasoning; apps can use it anywhere.
+
+```python
+from sifti.dash import Markdown, configure_markdown
+
+configure_markdown(math=True, escape_currency=True)  # once, at startup
+
+Markdown("Payback: $$\\frac{C - R}{V - M}$$, with C at $21,000.")
+ChatEntry(reply, speaker=ARCHITECT, math=True)        # or per entry
+```
+
+- **Math** (`math=True`) renders LaTeX through MathJax: `$...$` inline,
+  `$$...$$` displayed. Off unless asked, per call or app-wide.
+- **The dollar-sign hazard:** with math on, `$...$` is inline math, so a reply
+  mentioning two amounts ("$21,000 ... $5,000") would have its dollar signs
+  paired into one garbled formula. Writers can escape them (`\$21,000`), and
+  `escape_currency=True` does it for them: each `$` directly before a digit is
+  escaped, except one already escaped, or inside code (fenced blocks, inline
+  spans) or displayed math (`$$...$$`). It's a separate switch because it can
+  misfire on inline math that starts with a digit (`$2x + 1$` would show as
+  text); an app whose text has money and no such math should turn it on.
+- **Defaults:** `configure_markdown(math=..., escape_currency=...)` sets both
+  app-wide; `None` in any call means the app's default. Set them before
+  building layouts. See [APP-SETUP.md](APP-SETUP.md).
+- **Streaming:** math is a property of the entry's Markdown, set when the
+  pending entry is created (`ChatEntry(..., id=..., pending=True, math=True)`),
+  so `stream_reply` needs only `escape_currency` (applied to what it shows,
+  never to the `StreamedReply` it returns). A formula arriving mid-stream shows
+  as raw text until its closing `$$` arrives, then renders.
+- **`escape_currency(text)`** is the safety net on its own, for text drawn
+  elsewhere. Never apply it to text that must stay verbatim (quotations checked
+  against their sources, say).
+- **`CodeView` never renders math:** in code, `$` is a dollar sign.
+
+## Score rings
+
+A ring filled to a 0-to-1 value, in a scale's color at that value, the rest in
+a quiet gray: 0.1 is a sliver, 0.5 half, 1 a full circle. Light (no Plotly),
+so dozens fit on a page, in tables and cards.
+
+```python
+from sifti.mantine import ConfidenceRing, ScoreRing
+from sifti.theme import COLORBLIND_SAFE_SCALE
+
+ScoreRing(0.73)                                   # "73%", on a blue scale
+ConfidenceRing(0.73)                              # "Moderately high", red to green,
+                                                  # "Confidence: 73% (Moderately high)" on hover
+ConfidenceRing(0.73, scale=COLORBLIND_SAFE_SCALE) # readable for everyone
+```
+
+**Three densities,** by `label`, with the number in the form `number` says:
+
+```python
+ConfidenceRing(0.73, label="number", number="plain", size=32)  # a bold "73"
+ConfidenceRing(0.73, label="both", size=96)    # "73%", "Moderately high" beneath
+ConfidenceRing(0.73, label="full", size=160)   # "Confidence", "73%", "Moderately high"
+```
+
+Every line is fitted to the room inside its ring, and numbers never break
+across lines; for the tightest spaces, `number="plain"` drops the "%". The
+middle form leaves out the name, for rings under a title that already
+says it. The number is always the largest, boldest line; the band and the name
+are set lighter, and every line scales with the ring, never below a legible
+size. `number`: `"percent"` (73%), `"plain"` (73, no "%"), or `"value"` (0.73).
+The tooltip always gives the exact percent and band.
+
+```python
+ScoreRing(
+    value,                 # 0 to 1 (clipped); None: an empty ring, labeled "–"
+    *,
+    scale=None,            # (position, color) stops; default DEFAULT_SCALE
+    label="number",        # "number", "band", "both", "full", None, text,
+                           # a component, or a function of the value
+    number="percent",      # "percent" (73%), "plain" (73), or "value" (0.73)
+    bands=None,            # for "band", "both", "full": (upper bound, name) pairs
+    decimals=None,         # default 0, or 2 for "value"
+    size=80,               # pixels
+    thickness=None,        # pixels; default a tenth of size (at least 3)
+    round_caps=True,
+    empty_color=None,      # the unfilled part; default: the theme's grid gray
+    tooltip=None,          # text, or True: "Score: 73%" (with name=, "Coverage: 73%")
+    name=None,
+    **props,               # id, and anything Mantine's RingProgress takes
+)
+ConfidenceRing(value, *, scale=CONFIDENCE_SCALE, bands=CONFIDENCE_BANDS,
+               label="band", tooltip=True, name="Confidence", **options)
+LikelihoodRing(value, *, terms="chance", scale=CONFIDENCE_SCALE,
+               label="band", tooltip=True, name="Likelihood", **options)
+```
+
+**Confidence and likelihood follow ICD 203** (Analytic Standards), which
+treats them as different judgments:
+
+- **Confidence** (in a judgment's basis: its logic, evidence, and sources) is
+  labeled with the directive's levels, **Low, Moderate, High**
+  (`CONFIDENCE_BANDS`, also `ICD203_CONFIDENCE_BANDS`). Confidence stays
+  continuous underneath, and its 0-100 readout is available
+  (`label="both", number="plain"` shows "73" with "High"). The cutoffs between
+  the levels, equal thirds, are **sifti's choice, not doctrine's**: the
+  directive names the levels without percentages. `CONFIDENCE_QUINTILES` gives
+  sifti's finer steps (Low, Moderately low, Moderate, Moderately high, High).
+- **Likelihood** (of an event, or of a hypothesis being true) uses the
+  directive's **seven bands at its fixed cutoffs**: 5, 20, 45, 55, 80, and 95%
+  (`LIKELIHOOD_TERMS`, `ICD203_LIKELIHOOD_BANDS`), in either row of its terms,
+  `terms="chance"` ("Almost no chance", "Very unlikely", "Unlikely", "Roughly
+  even chance", "Likely", "Very likely", "Almost certain") or
+  `terms="probability"` ("Remote", "Highly improbable", "Improbable",
+  "Roughly even odds", "Probable", "Highly probable", "Nearly certain"). The
+  directive asks products not to mix the rows.
+- **One color scale for both:** `CONFIDENCE_SCALE`, so a refuted hypothesis
+  sits in red, roughly even chance at the amber middle, and a supported one in
+  green, as low and high confidence do.
+- **The directive's sentence rule** (no confidence level and degree of
+  likelihood in one sentence) is for the text an app writes, which sifti
+  doesn't: keep the two rings, and their words, apart.
+
+Bands include their lower bound (0.05 is "Very unlikely"; two thirds is
+"High"), and their names are translated. `band_of(value, bands)` gives a
+value's band name, for use elsewhere (with `CONFIDENCE_BANDS` by default).
+- **A tiny value stays visible:** anything above 0 draws at least a sliver
+  (its label still tells the true value), so "almost none" and "none" don't
+  look the same.
+- **Scales** (`sifti.theme`): `DEFAULT_SCALE` (light to deep blue, for scores
+  with no good or bad end), `CONFIDENCE_SCALE` (crimson, staying red until
+  0.25, then through orange to amber at 0.5, green from 0.65, deepening to
+  pine), and `COLORBLIND_SAFE_SCALE` (orange, sand, blue). Red and green look alike with
+  the most common color blindness, about one man in twelve; the labels keep a
+  ring readable regardless, and the safe scale makes the colors readable too.
+  Any list of `(position, color)` stops is a scale.
+- **`color_at(value, scale)`** gives the color itself, to color other things
+  to match (a table cell, a badge). It blends in OKLab, a perceptual color
+  space, so steps look even, and midway between red and green is a clean
+  yellow rather than plain RGB mixing's olive.
+
+## Notifications
+
+Brief messages in a corner of the page (`sifti.notifications`), sent from any
+callback:
+
+```python
+from sifti.notifications import NotificationCenter, notify, error, success
+
+layout = [NotificationCenter(), ...]  # once; sifti.server's default layout has it
+
+
+@callback(Output("result", "children"), Input("save", "n_clicks"))
+def save(clicks):
+    try:
+        written = store(...)
+    except OSError as problem:
+        notify(error(str(problem), title="Not saved"))
+        raise PreventUpdate
+    notify(success(f"Saved {written} rows."))
+    return ...
+```
+
+`notify` uses Dash's `set_props`, so a callback needn't declare an output for
+it, and background callbacks can notify too. The builders return plain
+dictionaries, so `Output("sifti-notifications", "sendNotifications")` with a
+list of them works as well.
+
+| | |
+|---|---|
+| `NotificationCenter(id="sifti-notifications", position="bottom-right", limit=5, **props)` | where notifications appear (one per layout); more than `limit` wait their turn |
+| `success`, `info`, `warning`, `error` (`message, **options`) | a notification of that kind |
+| `progress(message, id=...)` | a spinner, staying until updated |
+| `update(id, message=None, kind=None, **options)` | change one already shown; with `kind=`, that kind's look |
+| `notification(message, kind="info", **options)` | any kind, by name |
+| `notify(*notifications, container=...)` | show them (a plain string is an info notification) |
+| `hide_notifications(*ids)`, `clear_notifications(queued_only=False)` | close by id, or all |
+| `register_kind(name, color=, icon=, auto_close=, loading=)` | change a kind, or add one, for the whole app |
+
+**Options** for any notification: `title`, `id` (to update or hide it later;
+default, a new one), `color`, `icon` (an Iconify name, a component, or `False`
+for none), `auto_close` (milliseconds, or `False` to stay until closed),
+`position` (a corner or edge, overriding the center's), `loading`, and anything
+else Mantine's notification takes (`withCloseButton`, `radius`, `className`).
+
+**Kinds:** `success` (green, 3 seconds), `info` (blue, 4 seconds), `warning`
+(orange, 6 seconds), `error` (red, staying until closed, since errors deserve
+reading), and `progress` (a spinner, staying until updated). Options given to
+one notification win over its kind; `register_kind` changes the defaults:
+
+```python
+register_kind("success", auto_close=2000)                    # quicker, app-wide
+register_kind("audit", color="grape", icon="tabler:shield-check")  # a new kind
+```
+
+**Long work** can show progress, then its outcome, in the same place:
+
+```python
+notify(progress("Exporting 12,000 documents...", id="export"))
+...
+notify(update("export", "Exported.", kind="success"))
+```
+
+Built on Mantine Components' `NotificationContainer` (2.0 and later), which
+replaced its older `NotificationProvider` and `Notification` components.
+
+## Progress
+
+A long task's steps and how much of it is done, the same way on every page:
+a bar, and a scrolling timeline of steps (when each started, how long it took,
+and a loader on the running one).
+
+```python
+from sifti.mantine import (
+    ProgressPanel,
+    progress_log,
+    progress_outputs,
+    progress_running,
+)
+
+ProgressPanel("analysis", title="Progress / Log", log_height=600)  # a Panel
+
+@callback(
+    Output("results", "children"),
+    Input("run", "n_clicks"),
+    background=True,
+    progress=progress_outputs("analysis"),  # timeline items, active step, bar
+    running=progress_running("analysis"),  # cleared as each run starts
+)
+def run(set_progress, clicks):
+    log = progress_log(set_progress)
+    log.step(f"Loading {len(documents):,} documents")
+    space = claim_space(claims, embeddings, texts, progress=log.part(0.2, 0.9))
+    log.finish("Done")
+```
+
+**`sifti.progress.ProgressLog`** has no Dash dependency (it works in scripts
+and notebooks, with any `on_change`):
+
+- `step(message, fraction=None)` starts a step, ending the one before (its
+  duration is kept); `update(fraction)` moves the bar within a step.
+- Fractions are absolute, 0 to 1 of the whole, and never move backwards, so a
+  repeated or late report can't throw the total off.
+- `part(start, end)` gives a sub-task a `progress(message, fraction)` callable
+  mapped onto that slice: `cluster` and `claim_space` take one, reporting
+  messages like "Clustering 1,234 points (HDBSCAN, leaf)" (capitalized, with
+  their numbers, translated).
+- `counting(message, start, end)` does the same for batch clients that count
+  instead (`progress(done, total)`: agreement, DSR, embeddings, chat batches),
+  as one step, with `{total}` in the message filled in:
+  `client.score(texts, claims, progress=log.counting("Scoring {total} pairs",
+  0.6, 0.9))`.
+- `finish(message=None)` ends everything at 100%.
+- Updates are throttled (`interval=0.25` seconds), since each is a round trip
+  to the browser; new steps and the finish are always sent at once.
+
+`ProgressPanel` takes `Panel`'s options (`title`, `h`, `w`, `affix=`,
+`hidden=`, ...), plus `log_height` (the timeline's scrolling height) and
+`bar_size`. Its ids come from `progress_ids(name)`.
+
+### Pinning the input at the bottom
+
+`ChatHistory(..., h="fill")` takes whatever height its container has left
+and scrolls within it, so the input stays at the bottom however long the
+conversation grows. The container must be a flex column with a height:
+
+```python
+dmc.Stack(
+    [
+        ChatHistory("chat", h="fill"),  # the rest of the height, scrolling
+        ChatInput("inquiry", actions, actions_layout="group", actions_justify="center"),
+    ],
+    h="100vh",  # or the height of whatever holds the chat
+    gap="sm",
+)
+```
+
+### Streaming replies
+
+A reply shown as it arrives, with a Stop button. Two callbacks: a quick one
+puts the user's message and a waiting reply on the page at once, and a
+background one streams the model's text into that reply.
+
+```python
+from dash import ALL, Input, Output, State, callback, dcc
+from sifti.mantine import (
+    ChatAction, ChatEntry, ChatHistory, ChatInput, append_chat,
+    chat_input_ids, stream_reply,
+)
+
+ids = chat_input_ids("inquiry")
+layout = [
+    ChatHistory("chat", h=500),
+    ChatInput(
+        "inquiry",
+        [
+            ChatAction("send", "Send", icon="tabler:send", primary=True),
+            ChatAction("stop", "Stop", icon="tabler:player-stop", variant="light"),
+        ],
+    ),
+    dcc.Store(id="request"),
+]
+
+
+@callback(  # 1. at once: the message, and a reply waiting for its text
+    Output("chat", "children", allow_duplicate=True),
+    Output(ids.text, "value"),
+    Output("request", "data"),
+    Input(ids.action("send"), "n_clicks"),  # Send only: Stop cancels, below
+    State(ids.text, "value"),
+    prevent_initial_call=True,
+)
+def sent(clicks, prompt):
+    if not (prompt or "").strip():
+        prevent_update()
+    reply_id = {"type": "reply", "index": clicks}
+    entries = append_chat(
+        ChatEntry(prompt, speaker=YOU),
+        ChatEntry("", speaker=CLAUDE, id=reply_id, pending=True),
+    )
+    return entries, "", {"prompt": prompt, "reply_id": reply_id}
+
+
+@callback(  # 2. in the background: the reply, streamed into its entry
+    Output("request", "clear_data"),
+    Input("request", "data"),
+    background=True,
+    cancel=[Input(ids.action("stop"), "n_clicks")],  # Stop ends it midway
+    running=[  # while it runs: Stop on, Send off
+        (Output(ids.action("send"), "disabled"), True, False),
+        (Output(ids.action("stop"), "disabled"), False, True),
+    ],
+    prevent_initial_call=True,
+)
+def answered(request):
+    if not request:
+        prevent_update()
+    messages = [{"role": "user", "content": request["prompt"]}]
+    reply = stream_reply(request["reply_id"], llm.stream(messages))
+    # reply.text: the whole reply, for the conversation's history;
+    # reply.details: the stream's closing details (finish reason, token usage).
+    return True
+```
+
+- **`ChatEntry(..., id=..., pending=True)`** shows a small loader where the
+  reply will appear. With an id, the entry's text and loader get ids of their
+  own (`chat_part_id(entry_id, "text")`, and `"pending"`), which
+  `stream_reply` updates.
+- **`stream_reply(entry_id, chunks, interval=0.25)`** takes text pieces as
+  strings or remmi's `("text", piece)` events, hides the loader when the first
+  text arrives, updates the text (as Markdown) at most every `interval`
+  seconds, since each update is a round trip to the browser, and always sends
+  the whole text at the end. It returns a `StreamedReply`: `.text`,
+  `.details` from remmi's closing `("done", ...)` event, and `.thinking`.
+- **Reasoning streams too:** remmi's `("thinking", piece)` events (from a
+  thinking model) fill the pending entry's reasoning section as they arrive,
+  labeled "Thinking…"; once the reply begins, the label becomes "Thought for
+  12 s". The section stays closed unless the reader opens it, so the reply
+  reads first.
+- **Stop** cancels the background callback; the text shown so far stays on
+  the page. (Within the last `interval`, a little more text may have arrived
+  than was shown.)
+- **The history follows the reply** as it grows (`ChatHistory`'s autoscroll),
+  unless the reader has scrolled up to reread.
+- Each update resends the text so far, since Markdown only renders whole (a
+  table or code block makes sense only complete), which is why updates are
+  throttled rather than sent per piece.

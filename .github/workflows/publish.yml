@@ -1,0 +1,44 @@
+# Publish to PyPI when a version tag (v0.16.0) is pushed, as `poe release`
+# makes them. PyPI's trusted publishing: PyPI trusts this workflow, in this
+# repository, in the "pypi" environment, so no token is stored anywhere.
+# Set up once on PyPI (the project's Publishing settings, or "pending
+# publishers" before its first release): owner siftech, repository sifti,
+# workflow publish.yml, environment pypi.
+name: Publish
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "poetry>=2.2" twine
+      - name: The tag names pyproject.toml's version
+        run: test "v$(poetry version -s)" = "$GITHUB_REF_NAME"
+      - run: poetry build
+      - name: The wheel holds what sifti needs
+        run: python tools/check_dist.py dist
+      - run: twine check --strict dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write  # trusted publishing
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

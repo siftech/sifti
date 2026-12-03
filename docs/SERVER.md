@@ -1,0 +1,288 @@
+# Server
+
+Apps built on sifti run as one web server: FastAPI hosting the Dash app,
+run by uvicorn. `sifti.server` sets it up the way sifti's components need,
+safely by default. `pip install 'sifti[server]'`.
+
+```python
+from pathlib import Path
+
+from pydantic_settings import SettingsConfigDict
+from sifti.server import ServerSettings, create_server, mount_dash, run
+
+APP_DIR = Path(__file__).parent
+
+
+class Settings(ServerSettings):  # the server's fields, plus the app's own
+    model_config = SettingsConfigDict(env_prefix="myapp_", cli_parse_args=True)
+
+    title: str = "My App"
+    service_url: str = "http://localhost:9000"
+
+
+settings = Settings()
+
+
+def create_app():
+    server = create_server(settings=settings, status={"version": VERSION})
+    # API routes go here, before Dash is mounted at "/" (see Routes).
+    mount_dash(server, settings=settings, root=APP_DIR)  # assets/, pages/: from here
+    return server
+
+
+if __name__ == "__main__":
+    run("app:create_app", settings=settings)
+```
+
+The helpers return an ordinary FastAPI server and Dash app, so anything they
+don't cover is done afterward, as usual.
+
+## Running a server
+
+Three ways, all serving the same app factory (`create_app`, returning the
+FastAPI server):
+
+**1. The app's own entry point** (`python app.py`), with `run`:
+
+```python
+if __name__ == "__main__":
+    run("app:create_app", settings=settings)
+```
+
+```bash
+python app.py --port 8050 --debug   # with cli_parse_args=True in the settings
+MYAPP_PORT=8050 python app.py       # or from the environment (or .env)
+```
+
+**2. uvicorn directly,** for deployment tooling that expects it:
+
+```bash
+uvicorn app:create_app --factory --host 0.0.0.0 --port 8050
+```
+
+Here settings come from the environment and `.env` only (uvicorn has no idea
+of the app's settings), and the macOS fork-safety step `run` takes is skipped.
+
+**3. From an application's own command line,** where the app has commands of
+its own (a CLI with Typer, Click, or argparse):
+
+```python
+@cli.command()
+def ui(port: int = 8050, debug: bool = False):
+    """Start the interface."""
+    run("myapp.ui:create_app", settings=UiSettings(port=port, debug=debug))
+```
+
+`ServerSettings` never reads `sys.argv` unless the settings class asks
+(`cli_parse_args=True`), so it doesn't compete with such a CLI for arguments.
+
+**In every case, the factory must be importable by name** (`"module:function"`):
+with reloading (`debug`) or several workers, uvicorn imports it afresh in a new
+process. That process rebuilds the settings from the environment, so `run`
+first writes the settings it was given into the environment under their prefix
+(`export_settings`): values from a command line reach the factory there too.
+
+## Settings
+
+`ServerSettings` holds the server's settings, for your app's settings to
+extend (pydantic-settings): `host`, `port`, `debug`, `log_level`, `title`,
+`version`, `secret_key`, `assets`, `pages`, `cache_dir`, and `features`.
+
+`version` is the app's, shown in `/status` and the API docs (`create_server`
+also takes `version=` directly). Set it from the app's own `pyproject.toml`,
+through its installed metadata:
+
+```python
+from sifti.server import ServerSettings, package_version
+
+class Settings(ServerSettings):
+    version: str | None = package_version("myapp")
+```
+
+Only the app's version appears by default: listing every library's exact
+version on a public route helps anyone looking for known vulnerabilities. Add
+them deliberately with `status=` if they're needed.
+
+- **Read from** the environment (`SIFTI_PORT=8050`, or with your own prefix,
+  `MYAPP_PORT=8050`), then a `.env` file.
+- **The command line** only when your app opts in (`cli_parse_args=True`, as
+  above): `python app.py --port 8050`. Off by default, since a library parsing
+  `sys.argv` would surprise tools that run your code with arguments of their
+  own (pytest, uvicorn's reloader).
+- **`secret_key`** is pydantic's `SecretStr`: shown as `**********` wherever
+  settings are printed or logged.
+- **Every helper takes `settings=`** (this class, or any object with the same
+  fields) and explicit arguments win over it, `None` included:
+  `mount_dash(server, settings=settings, pages=None)` serves a single page
+  whatever the settings say.
+
+## What `mount_dash` sets up
+
+- **Mantine:** all of Mantine's stylesheets (plus your `stylesheets=`), and
+  the layout inside `MantineProvider` (unless it already is one). Without a
+  `layout=`, the default is the pages in an app shell, with notifications.
+- **Pages** from the `pages` directory, when there is one (`pages=None` for a
+  single page, which then needs a `layout=`).
+- **Background callbacks:** diskcache in `cache_dir`, by default. That suits
+  one machine; with several server processes or machines, pass a Celery
+  manager as `background=`. `background=False` for none.
+- **Everything served locally,** nothing from CDNs (for air-gapped networks).
+- **Translations** per user (`sifti.i18n.install_locale`), and sifti's
+  stylesheet and script.
+- **The favicon** at `/favicon.ico`, when `assets/favicon.ico` exists.
+- **Chat attachments** kept in `cache_dir/attachments`, with records signed by
+  the secret key (`attachment_store=` for a store of the app's own,
+  `attachment_max_size=` for the limit per file, default 25 MB). See the
+  components guide's "Attachments".
+- **Debugging:** `debug=True` turns on Dash's dev tools, and `run` reloads on
+  code changes.
+
+## Safety
+
+- **Status** (`/status`) answers "ok", the title, the start time, and uptime,
+  plus what you pass as `status=` (a dict, or a function for live values). It
+  never includes your settings unless you put them there: settings often hold
+  keys and credentials.
+- **The secret key** comes from `secret_key=`, else the `SIFTI_SECRET_KEY`
+  environment variable. Without either, a random key is used, with a warning:
+  it changes on every restart and differs between server processes, which
+  breaks anything signed across them.
+- **React's version:** Mantine Components 3 requires React 19, which Dash 4.5
+  serves only when asked, so `mount_dash` asks for 19.2.4 whenever Mantine
+  Components 3 or later is installed (`react_version="auto"`, the default),
+  unless the `REACT_VERSION` environment variable already says. With 2.x,
+  Dash's default React 18 is left as is (some libraries, like dash-flows 1.3,
+  need it). Pass a version
+  to use exactly that, or `None` for Dash's own default. It's set through a
+  private Dash function, with a warning if this Dash lacks it.
+- **macOS:** `run` sets `OBJC_DISABLE_INITIALIZE_FORK_SAFETY` and
+  `VECLIB_MAXIMUM_THREADS=1`, restarting when either isn't set, since a forked
+  process (background callbacks, reloading) can otherwise crash: the second
+  keeps Apple's Accelerate, NumPy's math there, off system thread queues,
+  which crash in a forked process (a segmentation fault, "crashed on child
+  side of fork", with no Python error; UMAP and clustering in a background
+  callback, for instance). Values already set are left alone. Linux and
+  containers are unaffected.
+
+## Features
+
+Pages can be grouped by feature, one folder each, and imported only when the
+feature is enabled: a disabled feature's files never run.
+
+```
+pages/
+  home.py            # always on
+  communities/       # the "communities" feature
+    overview.py
+    _shared.py       # starts with "_": a helper its pages import, not a page
+  claim_extract/
+    extract.py
+```
+
+The enabled features are one setting, `features`, so `mount_dash(server,
+settings=settings, root=APP_DIR)` needs nothing more:
+
+```bash
+MYAPP_FEATURES=communities,claim_extract     # environment (or a JSON list)
+python app.py --features communities,claim_extract   # command line
+```
+
+- Pages directly in `pages/` are always on; each subfolder is a feature, on
+  when listed.
+- **Features needn't be pages:** a feature can gate an API route, an option,
+  or anything else. Enabled features without a pages folder are listed in the
+  log at startup (`features without a pages folder: bulk_export`), which is
+  also where a misspelled one shows.
+- **Gating API routers:** `create_server` already knows the features (from
+  settings), so routers can be included conditionally before Dash is mounted:
+
+  ```python
+  server = create_server(settings=settings)
+  if "bulk_export" in enabled_features():
+      server.include_router(export.router)
+  mount_dash(server, settings=settings, root=APP_DIR)
+  ```
+- Unset (`None`, the default) means the app doesn't use feature folders:
+  Dash imports the whole pages folder, as usual. An empty list means every
+  feature is off.
+- `mount_dash(..., features=[...])` overrides the setting.
+- **URLs** are inferred by Dash from where a page sits, so a page moved into a
+  feature folder gets a new one (`pages/communities/members.py` is
+  `/communities/members`). Keep an existing URL with an explicit path:
+  `dash.register_page(__name__, path="/communities")`.
+- Pages relying on each other's code: `_`-prefixed files inside a feature
+  (imported relatively, `from ._shared import ...`), or modules outside
+  `pages/` entirely, for code several features share.
+- **Navigation** from Dash's page registry shows exactly the enabled pages:
+  `[dcc.Link(page["name"], href=page["relative_path"]) for page in
+  dash.page_registry.values()]`. For anything else that varies by feature:
+  `"communities" in enabled_features()`.
+- Top-level page and feature names mustn't be names Python could import
+  otherwise (`json.py`, a folder named like an installed package): the page
+  would take that module's place for the whole process, so it's an error.
+
+Without `features=`, Dash imports the whole pages folder itself, as usual.
+
+## Errors from API routes
+
+Raise FastAPI's `HTTPException`; `error_responses` documents it in the API's
+docs:
+
+```python
+from fastapi import HTTPException
+from sifti.server import error_responses
+
+
+@server.get("/claims/{claim_id}", responses=error_responses(404))
+async def get_claim(claim_id: int):
+    if claim_id not in claims:
+        raise HTTPException(status_code=404, detail=f"no claim {claim_id}")
+    return claims[claim_id]
+```
+
+The answer is `{"detail": "no claim 42"}` (the `ErrorDetail` model), with a real
+error status, so callers and generic tools (monitoring, retries, proxies) can
+tell failure from success by the status alone, and remmi's clients read the
+message from it, raising `ServiceError`s that carry it. `error_responses(404,
+422, ...)` gives each status its standard description.
+
+### Unexpected errors
+
+`create_server` also answers routes' *unexpected* errors (anything other than
+an `HTTPException`), safely:
+
+```json
+{"detail": "RuntimeError: the database is down (error 3f9a2c1b)", "error_id": "3f9a2c1b"}
+```
+
+with status 500, and the full trace in the server's log under that error id,
+so a user's report leads straight to it. The trace is included in the response
+too only when `debug` is on (from settings): traces reveal file paths, code,
+and sometimes values, so they stay out of production responses. Deliberate
+`HTTPException`s are untouched. To change the logger or force traces on or
+off, pass `handle_errors=False` and call `add_error_handler(server,
+show_traceback=..., log=...)` yourself.
+
+## Routes
+
+Starlette matches routes in the order they're added, and Dash mounted at "/"
+matches everything. So add API routes to the server *before* mounting Dash at
+"/", or mount Dash under a path (`mount_dash(server, "/app", ...)`).
+
+## From the earlier helper module
+
+| Before | Now |
+|---|---|
+| `MvwsSettings` | your settings class, extending `ServerSettings` |
+| `create_app(config)` | `create_server(settings=settings, status=...)` |
+| `serve_dash_pages(app, route, config)` | `mount_dash(server, route, settings=settings, root=...)` |
+| `run_server(name, config)` | `run(name, settings=settings)` |
+| `find_dir` (searched from the helper's own file) | `find_dir(name, start)`: from your app (`root=`) |
+| `/status` returning the whole config | `/status` returning only what you choose |
+| a random secret key per process | `secret_key=`, `SIFTI_SECRET_KEY`, or random with a warning |
+| `ErrDescription` (`{"err": ...}`, status 200) | `raise HTTPException(status, detail=...)`, documented with `error_responses(...)` |
+| a boolean setting per feature (`communities_feature`, ...) | one setting, `features` (`MYAPP_FEATURES=communities,claim_extract`) |
+| `utils.ensure_feature(...)` in each page, `add_pages(...)` | pages in feature folders, imported by `mount_dash` |
+| `app.enabled_features` | `enabled_features()` |
+| `prevent_update()` | `sifti.dash.prevent_update()` |
+| `get_trigger()` | `sifti.dash.ensure_action_trigger()` (also ignores components merely appearing) |

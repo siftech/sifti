@@ -1,0 +1,168 @@
+/* sifti.js: chat histories that keep their newest entry in view.
+ *
+ * A .sifti-chat-history with data-autoscroll scrolls to its bottom whenever
+ * its content changes (entries appended, or a reply growing as it streams
+ * in). With data-autoscroll="pinned" (ChatHistory's default) it follows only
+ * while the reader is at the bottom, so scrolling up to reread isn't
+ * interrupted; scrolling back down resumes following. "always" follows
+ * regardless. Also: Ctrl+Enter in a chat input presses its primary action,
+ * and collapsible panels with an id remember whether the reader opened them.
+ * Served by Dash with sifti.css (sifti's _js_dist).
+ */
+(function () {
+  "use strict";
+
+  var NEAR_BOTTOM = 40; // pixels from the bottom that still count as "at it"
+
+  function atBottom(list) {
+    return list.scrollHeight - list.scrollTop - list.clientHeight < NEAR_BOTTOM;
+  }
+
+  function follow(list) {
+    var always = list.getAttribute("data-autoscroll") === "always";
+    if (always || list.__siftiPinned !== false) {
+      list.scrollTop = list.scrollHeight;
+      list.__siftiPinned = true;
+    }
+  }
+
+  function watch(list) {
+    if (list.__siftiWatched) {
+      return;
+    }
+    list.__siftiWatched = true;
+    list.__siftiPinned = true; // start at the newest entry
+    // Remember, as the reader scrolls, whether they're at the bottom: that
+    // decides whether new content pulls the view down.
+    list.addEventListener("scroll", function () {
+      list.__siftiPinned = atBottom(list);
+    });
+    new MutationObserver(function () {
+      follow(list);
+    }).observe(list, { childList: true, subtree: true, characterData: true });
+    follow(list);
+  }
+
+  // Histories can appear at any time (a drawer opening, a page change), so
+  // look for them whenever the page changes, at most once per frame.
+  var scheduled = false;
+  function scan() {
+    scheduled = false;
+    var lists = document.querySelectorAll(".sifti-chat-history[data-autoscroll]");
+    for (var index = 0; index < lists.length; index += 1) {
+      watch(lists[index]);
+    }
+  }
+  function schedule() {
+    if (!scheduled) {
+      scheduled = true;
+      window.requestAnimationFrame(scan);
+    }
+  }
+
+  function start() {
+    scan();
+    new MutationObserver(schedule).observe(document.body, {
+      childList: true,
+      subtree: true,
+    });
+  }
+
+  // Ctrl+Enter (⌘+Enter) in a chat input presses its primary action; plain
+  // Enter still adds a line.
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter" || !(event.ctrlKey || event.metaKey)) {
+      return;
+    }
+    var input = event.target.closest && event.target.closest(".sifti-chat-input");
+    var primary = input && input.querySelector(".sifti-chat-primary");
+    if (primary && !primary.disabled) {
+      event.preventDefault();
+      primary.click();
+    }
+  });
+
+  // Collapsible panels (Panel(collapsible=True) with an id) remember whether
+  // the reader opened or closed them, for the tab's session, so a redraw
+  // (Dash replacing the component) keeps their choice. Only the reader's own
+  // toggles are remembered: a click on the title row, which Enter and Space
+  // on it produce too. Opening as drawn, or as restored, isn't a choice.
+  var PANEL = "details.sifti-panel-collapsible[data-sifti-key]";
+  var STORE = "sifti-panel:";
+
+  function remembered(panel) {
+    try {
+      return window.sessionStorage.getItem(STORE + panel.getAttribute("data-sifti-key"));
+    } catch (error) {
+      return null; // storage unavailable (private modes): panels start as drawn
+    }
+  }
+
+  function restore(panel) {
+    var state = remembered(panel);
+    if (state !== null) {
+      panel.open = state === "open";
+    }
+  }
+
+  document.addEventListener(
+    "click",
+    function (event) {
+      var toggle = event.target.closest && event.target.closest(".sifti-panel-toggle");
+      var panel = toggle && toggle.parentElement;
+      if (panel && panel.matches(PANEL)) {
+        panel.setAttribute("data-sifti-chosen", "");
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    "toggle", // doesn't bubble: caught on its way down
+    function (event) {
+      var panel = event.target;
+      if (!panel.matches || !panel.matches(PANEL) || !panel.hasAttribute("data-sifti-chosen")) {
+        return;
+      }
+      panel.removeAttribute("data-sifti-chosen");
+      try {
+        window.sessionStorage.setItem(
+          STORE + panel.getAttribute("data-sifti-key"),
+          panel.open ? "open" : "closed",
+        );
+      } catch (error) {
+        // storage unavailable: the choice holds until the next redraw
+      }
+    },
+    true,
+  );
+
+  function restoreAdded(records) {
+    for (var i = 0; i < records.length; i++) {
+      var added = records[i].addedNodes;
+      for (var j = 0; j < added.length; j++) {
+        var node = added[j];
+        if (node.nodeType !== 1) {
+          continue;
+        }
+        if (node.matches(PANEL)) {
+          restore(node);
+        }
+        node.querySelectorAll(PANEL).forEach(restore);
+      }
+    }
+  }
+
+  // Applied as panels are inserted, before the browser paints them, so a
+  // remembered panel never flashes shut and open again.
+  new MutationObserver(restoreAdded).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+  });
+  document.querySelectorAll(PANEL).forEach(restore);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+})();

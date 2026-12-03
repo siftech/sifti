@@ -1,0 +1,498 @@
+# Changelog
+
+Notable changes to sifti, newest first: what changed, and what callers must
+do about it. The layout follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+with entries under Added, Changed, Fixed, and Removed. Versions follow
+[Semantic Versioning](https://semver.org/); below 1.0, a minor version may
+break things, so such entries start with **Breaking:** and say what to change.
+
+## Unreleased
+
+## 0.16.0 (2026-12-03)
+
+Ready for public release, on GitHub (siftech/sifti) and PyPI. No change to
+sifti's code.
+
+### Added
+
+- Licensed under the Apache License 2.0 (`LICENSE`), copyright Smart
+  Information Flow Technologies, LLC; `NOTICE` credits Natural Earth for the
+  shipped country boundaries. Both ship in the wheel.
+- Package metadata for PyPI: the license (an SPDX expression, PEP 639; builds
+  need poetry-core 2.2 or later), author, keywords, classifiers, and links to
+  the repository, documentation, changelog, and issues.
+- GitHub Actions: `check.yml` (format, lint, and tests on Python 3.11 to
+  3.13, the browser tests, and the tests with Mantine Components 2.x, as GitLab
+  CI did) and `publish.yml` (on a version tag: build, check, and publish to
+  PyPI by trusted publishing).
+- `tools/check_dist.py`: checks a build's wheel holds every file sifti needs
+  besides its code (catalogs, map data, stylesheet, script, license files)
+  and nothing it shouldn't, before it's published.
+- `SECURITY.md` (reporting vulnerabilities privately), `CONTRIBUTING.md`
+  (issues welcome; pull requests not accepted for now), and a link to private
+  reporting when opening an issue.
+
+### Changed
+
+- The README's links are full GitHub links (PyPI shows the README away from
+  the repository), and it says how to install from PyPI, that the
+  translations are drafts awaiting review, and how to report issues and
+  vulnerabilities.
+- `.gitignore` also ignores `.env.*` files and `.venv-*` environments.
+
+## 0.15.1 (2026-12-02)
+
+### Changed
+
+- **Breaking:** `match_id`'s index defaults to `MATCH`, not `ALL`: callbacks
+  acting on one element at a time are the usual kind. A callback gathering
+  every element into one plain output passes `index=ALL` (Dash raises when
+  such a callback first runs with `MATCH`).
+
+## 0.15.0 (2026-12-02)
+
+### Added
+
+- `match_id(id_type, **id_args)`: a callback's pattern for `next_id`'s ids,
+  `{"type", "index": ALL}` plus the keys given, so
+  `Input(match_id("btn_save_context", context=ALL), "n_clicks")` replaces
+  `Input(dict(type="btn_save_context", index=ALL, context=ALL), "n_clicks")`.
+  `index=` takes `MATCH` or a number; `section=` (a path or a wildcard) for
+  ids made inside `id_section`. Non-ASCII values are encoded as `next_id`
+  encodes them. Reached from `psymon.viz.dash` too.
+
+## 0.14.1 (2026-11-08)
+
+### Changed
+
+- The volume strip is styled as the marginal is: a filled density curve of
+  when items were collected, in the theme's muted color on the page
+  background, its axis hidden, with the marginal's baseline
+  (`marginal_baseline`), instead of bars. Reflected at the time range's
+  ends, so it doesn't sag there; scaled to items per time bin, which hover
+  reads ("≈120 per bin"). `volume_curve` gives its numbers.
+
+## 0.14.0 (2026-11-08)
+
+### Added
+
+- `TimelineDensity(normalize=...)`: None counts rows; "bin" makes each time
+  bin's column sum to 1 (the mix of values in the bin, whatever its volume);
+  "documents" divides each bin by the items collected in it (`collected=`:
+  their times), so a heavily collected period doesn't look dense everywhere
+  while a real surge of attention still shows. Contour labels switch off
+  when normalized. Helpers: `normalized_grid`, `collected_counts`.
+- `TimelineDensity(volume=True)`: a strip above the map with items
+  collected per time bin (`collected`, or the map's own rows), on the same
+  time axis; `volume_height`, `volume_gap`.
+
+### Changed
+
+- The inner title, the hidden-rows note, and pole labels at the edges are
+  placed on the map's own top and bottom rather than the figure's (the same
+  without a strip; inside the map with one).
+
+## 0.13.3 (2026-11-08)
+
+### Fixed
+
+- A progress timeline step shown while running kept its loader and never
+  showed its duration once it ended, though the log had it (UMAP's ten
+  seconds, for instance): an item drawn once isn't reliably redrawn when its
+  content changes. Items are keyed by whether their step has ended too, so a
+  step that ends is drawn afresh, with its check mark and duration.
+
+### Added
+
+- Point clouds' hover cards take their points' colors (`PointCloudChart(...,
+  hover_in_color=True)`, the default), with text that reads on them
+  (`theme.readable_text_on`), so it's clear which point is under the pointer:
+  a cluster's color, or each point's color on a numeric scale, interpolated
+  as Plotly draws it. `False` keeps the theme's neutral cards. Helpers:
+  `point_cloud.hover_label`, `point_cloud.scale_colors`.
+
+## 0.13.2 (2026-11-08)
+
+### Fixed
+
+- A progress timeline rerun on the same page could show the previous run's
+  steps mixed with the new run's, with impossible durations: the timeline's
+  items had no ids, so a new run's were matched with the old run's by
+  position. Each log now has a run token (`ProgressLog.run`, carried as
+  `ProgressState.run`), and each item's id is its run and position, so a new
+  run's items are always created afresh.
+- A log reported to from several threads at once (a client's workers) could
+  start the same step twice: whether a message was new, and starting its
+  step, are now one action under the log's lock.
+
+### Added
+
+- `progress_running(name)`: a background callback's `running=` entries
+  clearing a ProgressPanel as each run starts, its final timeline left in
+  place after (`running=[..., *progress_running(name)]`).
+
+## 0.13.1 (2026-11-08)
+
+### Fixed
+
+- On macOS, numerical work in a background callback (UMAP, clustering) could
+  crash the process outright (a segmentation fault, "crashed on child side of
+  fork", no Python error): Apple's Accelerate, NumPy's math there, hands work
+  to system thread queues, which crash in the forked process Dash runs
+  background callbacks in. `run` (`ensure_fork_safety`) now also sets
+  `VECLIB_MAXIMUM_THREADS=1` before anything loads, restarting as it does for
+  `OBJC_DISABLE_INITIALIZE_FORK_SAFETY`; values already set are left alone.
+  Linux and containers are unaffected.
+
+## 0.13.0 (2026-11-08)
+
+### Added
+
+- Collapsible panels: `Panel(..., collapsible=True, expanded=True,
+  collapsed_layout="compact")` folds a panel under its title row, a native
+  `<details>`: the whole row toggles it, keyboard operable and announced as
+  expanded or collapsed, with a chevron at its right (down when closed, up
+  when open, as Mantine's Accordion). Collapsed, only the title row shows, or
+  with `collapsed_layout="full"` the description too. With an `id` (a string
+  or a pattern-matching dict), the reader's choice is remembered for the
+  tab's session (sessionStorage, by sifti.js) and restored before paint when
+  Dash redraws the panel; a panel never toggled starts as `expanded`. Drawn
+  and restored states aren't taken for choices. papered, sizes, margins,
+  padding, and scroll_h apply as on any panel.
+- `Panel`'s `title` can be components, laid out as one row.
+
+## 0.12.0 (2026-11-08)
+
+### Added
+
+- `sifti.geo`: choropleth maps (`ChoroplethMap`, `choropleth_figure`) in layers
+  (`MapLayer`), each with its own color scale and range, the lower layers'
+  color bars hidden, each layer's boundaries trimmed to its regions; on a map
+  following the page's light or dark theme, with sifti's color scales.
+- Natural Earth's country boundaries (public domain), shipped:
+  `"countries"` (1:50m, 240 countries) and `"countries-coarse"` (1:110m, 177),
+  keyed by ISO 3166-1 alpha-3, with Natural Earth's "-99" codes resolved and
+  countries sharing a code merged. `tools/natural_earth.py` prepares them.
+- `register_geojson(name, source, featureidkey=)`: an app's own boundaries, a
+  file or a folder of per-shard files, read on first use and kept;
+  `geojson(name, ids, shards)` and `filter_geojson` for other uses.
+
+### Changed
+
+- `WebGraph` shows its empty message for a map with no regions, as for other
+  charts with nothing to draw.
+
+## 0.11.0 (2026-11-08)
+
+### Added
+
+- `sifti.status`: status lists, promoted from arakni's findings list. Rows
+  marked ✓ (passed), ✗ (failed), or · (neutral), the mark colored and standing
+  as the row's marker, `names` in backticks shown as code; from items
+  (`StatusItem`) or marked lines (`StatusList.from_lines`). Beyond arakni's:
+  statuses of an app's own (`register_status`), a dimmed `detail` per row,
+  components as row text, `empty=` for an empty list (else nothing drawn, so it
+  sits in a `Panel`), and marks labeled for screen readers. Styles in
+  sifti.css.
+
+## 0.10.4 (2026-11-08)
+
+### Added
+
+- `poe setup`: the step after `poetry install` for what Poetry can't install,
+  today Playwright's Chromium for the browser tests. The README's development
+  steps include it, and the browser tests' skip messages name it, so a
+  machine without the browser says what to run instead of quietly skipping.
+
+## 0.10.3 (2026-11-08)
+
+### Fixed
+
+- The browser test of a chat entry's reasoning section checked visibility at
+  an instant, but Markdown renders asynchronously: it now waits for the text
+  to exist (so "hidden" means closed, not yet drawn), then, after the click,
+  for it to become visible.
+
+## 0.10.2 (2026-11-08)
+
+### Fixed
+
+- Notifications sent from a callback, on a page with no other icons, failed:
+  Dash Iconify was imported only when an icon was first drawn, which for a
+  notification happens inside a callback, and Dash refuses a component library
+  imported there (`ImportedInsideCallbackError`); the browser also had no code
+  for it. `sifti.mantine` and `sifti.notifications` now import Dash Iconify
+  when they load, so it's always registered before a page is served. Found by
+  the browser tests in CI.
+
+### Added
+
+- A test that importing `sifti.notifications` alone, in a fresh Python,
+  registers Dash Iconify with Dash; and the notification browser test reports
+  whether its callback ran and the browser's errors, if it fails.
+
+## 0.10.1 (2026-11-08)
+
+### Fixed
+
+- `tests/test_extras.py` no longer blocks packages an extra's own packages
+  depend on: it blocked Plotly while allowing Dash, which depends on Plotly,
+  so with the real Dash the `mantine` check failed. It now reads each
+  package's dependencies from installed metadata, and the Plotly-missing check
+  skips where Dash brings Plotly (everywhere, today).
+
+### Corrected
+
+- 0.9.1's "Fixed" entry overstated it: since Dash depends on Plotly, the
+  `mantine` extra always brought Plotly, so `ChatEntry` never actually failed
+  without it in a real install. Loading Plotly only when charts are drawn
+  remains, as a tidier import.
+
+## 0.10.0 (2026-11-08)
+
+### Added
+
+- `sifti.chat` and `sifti.rings`: the chat components and the score rings,
+  moved out of `sifti.mantine` (1,700 lines) into modules of their own.
+  `sifti.mantine` re-exports everything, so imports from it keep working.
+- `BAND_NAMES` (`sifti.rings`): every band name sifti translates, for checks of
+  translation catalogs, which can't find them in the code (they reach `tr()`
+  through `band_of`).
+- Draft translations marked: each catalog's `drafts` lists the messages
+  awaiting review by a native speaker (all of them, today);
+  `catalog_drafts(locale, package)` and `python -m sifti.i18n review [--list]`
+  report each language's status. See "Reviewing them" in
+  `docs/TRANSLATIONS.md`.
+- `tests/test_mantine_properties.py`: every property sifti passes to every
+  Mantine component (found by reading sifti's source) is checked against the
+  installed Mantine Components, so differences between 2.x and 3.x fail the
+  tests, naming the file and line.
+
+### Removed
+
+- The fallback to Mantine Components' pre-2.0 `NotificationProvider`, which
+  sifti's minimum version (2.8) rules out.
+
+## 0.9.2 (2026-11-08)
+
+### Added
+
+- Browser tests (`tests/browser/`, `poe test-browser`): components rendered in
+  headless Chromium through Playwright, checking what a person would see: a
+  small ring's number on one line (in each number form), escaped money shown
+  as money beside rendered math, a notification sent from a callback
+  appearing, and a reasoning section closed until its label is clicked.
+  Without Playwright's browser they skip; CI runs them in a `browser` job.
+  Playwright joins the development dependencies.
+
+## 0.9.1 (2026-11-08)
+
+### Fixed
+
+- The chat, rings, panels, notifications, and `Markdown` work with only the
+  `mantine` extra installed: `sifti.dash`, `sifti.findings`, and `sifti.style`
+  imported Plotly at load, so `ChatEntry` failed without it. Plotly is now
+  imported where charts are drawn; `WebGraph` without it says to install
+  `sifti[charts]`.
+
+### Added
+
+- `tests/test_extras.py`: each extra's promises run in a fresh Python with
+  every other extra's packages blocked (read from `pyproject.toml`), so a
+  dependency leaking across extras fails the tests, whatever is installed.
+
+## 0.9.0 (2026-11-08)
+
+### Added
+
+- ICD 203's likelihood bands: `LIKELIHOOD_TERMS` (seven bands at the
+  directive's fixed cutoffs, in both rows of its terms, "chance" and
+  "probability") and `ICD203_LIKELIHOOD_BANDS`; and `LikelihoodRing`, labeled
+  with them, on the same color scale as confidence.
+- `CONFIDENCE_QUINTILES`: confidence in fifths, the five bands
+  `CONFIDENCE_BANDS` held before.
+- Draft translations of "Likelihood" and the fourteen likelihood terms.
+
+### Changed
+
+- **Breaking:** `CONFIDENCE_BANDS` (and so `band_of` by default, and
+  `ConfidenceRing`) now holds ICD 203's three confidence levels, Low,
+  Moderate, and High, in equal thirds (the cutoffs being sifti's choice, not
+  the directive's), also named `ICD203_CONFIDENCE_BANDS`. For the five bands
+  as before, use `CONFIDENCE_QUINTILES`.
+
+## 0.8.0 (2026-11-08)
+
+### Added
+
+- `Markdown` (`sifti.dash`): sifti's Markdown, Dash's `dcc.Markdown` with
+  math (LaTeX through MathJax) when asked, and `escape_currency`, a safety net
+  escaping each `$` before a digit (outside code and displayed math), so
+  amounts of money aren't read as math. `configure_markdown` sets both
+  app-wide (both off by default); `escape_currency(text)` is the safety net on
+  its own.
+- Math in chat: `ChatEntry(math=..., escape_currency=...)`, for the message
+  and its reasoning; `stream_reply(escape_currency=...)`, escaping what it
+  shows but not the `StreamedReply` it returns.
+- `docs/APP-SETUP.md`: everything an app sets once at startup, in one place,
+  with what `sifti.server` does automatically.
+
+## 0.7.3 (2026-11-08)
+
+### Added
+
+- `docs/FLOW-PLAN.md`: the plan for a React Flow component (`sifti-flow`, a
+  separate package) to replace arakni's use of dash-flows: arakni's needs,
+  findings from dash-flows' source, the decision and its reasons, a staged
+  plan starting with browser tests for sifti, design notes, and open
+  questions. Not started.
+
+## 0.7.2 (2026-11-08)
+
+### Changed
+
+- `CONFIDENCE_SCALE` starts at crimson (`#b0182c`) and stays red until 0.25
+  (`#d63a33`), then turns through orange to amber at 0.5, so low confidence
+  reads as red: before, the scale turned orange right away (0.1 was
+  `#db603c`; now `#bf272f`). The upper half is unchanged.
+
+## 0.7.1 (2026-11-08)
+
+### Fixed
+
+- Ring labels fit their rings: each line is sized to the room Mantine leaves
+  inside the ring (its size less four thicknesses), and numbers never break
+  across lines, which in small rings split "0.85" or "85%" and broke the
+  layout.
+
+### Changed
+
+- `CONFIDENCE_SCALE` turns a clear green by 0.65 and deepens to pine
+  (`#1e6b45`) at 1, instead of passing through olive on its way to a bright
+  grass green.
+- A ring's thickness defaults to a tenth of its size (at least 3 pixels),
+  leaving room for its label at small sizes; the default 80-pixel ring keeps
+  its thickness of 8.
+
+## 0.7.0 (2026-11-08)
+
+### Added
+
+- A model's reasoning in chat: `ChatEntry(thinking=..., thinking_seconds=...,
+  thinking_open=...)` shows it in a collapsible section above the reply,
+  closed by default. `stream_reply` fills it from remmi's `("thinking", piece)`
+  events, labeled "Thinking…" while it lasts and "Thought for 12 s" once the
+  reply begins; `StreamedReply.thinking` holds it all.
+
+### Removed
+
+- **Breaking:** the transitional `psymon-` class names (`psymon-panel`,
+  `psymon-chat-entry`, `psymon-chat-header`, `psymon-chat-body`,
+  `psymon-chat-markdown`, `psymon-chat-history`, `psymon-chat-input`,
+  `psymon-chat-tray`, `psymon-chat-primary`). Components carry only their
+  `sifti-` classes; CSS still using an old name needs only its prefix changed
+  (`.psymon-panel` to `.sifti-panel`). The old `psymon_locale` cookie is
+  still read, so users keep their chosen language.
+
+## 0.6.1 (2026-11-08)
+
+### Fixed
+
+- The tests checking sifti's properties against the real `RingProgress` and
+  `NotificationContainer` read them from the components' constructors rather
+  than building one, which failed for `RingProgress` (it requires `sections`).
+
+## 0.6.0 (2026-11-08)
+
+### Added
+
+- Score rings at three densities: `label="number"` (a bold number alone, for
+  small rings), `"both"` (the number with the band beneath, no name), and the
+  new `"full"` (the name, the number, and the band, for large rings), each
+  line sized to the ring, the number largest and boldest, never below a
+  legible size.
+- `number=` for how a ring's number reads, in any label: `"percent"` (73%),
+  `"plain"` (73), or `"value"` (0.73).
+
+### Changed
+
+- A ring's default label is `"number"` (as `"percent"` was); `label="percent"`
+  and `label="value"` still work, as `"number"` in that form. `"both"` now
+  puts the number first, the band beneath it.
+
+## 0.5.0 (2026-11-08)
+
+### Added
+
+- `ScoreRing` (`sifti.mantine`): a ring filled to a 0-to-1 value, colored from a
+  scale at that value, the rest gray, with a percent, value, band, both, or
+  anything else in the middle, and an optional tooltip. Tiny values stay
+  visible as a sliver; None shows an empty ring.
+- `ConfidenceRing`: a `ScoreRing` for confidence: red through yellow to green,
+  labeled by quintile (Low, Moderately low, Moderate, Moderately high, High),
+  with "Confidence: 73% (Moderately high)" on hover. `band_of(value, bands)`
+  gives a value's band name.
+- `color_at(value, scale)` (`sifti.theme`): a color from a scale of (position,
+  color) stops, blended in OKLab for even, clean steps; with
+  `DEFAULT_SCALE`, `CONFIDENCE_SCALE`, and `COLORBLIND_SAFE_SCALE`.
+- Translations of the ring's words in the draft catalogs, awaiting review.
+
+## 0.4.0 (2026-11-08)
+
+### Added
+
+- `sifti.notifications`: brief messages from any callback, on Mantine
+  Components' `NotificationContainer`. `NotificationCenter()` in the layout
+  (sifti.server's default layout includes one); `notify(success(...))`,
+  `info`, `warning`, `error`, and `progress` (a spinner, then
+  `update(id, ..., kind="success")`); `hide_notifications` and
+  `clear_notifications`; and `register_kind` to change or add kinds of
+  notification for the whole app. `notify` uses Dash's `set_props`, so
+  callbacks, background ones included, needn't declare an output for it.
+
+### Changed
+
+- The default layout's notifications area has the id `sifti-notifications`
+  (so `notify` finds it) and sits at the bottom right, Mantine's default,
+  rather than the bottom left.
+
+## 0.3.2 (2026-11-08)
+
+### Added
+
+- `poe archive` packs the last commit as `../<repository>.zip` (named for the
+  repository's folder), warning about uncommitted changes, which it leaves out.
+
+## 0.3.1 (2026-11-08)
+
+### Added
+
+- `poe release` and `poe tag` refuse to run unless `CHANGELOG.md` has a
+  section for the version being released (`poe require-changelog`), so a
+  release can't go out without its notes.
+
+### Changed
+
+- Attachments stored without a configured store (no `mount_dash`, no
+  `SIFTI_ATTACHMENTS_DIR`) go to the project's own folder,
+  `<project>/.cache/sifti/attachments`, rather than the system's temporary
+  folder: nothing is kept outside the project. The project is the nearest
+  folder, from where the program runs, holding `pyproject.toml` or `.git`.
+
+## 0.3.0
+
+### Added
+
+- `ChatEntry(time=..., time_format=...)`: a timestamp at the header's right, an
+  HTML `<time>` with the class `sifti-chat-time`, localized, with the full date
+  and time on hover; `chat_time` makes the same element anywhere.
+- `ChatEntry(footer_bleed=True)`: a footer reaching the card's edges and
+  corners, for tinted footers.
+- `CodeView(code, language)`: highlighted code, scrolling past a maximum
+  height, with a Copy button copying the exact text.
+- `PropVals(..., layout="list")`: each label above its value, one per row.
+
+### Changed
+
+- `ChatEntry`'s content is optional: with none, an entry is its title bar and
+  footer, with no empty body between.

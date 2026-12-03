@@ -1,0 +1,205 @@
+[build-system]
+# 2.2: license as an SPDX expression, and license-files (PEP 639)
+requires = ["poetry-core>=2.2"]
+build-backend = "poetry.core.masonry.api"
+
+[project]
+name = "sifti"
+version = "0.16.0"
+description = "SIFT interfaces: general Dash components, charts, themes, and translations."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]  # in the wheel's dist-info/licenses
+authors = [
+    { name = "Scott Friedman" },  # no email: PyPI shows it publicly
+]
+keywords = [
+    "dash",
+    "plotly",
+    "mantine",
+    "charts",
+    "visualization",
+    "dashboard",
+    "translations",
+]
+# No License :: classifier: PEP 639 replaces them with the license field.
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Framework :: Dash",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Visualization",
+    "Topic :: Software Development :: User Interfaces",
+]
+# The base (dates, translations, poles, themes) needs only pandas and NumPy;
+# Dash components, statistics, charts, Mantine controls, projections, and the
+# server are extras.
+dependencies = [
+    "pandas>=2.1",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+dash = [
+    "dash>=2.16",
+]
+
+stats = [
+    "scipy>=1.10",  # significance tests
+]
+
+charts = [
+    "dash>=2.16",
+    "plotly>=5.19",
+    "scipy>=1.10",  # significance tests
+]
+
+mantine = [
+    "dash>=4.5",  # serves React 18, or 19 when asked (Mantine Components 3)
+    "dash-mantine-components>=2.8",  # 2.x (React 18) or 3.x (React 19)
+    "dash-iconify>=0.1.2",
+    "pillow>=10.0",  # attachment thumbnails (ChatInput(attach=True))
+]
+
+projection = [
+    "scikit-learn>=1.3",
+    "umap-learn>=0.5",
+    "hdbscan>=0.8.33",
+]
+
+server = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "a2wsgi>=1.10",  # Dash inside FastAPI
+    "dash>=4.5",
+    "diskcache>=5.2.1",  # background callbacks (what dash[diskcache] installs)
+    "multiprocess>=0.70.12",
+    "psutil>=5.8.0",
+    "dash-mantine-components>=2.8",  # 2.x (React 18) or 3.x (React 19)
+    "pydantic-settings>=2.7",  # ServerSettings (NoDecode: 2.7)
+]
+
+all = [
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "a2wsgi>=1.10",  # Dash inside FastAPI
+    "diskcache>=5.2.1",  # background callbacks (what dash[diskcache] installs)
+    "multiprocess>=0.70.12",
+    "psutil>=5.8.0",
+    "pydantic-settings>=2.7",  # ServerSettings (NoDecode: 2.7)
+    "scikit-learn>=1.3",
+    "umap-learn>=0.5",
+    "hdbscan>=0.8.33",
+    "dash>=4.5",  # serves React 18, or 19 when asked (Mantine Components 3)
+    "plotly>=5.19",
+    "scipy>=1.10",  # significance tests
+    "dash-mantine-components>=2.8",  # 2.x (React 18) or 3.x (React 19)
+    "dash-iconify>=0.1.2",
+    "pillow>=10.0",  # attachment thumbnails (ChatInput(attach=True))
+]
+
+[project.urls]
+Homepage = "https://github.com/siftech/sifti"
+Repository = "https://github.com/siftech/sifti"
+Documentation = "https://github.com/siftech/sifti/tree/main/docs"
+Changelog = "https://github.com/siftech/sifti/blob/main/CHANGELOG.md"
+Issues = "https://github.com/siftech/sifti/issues"
+
+[tool.poetry]
+packages = [{ include = "sifti", from = "src" }]
+
+# Development tools: installed by `poetry install`, never by apps using sifti.
+[tool.poetry.group.dev.dependencies]
+black = ">=24.0"
+ruff = ">=0.6"
+pytest = ">=8.0"
+poethepoet = ">=0.29"
+httpx = ">=0.27"  # FastAPI's test client, for the server tests
+playwright = ">=1.40"  # browser tests; then: playwright install chromium
+
+# One command for everything: poetry run poe check
+[tool.poe.tasks]
+format = "black src tests"  # rewrite formatting in place
+format-check = "black --check --diff src tests"
+lint = "ruff check src tests"
+lint-fix = "ruff check --fix src tests"
+test = "pytest"
+test-browser = "pytest tests/browser"  # needs `poe setup` once
+check = ["format-check", "lint", "test"]
+release = ["require-clean", "require-changelog", "check", "tag"]  # all, then tag
+
+[tool.poe.tasks.require-clean]
+help = "Fail unless everything is committed, so checks and tags see the same files"
+shell = """
+if [ -n "$(git status --porcelain)" ]; then
+  echo "Uncommitted changes: commit or stash them first, so the tag matches what was checked." >&2
+  git status --short >&2
+  exit 1
+fi
+"""
+
+[tool.poe.tasks.archive]
+help = "Pack the last commit as ../<repository>.zip, for sending"
+shell = '''
+top=$(git rev-parse --show-toplevel)
+name=$(basename "$top")
+if [ -n "$(git status --porcelain)" ]; then
+  echo "Note: uncommitted changes aren't in the archive (it holds the last commit):" >&2
+  git status --short >&2
+fi
+git -C "$top" archive --format=zip HEAD -o "$top/../$name.zip"
+echo "Wrote $(cd "$top/.." && pwd)/$name.zip"
+'''
+
+[tool.poe.tasks.setup]
+help = "After poetry install: what Poetry can't install (Playwright's Chromium, for the browser tests)"
+cmd = "playwright install chromium"
+
+[tool.poe.tasks.require-changelog]
+help = "Fail unless CHANGELOG.md has a section for pyproject.toml's version"
+shell = '''
+version=$(poetry version -s)
+if ! grep -Eq "^## $version( |\$)" CHANGELOG.md; then
+  echo "CHANGELOG.md has no section for $version: rename \"Unreleased\" to \"$version (YYYY-MM-DD)\", with a new, empty \"Unreleased\" above it." >&2
+  exit 1
+fi
+'''
+
+[tool.poe.tasks.tag]
+help = "Tag this commit with pyproject.toml's version (v0.1.0)"
+sequence = [
+  "require-clean",
+  "require-changelog",
+  { shell = """
+version=$(poetry version -s)
+git tag -a "v$version" -m "Release $version"
+echo "Tagged v$version; publish it with: git push --follow-tags"
+""" },
+]
+
+[tool.black]
+line-length = 88
+target-version = ["py311"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+src = ["src", "tests"]  # first-party imports, for import sorting
+
+[tool.ruff.lint]
+# pycodestyle errors and warnings, pyflakes, import order, bugbear, pyupgrade.
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]  # line length: black's job
+
+[tool.ruff.lint.per-file-ignores]
+# Tests import after pytest.importorskip, which skips when a dependency is missing.
+"tests/*" = ["E402"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

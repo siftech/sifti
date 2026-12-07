@@ -8,6 +8,18 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.16.2 (2026-12-07)
+
+The logo's word in the family's typeface. No change to sifti's code.
+
+### Changed
+
+- The wordmark is Montserrat SemiBold, upright, the lettering of SIFT's and
+  mbdr's logos, in place of Inter Display ExtraBold Italic. The i dots,
+  purple and teal, are round and sit centered over upright stems; the tiles
+  are unchanged. The SVGs, their PNG renders, and the social preview card
+  are redrawn; the square mark has no letters and stays as it was.
+
 ## 0.16.1 (2026-12-07)
 
 A logo. No change to sifti's code.

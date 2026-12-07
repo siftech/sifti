@@ -11,8 +11,9 @@ The design: SIFT's brand colors, purple (`#b12bb5`) and teal (`#3f9a9a`,
 or `#d062d3` and `#84c8da` on dark). Four tiles make a small dashboard,
 the way sifti's panels make an app: two in solid color, and two pale ones
 holding what panels hold, a network and a bar chart. The wordmark's two i
-dots carry the two colors, purple then teal. The letters are Inter Display
-ExtraBold Italic, converted to outlines, so the SVGs need no font. Inter is
+dots carry the two colors, purple then teal. The letters are Montserrat
+SemiBold, upright and lowercase, as in the logos of SIFT and its other
+projects, converted to outlines, so the SVGs need no font. Montserrat is
 under the SIL Open Font License.
 
 After editing an SVG, render its PNG again at the same size (any SVG

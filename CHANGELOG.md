@@ -8,6 +8,23 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.16.3 (2026-12-07)
+
+The first release after sifti reached PyPI. No change to sifti's code.
+
+### Added
+
+- The README's PyPI badge, with the latest version.
+- Dependabot, proposing updates to the workflows' actions monthly.
+
+### Changed
+
+- The README's Python badge reads the supported versions from PyPI, in
+  place of `pyproject.toml` on GitHub, whose badge didn't render.
+- The workflows' actions are versions that run on Node.js 24 (checkout and
+  setup-python 7, upload-artifact 7, download-artifact 8, as mbdr's), ending
+  GitHub's Node.js 20 deprecation notice.
+
 ## 0.16.2 (2026-12-07)
 
 The logo's word in the family's typeface. No change to sifti's code.

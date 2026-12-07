@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">sifti</title>
+  <rect x="0.5" y="0.5" width="127" height="127" rx="30" fill="#ffffff" stroke="#e4e0e6"/>
+  <rect x="14.0" y="14.0" width="44.0" height="38.7" rx="7.3" fill="#b12bb5"/>
+  <rect x="63.3" y="14.0" width="50.7" height="33.3" rx="7.3" fill="#3f9a9a"/>
+  <rect x="14.0" y="58.0" width="44.0" height="56.0" rx="7.3" fill="#d3ebeb"/>
+  <rect x="63.3" y="52.7" width="50.7" height="61.3" rx="7.3" fill="#efd9f0"/>
+  <line x1="30.3" y1="70.6" x2="43.7" y2="68.5" stroke="#3f9a9a" stroke-opacity="0.55" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="29.1" y1="74.4" x2="39.3" y2="84.7" stroke="#3f9a9a" stroke-opacity="0.55" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="46.2" y1="71.0" x2="44.2" y2="83.1" stroke="#3f9a9a" stroke-opacity="0.55" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="25.8" y1="75.7" x2="24.8" y2="97.7" stroke="#3f9a9a" stroke-opacity="0.55" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="38.6" y1="91.7" x2="27.2" y2="99.0" stroke="#3f9a9a" stroke-opacity="0.55" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="44.9" y1="94.1" x2="47.0" y2="101.1" stroke="#3f9a9a" stroke-opacity="0.55" stroke-width="1.7" stroke-linecap="round"/>
+  <line x1="27.6" y1="101.2" x2="44.4" y2="104.0" stroke="#3f9a9a" stroke-opacity="0.55" stroke-width="1.7" stroke-linecap="round"/>
+  <circle cx="26.0" cy="71.3" r="4.3" fill="#b12bb5"/>
+  <circle cx="46.7" cy="68.0" r="3.0" fill="none" stroke="#3f9a9a" stroke-width="1.7"/>
+  <circle cx="43.3" cy="88.7" r="5.7" fill="#3f9a9a"/>
+  <circle cx="24.7" cy="100.7" r="3.0" fill="none" stroke="#b12bb5" stroke-width="1.7"/>
+  <circle cx="48.0" cy="104.7" r="3.7" fill="#b12bb5"/>
+  <rect x="71.3" y="90.0" width="6.0" height="17.3" rx="1.7" fill="#3f9a9a"/>
+  <rect x="81.3" y="78.0" width="6.0" height="29.3" rx="1.7" fill="#b12bb5"/>
+  <rect x="91.3" y="84.7" width="6.0" height="22.7" rx="1.7" fill="#3f9a9a"/>
+  <rect x="101.3" y="67.3" width="6.0" height="40.0" rx="1.7" fill="#b12bb5"/>
+</svg>

@@ -8,6 +8,25 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.16.1 (2026-12-07)
+
+A logo. No change to sifti's code.
+
+### Added
+
+- The logo, in SIFT's purple and teal: four dashboard tiles, two pale ones
+  holding a network and a bar chart, beside the wordmark, whose two i dots
+  are purple and teal. In `docs/assets/`: light and dark SVGs (the letters
+  outlined, so no font is needed), the README's PNG renders, a square mark
+  for avatars and favicons, and a 1280×640 social preview card to upload in
+  the repository's settings. `docs/assets/README.md` describes each.
+- The README opens with the logo, switching between light and dark with the
+  reader's GitHub theme, above centered badges: the Check workflow, the
+  Python versions from `pyproject.toml`, the license, black, and ruff.
+- Tests that every image the README's header links is in the repository,
+  that the logo's SVGs use no font, and that the Check badge names a
+  workflow that exists.
+
 ## 0.16.0 (2026-12-03)
 
 Ready for public release, on GitHub (siftech/sifti) and PyPI. No change to

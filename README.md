@@ -1,8 +1,21 @@
-# sifti
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/siftech/sifti/main/docs/assets/sifti-logo-dark.png">
+    <img alt="sifti" src="https://raw.githubusercontent.com/siftech/sifti/main/docs/assets/sifti-logo-light.png" width="400">
+  </picture>
+</h1>
 
-SIFT interfaces: general, domain-free building blocks for Dash apps:
-components, charts, themes, translations, and a server. Domain libraries build
-on sifti; sifti never depends on them.
+<p align="center">
+  <a href="https://github.com/siftech/sifti/actions/workflows/check.yml"><img alt="Check" src="https://github.com/siftech/sifti/actions/workflows/check.yml/badge.svg"></a>
+  <a href="https://github.com/siftech/sifti/blob/main/pyproject.toml"><img alt="Python" src="https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Fsiftech%2Fsifti%2Fmain%2Fpyproject.toml"></a>
+  <a href="https://github.com/siftech/sifti/blob/main/LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/siftech/sifti"></a>
+  <a href="https://github.com/psf/black"><img alt="Code style: black" src="https://img.shields.io/badge/code%20style-black-000000.svg"></a>
+  <a href="https://github.com/astral-sh/ruff"><img alt="Ruff" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json"></a>
+</p>
+
+**sifti** is SIFT's interface kit: general, domain-free building blocks for
+Dash apps: components, charts, themes, translations, and a server. Domain
+libraries build on sifti; sifti never depends on them.
 
 ```bash
 pip install sifti           # the base: themes, dates, translations (pandas, NumPy)

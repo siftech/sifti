@@ -1,4 +1,4 @@
-"""Preset themes beyond psymon's own LIGHT and DARK, ready to use or adapt.
+"""Preset themes beyond sifti's own LIGHT and DARK, ready to use or adapt.
 
     from sifti.presets import AMBER_ON_BLACK
     from sifti.theme import set_default_theme
@@ -10,7 +10,7 @@ theme_named("amber on black"), theme_names(). To make one of your own, copy
 the closest preset and change what differs, e.g.
 `Theme(app=replace(NARROW_LIGHT.app, heading_size=18))`.
 
-All of them keep psymon's standard data colors, so charts mean the same thing
+All of them keep the standard data colors (STANDARD_DATA), so charts mean the same thing
 in every theme; only the surroundings change.
 """
 
@@ -38,7 +38,7 @@ AMBER_ON_BLACK = Theme(
     ),
 )
 
-# psymon's light look, in Arial Narrow with bold titles. Arial Narrow comes
+# The light look, in Arial Narrow with bold titles. Arial Narrow comes
 # with Microsoft Office and is common on Windows and macOS but not universal,
 # so the stack falls back to other condensed faces before plain Arial.
 NARROW_LIGHT = Theme(

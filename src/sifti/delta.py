@@ -121,11 +121,10 @@ def DeltaChart(
     max_label_chars shortens the drawn category labels; hover keeps the full
     text. pole_labels=(negative, positive) names the axis's ends on a line
     above the rows: "◀ negative" at the left, "positive ▶" at the right, in
-    the decrease and increase colors (RegardDelta fills these in).
-    marks={category: Mark} draws psymon's significance dots in a column beside
+    the decrease and increase colors (a domain's preset fills these in).
+    marks={category: Mark} draws sifti's significance dots in a column beside
     the labels (undirected: the arrow shows the direction), and findings are
-    recorded on the figure; a domain's preset (psymon's RegardDelta, say) can fill
-    in both.
+    recorded on the figure; a domain's preset can fill in both.
     ranking={category: score} decides which rows `top` keeps (higher first),
     instead of the largest changes; RegardDelta's rank_by fills it in.
 

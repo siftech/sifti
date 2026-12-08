@@ -28,8 +28,6 @@ Guides: [setting up an app](https://github.com/siftech/sifti/blob/main/docs/APP-
 [translations](https://github.com/siftech/sifti/blob/main/docs/TRANSLATIONS.md), [server](https://github.com/siftech/sifti/blob/main/docs/SERVER.md).
 What each release changed: [CHANGELOG.md](https://github.com/siftech/sifti/blob/main/CHANGELOG.md).
 
-Plans: [a React Flow component](https://github.com/siftech/sifti/blob/main/docs/FLOW-PLAN.md) (`sifti-flow`, not started).
-
 | Module | What it holds | Needs |
 |---|---|---|
 | `sifti.dash` | `Panel` (layouts, sizes, hiding, `affix=`), `WebGraph`, `EmptyState`, `PropVals`, `FindingsList`, ids and sections, callback guards | `sifti[dash]` |
@@ -58,8 +56,7 @@ Importing `sifti.dash` has Dash serve sifti's stylesheet and script
 is scoped to a `sifti-` class and sets no colors, leaving the look to the theme.
 
 **Class names:** components carry `sifti-` classes only (`sifti-panel`,
-`sifti-chat-entry`, ...). Their earlier `psymon-` twins were dropped in 0.7.0;
-an app's own CSS still using one needs only the prefix changed.
+`sifti-chat-entry`, ...).
 
 ## Poles
 
@@ -72,7 +69,7 @@ from sifti.poles import register_poles
 register_poles({"market": ("bearish", "bullish")})
 ```
 
-psymon registers regard's axes (opposed and advocated, and so on) itself.
+A domain library registers its own axes the same way, when it loads.
 
 ## Translations
 
@@ -84,11 +81,10 @@ once, when it loads:
 ```python
 from sifti.i18n import register_catalogs
 
-register_catalogs("psymon")
+register_catalogs("mylib")  # your package's name
 ```
 
-The user's language cookie is `sifti_locale` (the earlier `psymon_locale` is
-still read).
+The user's language cookie is `sifti_locale`.
 
 The translations are drafts awaiting review by native speakers: usable, but
 corrections are welcome (as issues). `python -m sifti.i18n review` shows each
@@ -160,9 +156,9 @@ that need them, and add to `PROMISES` when an extra gains something to check.
 CI also runs the tests with Mantine Components 2.x (see above). Tools are in
 Poetry's `dev` group, so apps depending on sifti never install them.
 
-sifti must not import psymon, remmi, or any other domain library:
-`tests/test_boundary.py` fails if it does, and `tests/test_standalone.py`
-imports every module with nothing else installed.
+sifti imports only the standard library and what its `pyproject.toml`
+declares: `tests/test_boundary.py` fails if it imports anything else, and
+`tests/test_standalone.py` imports every module with nothing else installed.
 
 ## Releases
 
@@ -194,6 +190,13 @@ that already exists, so a forgotten version bump fails rather than moving a
 tag. Both refuse to run with uncommitted changes (`poe require-clean`), since
 the checks read the working files while the tag marks the last commit: a
 clean tree makes them describe the same thing. Packages depending on sifti pin these tags.
+
+## Plans
+
+A React Flow component for workflow and provenance graphs, as a separate
+package (`sifti-flow`, a working name): sifti's browser tests, its first
+step, are done; the component isn't started. The plan, and why:
+[docs/FLOW-PLAN.md](https://github.com/siftech/sifti/blob/main/docs/FLOW-PLAN.md).
 
 ## Issues and security
 

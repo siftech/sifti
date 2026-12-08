@@ -366,7 +366,7 @@ def _make_error_detail() -> Any:
     class ErrorDetail(pydantic.BaseModel):
         """An error, as FastAPI answers one (raise HTTPException(status_code,
         detail=...)): {"detail": "no claim 42"}, with a real error status.
-        remmi's clients read the message from it, as ServiceError's."""
+        Service clients read the message from it."""
 
         detail: str = pydantic.Field(
             description="What went wrong, for a person to read.",
@@ -689,7 +689,7 @@ def error_body(
     show_traceback: bool,
 ) -> dict[str, Any]:
     """An unexpected error's response: what went wrong and its id, as
-    FastAPI's {"detail": ...} (so remmi clients read the message), and the
+    FastAPI's {"detail": ...} (so service clients read the message), and the
     traceback only when asked."""
     import traceback
 

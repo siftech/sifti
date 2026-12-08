@@ -141,7 +141,7 @@ def fitted_size(
 
 
 # The hidden column carrying click payloads into plotly express charts.
-PAYLOAD_COLUMN = "_psymon_click_payload"
+PAYLOAD_COLUMN = "_sifti_click_payload"
 
 
 def _payload_column(
@@ -334,7 +334,7 @@ def ScatterChart(
     facet columns.
 
     trendline=True or "ols": a least-squares line per drawn series (per
-    color, per facet), in its color, computed by psymon, so it needs no
+    color, per facet), in its color, computed by sifti, so it needs no
     statsmodels; other values ("lowess", ...) go to plotly, which needs
     statsmodels for them. mode changes the points' traces only
     ("lines+markers"), never the trendlines. Axis titles are hidden unless
@@ -441,9 +441,9 @@ def BoxChart(
       pass your own frame or {category: p-value}. test="t" uses t-tests,
       "rank" Wilcoxon / Mann-Whitney. A pooled "Others" gets no mark.
       Marks sit between the axis and each category's label
-      (significance_display="plot"): psymon's significance glyph, a triangle
+      (significance_display="plot"): sifti's significance glyph, a triangle
       pointing up or down (higher or lower than the comparison) with one to
-      three dots for the level (see psymon.viz.glyphs); hover a mark for its
+      three dots for the level (see sifti.glyphs); hover a mark for its
       values. With "labels", stars follow each label instead.
       show_direction=False draws the dots alone. Levels follow FDR q-values
       unless stars_by="p".
@@ -451,9 +451,9 @@ def BoxChart(
       too few values, no variation, pooled); the baseline shows "ref".
       show_untested=False leaves them blank.
     * With a built-in comparison, the significant results are also recorded
-      as findings (see psymon.viz.findings), phrased with `measure` (default:
+      as findings (see sifti.findings), phrased with `measure` (default:
       the y column's name).
-      See psymon.viz.significance and psymon.stats.
+      See sifti.significance and sifti.stats.
 
     Click data: [x, color] (color omitted when there's no color column);
     click_payload: the app's own data per category, handed back by
@@ -641,7 +641,7 @@ def draw_significance(
 ) -> bool:
     """One category's significance at a point, the same way on every chart.
 
-    * Significant: the glyph (see psymon.viz.glyphs), a triangle pointing up
+    * Significant: the glyph (see sifti.glyphs), a triangle pointing up
       or down with one to three dots, or the dots alone when the result has
       no direction (or show_direction=False). In the text color unless
       `color` is given (polar charts use each series' color).

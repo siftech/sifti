@@ -1,7 +1,7 @@
 # Translations
 
 Interface text (sifti's legends, empty states, findings, and chat, and the
-words of domain libraries that ship their own catalogs, like psymon's) can
+words of domain libraries that ship their own catalogs) can
 appear in Spanish, Simplified and Traditional Chinese, and Japanese, per user,
 falling back to English for anything not translated. Data is never translated:
 only the interface's words.
@@ -54,10 +54,8 @@ A missing translation shows the English, so new strings work immediately.
 ## The shipped catalogs
 
 Spanish, Simplified and Traditional Chinese, and Japanese cover every string
-sifti displays (and psymon's catalogs, every string psymon adds). They're
-**drafts awaiting review by native speakers**, especially domain terms (psymon's
-regard poles: opposed and advocated as rechazado/defendido, 反对/支持, 反對/支持,
-反対/支持) and the findings sentences, where Spanish uses a
+sifti displays. They're **drafts awaiting review by native speakers**,
+especially the findings sentences, where Spanish uses a
 "subject: finding" shape ("nato: la media de puntuación es mayor que el resto")
 that stays grammatical whatever fills the blanks. Reword any of them from your
 app with `register_translations`, or in the catalog files themselves.
@@ -75,32 +73,32 @@ stands:
 ```bash
 python -m sifti.i18n review                    # per language: reviewed, drafts
 python -m sifti.i18n review --list             # and each draft, with its text
-python -m sifti.i18n review --package psymon   # another package's catalogs
+python -m sifti.i18n review --package mylib    # another package's catalogs
 ```
 
 In code, `catalog_drafts(locale, package="sifti")` gives a catalog's drafts. A
 test keeps every `drafts` list sorted and limited to the catalog's messages.
 
-psymon's `tests/test_catalogs.py` (it checks both packages' catalogs together)
-confirms that every translation keeps its English key's
-placeholders and that catalogs hold only strings the code uses, and reports (run
-with `-s`) any strings still in English.
+A domain library can test its catalogs alongside sifti's: that every
+translation keeps its English key's placeholders, that catalogs hold only
+strings the code uses, and which strings are still in English.
 
 ## Where catalogs live
 
 Translations live with the code that shows them: sifti's catalogs
 (`sifti/locales/`) hold its general interface text (legends, empty states, the
-chat input, findings, test names), and psymon's (`psymon/locales/`) hold its own
-vocabulary (regard poles, relations, document fields, agreement labels). psymon
-registers its catalogs with sifti when it loads (`register_catalogs("psymon")`),
-and each string ships in exactly one package (`tests/test_catalogs.py` checks).
+chat input, findings, test names), and a domain library's (`mylib/locales/`)
+hold its own vocabulary. It registers them with sifti when it loads
+(`register_catalogs("mylib")`), and each string should ship in exactly one
+package.
 
 ## Adding translations
 
-psymon's catalogs are `src/psymon/locales/*.json`: `{"messages": {English:
-translation}}`, with plurals as `{"one": ..., "other": ...}` (Chinese and
-Japanese need only `"other"`). An app adds its own charts' strings, or rewords
-psymon's, at startup:
+A package's catalogs are `locales/<locale>.json` inside it (sifti's are
+`src/sifti/locales/*.json`): `{"messages": {English: translation}}`, with
+plurals as `{"one": ..., "other": ...}` (Chinese and Japanese need only
+`"other"`). An app adds its own charts' strings, or rewords a library's, at
+startup:
 
 ```python
 register_translations("es", {
@@ -111,7 +109,8 @@ register_translations("es", {
 
 ## What's covered
 
-Everything sifti writes (and, through its own catalogs, everything psymon adds):
+Everything sifti writes (and, through their own catalogs, whatever domain
+libraries add):
 legends, node and group descriptions, empty states,
 feed and reader text, property labels, "yes" and "no", pooled "Others",
 pole and flag names on axes and labels, hover words, notes, and every findings

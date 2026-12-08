@@ -8,6 +8,31 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.17.0 (2026-12-07)
+
+sifti names none of the libraries built on it, in its code or its docs.
+
+### Changed
+
+- **Breaking:** the standard data style is `sifti.theme.STANDARD_DATA`
+  (named "standard"), in place of its old domain-named constant. Import the
+  new name.
+- **Breaking:** what charts record in a figure's `layout.meta` (findings, an
+  omnibus result, interactivity) is under `meta["sifti"]`, and click
+  payloads travel as `sifti_payload` (in a `_sifti_click_payload` column).
+  Read them through sifti (`findings_of`, `omnibus_of`, `click_payload`) and
+  nothing else changes; code reading the old keys directly must use the new
+  ones, and figures saved before still load, without their findings.
+- **Breaking:** the locale cookie's pre-sifti name is no longer read: a user
+  who chose a language before sifti 0.7 chooses it once more.
+- `tests/test_boundary.py` checks that sifti imports only the standard
+  library and what `pyproject.toml` declares (an allowlist), rather than
+  naming the libraries it must not import.
+- The README's plans moved to a section of their own near the end, and
+  `docs/FLOW-PLAN.md` describes the app it was written for generically;
+  its step 1, browser tests, is marked done.
+- Install hints in `sifti.dash` and `sifti.stats` name sifti's own extras.
+
 ## 0.16.3 (2026-12-07)
 
 The first release after sifti reached PyPI. No change to sifti's code.
@@ -22,7 +47,7 @@ The first release after sifti reached PyPI. No change to sifti's code.
 - The README's Python badge reads the supported versions from PyPI, in
   place of `pyproject.toml` on GitHub, whose badge didn't render.
 - The workflows' actions are versions that run on Node.js 24 (checkout and
-  setup-python 7, upload-artifact 7, download-artifact 8, as mbdr's), ending
+  setup-python 7, upload-artifact 7, download-artifact 8), ending
   GitHub's Node.js 20 deprecation notice.
 
 ## 0.16.2 (2026-12-07)
@@ -31,8 +56,8 @@ The logo's word in the family's typeface. No change to sifti's code.
 
 ### Changed
 
-- The wordmark is Montserrat SemiBold, upright, the lettering of SIFT's and
-  mbdr's logos, in place of Inter Display ExtraBold Italic. The i dots,
+- The wordmark is Montserrat SemiBold, upright, the lettering of SIFT's logo
+  and its other projects', in place of Inter Display ExtraBold Italic. The i dots,
   purple and teal, are round and sit centered over upright stems; the tiles
   are unchanged. The SVGs, their PNG renders, and the social preview card
   are redrawn; the square mark has no letters and stays as it was.
@@ -107,7 +132,7 @@ sifti's code.
   `Input(dict(type="btn_save_context", index=ALL, context=ALL), "n_clicks")`.
   `index=` takes `MATCH` or a number; `section=` (a path or a wildcard) for
   ids made inside `id_section`. Non-ASCII values are encoded as `next_id`
-  encodes them. Reached from `psymon.viz.dash` too.
+  encodes them.
 
 ## 0.14.1 (2026-11-08)
 
@@ -234,10 +259,10 @@ sifti's code.
 
 ### Added
 
-- `sifti.status`: status lists, promoted from arakni's findings list. Rows
+- `sifti.status`: status lists, promoted from an app's findings list. Rows
   marked ✓ (passed), ✗ (failed), or · (neutral), the mark colored and standing
   as the row's marker, `names` in backticks shown as code; from items
-  (`StatusItem`) or marked lines (`StatusList.from_lines`). Beyond arakni's:
+  (`StatusItem`) or marked lines (`StatusList.from_lines`). Beyond the app's:
   statuses of an app's own (`register_status`), a dimmed `detail` per row,
   components as row text, `empty=` for an empty list (else nothing drawn, so it
   sits in a `Panel`), and marks labeled for screen readers. Styles in
@@ -390,7 +415,7 @@ sifti's code.
 ### Added
 
 - `docs/FLOW-PLAN.md`: the plan for a React Flow component (`sifti-flow`, a
-  separate package) to replace arakni's use of dash-flows: arakni's needs,
+  separate package) to replace an app's use of dash-flows: the app's needs,
   findings from dash-flows' source, the decision and its reasons, a staged
   plan starting with browser tests for sifti, design notes, and open
   questions. Not started.
@@ -428,19 +453,17 @@ sifti's code.
 
 - A model's reasoning in chat: `ChatEntry(thinking=..., thinking_seconds=...,
   thinking_open=...)` shows it in a collapsible section above the reply,
-  closed by default. `stream_reply` fills it from remmi's `("thinking", piece)`
+  closed by default. `stream_reply` fills it from `("thinking", piece)`
   events, labeled "Thinking…" while it lasts and "Thought for 12 s" once the
   reply begins; `StreamedReply.thinking` holds it all.
 
 ### Removed
 
-- **Breaking:** the transitional `psymon-` class names (`psymon-panel`,
-  `psymon-chat-entry`, `psymon-chat-header`, `psymon-chat-body`,
-  `psymon-chat-markdown`, `psymon-chat-history`, `psymon-chat-input`,
-  `psymon-chat-tray`, `psymon-chat-primary`). Components carry only their
-  `sifti-` classes; CSS still using an old name needs only its prefix changed
-  (`.psymon-panel` to `.sifti-panel`). The old `psymon_locale` cookie is
-  still read, so users keep their chosen language.
+- **Breaking:** the transitional class names from before sifti was its own
+  library (the panel's and the chat's). Components carry only their
+  `sifti-` classes; CSS still using an old name needs only its prefix
+  changed to `sifti-`. The old locale cookie is still read, so users keep
+  their chosen language.
 
 ## 0.6.1 (2026-11-08)
 

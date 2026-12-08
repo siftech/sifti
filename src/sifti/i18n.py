@@ -38,8 +38,6 @@ ENGLISH = "en"
 # Locales with catalogs shipped in sifti/locales.
 SHIPPED = ("es", "zh-Hans", "zh-Hant", "ja")
 DEFAULT_COOKIE = "sifti_locale"
-# The cookie's earlier name, still read: users who chose a language keep it.
-LEGACY_COOKIES = ("psymon_locale",)
 
 # Chinese regions by script: readers differ by script, not region.
 _CHINESE_SCRIPTS = {
@@ -299,11 +297,7 @@ def install_locale(server: Any, *, cookie: str = DEFAULT_COOKIE) -> None:
     def _set_locale() -> None:
         request = flask.request
         accepted = [code for code, _ in request.accept_languages]
-        chosen = request.cookies.get(cookie) or next(
-            (request.cookies[old] for old in LEGACY_COOKIES if old in request.cookies),
-            None,
-        )
-        locale = locale_from_request(chosen, accepted)
+        locale = locale_from_request(request.cookies.get(cookie), accepted)
         flask.g.sifti_locale_token = _current.set(locale)
 
     @server.teardown_request

@@ -1,8 +1,8 @@
-"""Themes: the collaborator's app style plus psymon's data style.
+"""Themes: the collaborator's app style plus the standard data style.
 
 * AppStyle belongs to the host app: background, text and heading colors, fonts,
   borders, gridlines. Presets: LIGHT (white/black) and DARK (black/amber).
-* DataStyle is psymon's and stays the same in every app: red for negative regard
+* DataStyle (STANDARD_DATA) stays the same in every app: red for negative regard
   poles, blue for positive ones, a categorical palette for comparing concepts that
   avoids those hues (and the dark app's orange/yellow), and an "others" gray.
 
@@ -298,7 +298,7 @@ DARK = AppStyle(
 
 @dataclass(frozen=True)
 class DataStyle:
-    """psymon's data colors.
+    """The data colors: the same in every app.
 
     Pole colors read at >= 3:1 against both light and dark pages. Categorical
     colors (and "others") are lighter, so black text on them reads at >= 8:1;
@@ -343,8 +343,8 @@ class DataStyle:
             )
 
 
-PSYMON = DataStyle(
-    name="psymon",
+STANDARD_DATA = DataStyle(
+    name="standard",
     # Lively and balanced: the same perceived lightness (about 59 of 100), so
     # neither pole looks more emphatic on a diverging scale; over 3:1 against
     # both white and black; and highlights take the theme's own text color at
@@ -383,7 +383,7 @@ PSYMON = DataStyle(
 @dataclass(frozen=True)
 class Theme:
     app: AppStyle = LIGHT
-    data: DataStyle = PSYMON
+    data: DataStyle = STANDARD_DATA
 
     @property
     def neutral(self) -> str:
@@ -477,7 +477,7 @@ class Theme:
 
 _default_theme = Theme()
 # Per request/thread override, the same pattern as data_validation().
-_active_theme: ContextVar[Theme | None] = ContextVar("psymon_theme", default=None)
+_active_theme: ContextVar[Theme | None] = ContextVar("sifti_theme", default=None)
 
 
 def set_default_theme(theme: Theme) -> None:

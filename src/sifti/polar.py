@@ -162,7 +162,7 @@ def PolarChart(
     * theta_labels / theta_label_colors rename and tint the category labels.
     * show_legend=False hides the legend naming the series, e.g. for a page
       of charts sharing one explanation.
-    * marks={(series, category): Mark} draws psymon's significance dots just
+    * marks={(series, category): Mark} draws sifti's significance dots just
       inside the outer ring, at that category's angle (above that series' bar
       with mode="bars"), in the series' color; undirected, since the chart
       already shows which way each series differs. RegardPolar fills these in

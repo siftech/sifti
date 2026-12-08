@@ -146,11 +146,11 @@ def DivergingChart(
       categories; Mann-Whitney), "baseline" (the `baseline` category); or pass
       your own frame or {category: p-value}. Each answer or mention scores -1,
       0, or +1, so neutrals count, pulling a row toward the middle (see
-      psymon.stats.category_lean_tests). "Higher" means leaning more positive.
+      sifti.stats.category_lean_tests). "Higher" means leaning more positive.
       Marks sit between the axis and each category's label
-      (significance_display="plot"): psymon's significance glyph, a triangle
+      (significance_display="plot"): sifti's significance glyph, a triangle
       pointing up or down (higher or lower than the comparison) with one to
-      three dots for the level (see psymon.viz.glyphs); hover a mark for its
+      three dots for the level (see sifti.glyphs); hover a mark for its
       values. With "labels", stars follow each label instead.
       show_direction=False draws the dots alone. Levels follow FDR q-values
       unless stars_by="p".

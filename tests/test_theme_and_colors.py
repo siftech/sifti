@@ -16,7 +16,7 @@ from sifti.template import plotly_template
 from sifti.theme import (
     DARK,
     LIGHT,
-    PSYMON,
+    STANDARD_DATA,
     DataStyle,
     Theme,
     contrast_ratio,
@@ -25,19 +25,24 @@ from sifti.theme import (
     use_theme,
 )
 
-DATA_COLORS = [PSYMON.negative, PSYMON.positive, PSYMON.others, *PSYMON.categorical]
+DATA_COLORS = [
+    STANDARD_DATA.negative,
+    STANDARD_DATA.positive,
+    STANDARD_DATA.others,
+    *STANDARD_DATA.categorical,
+]
 
 
 @pytest.mark.parametrize("app", [LIGHT, DARK], ids=["light", "dark"])
 def test_pole_colors_are_visible_on_both_app_styles(app):
     # 3:1 is the WCAG minimum for graphics; the poles carry meaning everywhere.
-    for color in (PSYMON.negative, PSYMON.positive):
+    for color in (STANDARD_DATA.negative, STANDARD_DATA.positive):
         assert contrast_ratio(color, app.background) >= 3, color
     assert contrast_ratio(app.marks, app.background) >= 3  # single-series marks
 
 
 def test_categorical_colors_carry_labels_and_show_on_any_page():
-    for color in (*PSYMON.categorical, PSYMON.others):
+    for color in (*STANDARD_DATA.categorical, STANDARD_DATA.others):
         # Labels sit on these colors: light ones carry black text at 8:1,
         # deep ones white text at 4.5:1.
         black = contrast_ratio("#000000", color)
@@ -71,7 +76,7 @@ def test_categorical_colors_stay_distinct_from_each_other():
         return 116 * bend(y) - 16, 500 * (bend(x) - bend(y)), 200 * (bend(y) - bend(z))
 
     # As far apart as the original six-color palette's closest pair, or more.
-    for first, second in itertools.combinations(PSYMON.categorical, 2):
+    for first, second in itertools.combinations(STANDARD_DATA.categorical, 2):
         assert math.dist(lab(first), lab(second)) >= 15.9, (first, second)
 
 
@@ -79,15 +84,15 @@ def test_categorical_colors_stay_distinct_from_each_other():
 def test_neutral_recedes_into_the_background(app):
     theme = Theme(app=app)
     assert contrast_ratio(theme.neutral, app.background) < 1.3
-    assert theme.diverging_scale()[0][1] == PSYMON.negative
-    assert theme.diverging_scale()[-1][1] == PSYMON.positive
+    assert theme.diverging_scale()[0][1] == STANDARD_DATA.negative
+    assert theme.diverging_scale()[-1][1] == STANDARD_DATA.positive
 
 
 def test_poles_map_to_red_and_blue():
     from sifti import poles
 
-    # A domain's poles, registered as a domain would (psymon registers
-    # regard's like these); the registry is restored afterwards.
+    # A domain's poles, registered as a domain would (one measuring
+    # regard, say); the registry is restored afterwards.
     saved = poles.pole_axes()
     poles.register_poles(
         {
@@ -100,9 +105,9 @@ def test_poles_map_to_red_and_blue():
         theme = Theme()
         negative_poles = ("opposed", "harmful", "victimized")
         assert {theme.pole_color(pole) for pole in negative_poles} == {
-            PSYMON.negative,
+            STANDARD_DATA.negative,
         }
-        assert theme.pole_color("aided") == PSYMON.positive
+        assert theme.pole_color("aided") == STANDARD_DATA.positive
         with pytest.raises(KeyError):
             theme.pole_color("confused")
     finally:
@@ -147,28 +152,30 @@ def test_theme_precedence_and_thread_isolation():
 
 
 def test_concept_colors_are_distinct_deterministic_and_overflow_to_others():
-    concepts = [f"concept{index}" for index in range(len(PSYMON.categorical) + 2)]
+    concepts = [
+        f"concept{index}" for index in range(len(STANDARD_DATA.categorical) + 2)
+    ]
     colors = assign_concept_colors(concepts)
-    assert len(set(colors.values())) == len(PSYMON.categorical)
+    assert len(set(colors.values())) == len(STANDARD_DATA.categorical)
     assert colors.overflow == tuple(concepts[-2:])
-    assert colors.color_of(concepts[-1]) == PSYMON.others
-    assert colors.color_of("never seen") == PSYMON.others
+    assert colors.color_of(concepts[-1]) == STANDARD_DATA.others
+    assert colors.color_of("never seen") == STANDARD_DATA.others
     assert dict(assign_concept_colors(concepts)) == dict(colors)
 
 
 def test_pinned_colors_win_and_raw_columns_are_accepted():
     pinned = DataStyle(
         name="pinned",
-        negative=PSYMON.negative,
-        positive=PSYMON.positive,
-        categorical=PSYMON.categorical,
-        others=PSYMON.others,
-        pinned={"russia": PSYMON.categorical[0]},
+        negative=STANDARD_DATA.negative,
+        positive=STANDARD_DATA.positive,
+        categorical=STANDARD_DATA.categorical,
+        others=STANDARD_DATA.others,
+        pinned={"russia": STANDARD_DATA.categorical[0]},
     )
     column = pd.Series(["ukraine", "russia", None, "ukraine"], dtype="category")
     colors = assign_concept_colors(column, theme=Theme(data=pinned))
-    assert colors["russia"] == PSYMON.categorical[0]
-    assert colors["ukraine"] == PSYMON.categorical[1]  # skips the pinned color
+    assert colors["russia"] == STANDARD_DATA.categorical[0]
+    assert colors["ukraine"] == STANDARD_DATA.categorical[1]  # skips the pinned color
     assert set(colors) == {"russia", "ukraine"}
 
 
@@ -185,15 +192,15 @@ def test_template_follows_app_style_with_transparent_backgrounds():
     assert template["paper_bgcolor"] == template["plot_bgcolor"] == "rgba(0,0,0,0)"
     assert template["font"]["color"] == DARK.text
     assert template["title"]["font"]["color"] == DARK.heading
-    assert template["colorway"] == list(PSYMON.categorical)
+    assert template["colorway"] == list(STANDARD_DATA.categorical)
 
 
 def test_diverging_color_runs_red_through_neutral_to_blue_and_clamps():
     theme = Theme()
-    assert theme.diverging_color(-1) == PSYMON.negative
+    assert theme.diverging_color(-1) == STANDARD_DATA.negative
     assert theme.diverging_color(0) == theme.neutral
-    assert theme.diverging_color(1) == PSYMON.positive
-    assert theme.diverging_color(-3.5) == PSYMON.negative  # amplified, clamped
+    assert theme.diverging_color(1) == STANDARD_DATA.positive
+    assert theme.diverging_color(-3.5) == STANDARD_DATA.negative  # amplified, clamped
 
 
 @pytest.mark.parametrize("app", [LIGHT, DARK], ids=["light", "dark"])
@@ -333,7 +340,7 @@ def test_a_css_width_without_a_page_element_says_what_to_do():
 def test_pole_colors_are_balanced_and_stand_apart_from_concept_colors():
     import math
 
-    from sifti.theme import PSYMON, parse_color
+    from sifti.theme import STANDARD_DATA, parse_color
 
     def lab(color):
         def linear(channel):
@@ -352,12 +359,12 @@ def test_pole_colors_are_balanced_and_stand_apart_from_concept_colors():
 
         return 116 * bend(y) - 16, 500 * (bend(x) - bend(y)), 200 * (bend(y) - bend(z))
 
-    negative, positive = lab(PSYMON.negative), lab(PSYMON.positive)
+    negative, positive = lab(STANDARD_DATA.negative), lab(STANDARD_DATA.positive)
     # Balanced: neither pole looks more emphatic on a diverging scale.
     assert abs(negative[0] - positive[0]) <= 2
     # Distinct from every concept color, so no concept reads as a pole.
-    for pole in (PSYMON.negative, PSYMON.positive):
-        for concept in (*PSYMON.categorical, PSYMON.others):
+    for pole in (STANDARD_DATA.negative, STANDARD_DATA.positive):
+        for concept in (*STANDARD_DATA.categorical, STANDARD_DATA.others):
             assert math.dist(lab(pole), lab(concept)) >= 30, (pole, concept)
 
 
@@ -374,8 +381,8 @@ def test_text_fills_lighten_on_light_pages_and_deepen_on_dark_ones():
             # ...because it moved toward the page: lighter or darker to match.
             closer = contrast_ratio(fill, app.background)
             assert closer < contrast_ratio(color, app.background)
-    vivid = Theme(app=LIGHT).text_fill(PSYMON.positive, contrast=4.5)
-    calm = Theme(app=LIGHT).text_fill(PSYMON.positive, contrast=8.0)
+    vivid = Theme(app=LIGHT).text_fill(STANDARD_DATA.positive, contrast=4.5)
+    calm = Theme(app=LIGHT).text_fill(STANDARD_DATA.positive, contrast=8.0)
     assert contrast_ratio(LIGHT.text, vivid) < contrast_ratio(LIGHT.text, calm)
 
 

@@ -4,7 +4,7 @@ Built from Dash's own HTML elements and styled from the active theme's app style
 so they work in any Dash app, with or without Mantine or other component
 libraries, and can't restyle the rest of the page.
 
-Install with `pip install 'psymon[dash]'`.
+Install with `pip install 'sifti[dash]'`.
 """
 
 from __future__ import annotations
@@ -335,7 +335,7 @@ def Panel(
 
     affix=True (or options) floats the panel over the page, opened and closed
     by a button pinned to a corner (Mantine's Affix and Popover; needs
-    psymon[mantine]): see affixed for its options. Its contents stay
+    sifti[mantine]): see affixed for its options. Its contents stay
     mounted while closed, so callbacks and what's in it survive.
     """
     app = current_theme(theme).app

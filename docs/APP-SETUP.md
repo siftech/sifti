@@ -58,7 +58,7 @@ in the layout.
 | `register_catalogs(package)` (`sifti.i18n`) | sifti's own catalogs | the app (or a library of yours) ships translations, as `locales/<code>.json` files in its package |
 | `register_translations(code, messages)` (`sifti.i18n`) | none | adding or overriding a few translations in code |
 | `set_default_locale(code)` (`sifti.i18n`) | English | the app has one language, or where no request says (scripts, notebooks) |
-| `register_poles(axes)` (`sifti.poles`) | psymon's regard axes, when psymon is used | the app has its own domain axes, `{axis: (negative pole, positive pole)}` |
+| `register_poles(axes)` (`sifti.poles`) | none (a domain library registers its own) | the app has its own domain axes, `{axis: (negative pole, positive pole)}` |
 | `register_kind(name, color=, icon=, auto_close=, loading=)` (`sifti.notifications`) | success, info, warning, error, progress | changing how a kind of notification looks or how long it stays, or adding a kind |
 | `configure_attachments(store=, secret_key=, max_size=, scope=)` (`sifti.attachments`) | set by `mount_dash` | scoping attachments per user, a different store, or a different size limit (25 MB by default) |
 | `set_default_theme(theme)`, `register_theme(name, theme)` (`sifti.theme`) | the light theme | the app starts dark, or offers themes of its own |

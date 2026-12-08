@@ -122,7 +122,7 @@ def test_payload_keys_match_categories_in_any_case():
     from sifti.clicks import payload_for
 
     payloads = {"Russia": {"id": 1}, "NATO": {"id": 2}}
-    assert payload_for(payloads, "russia") == {"id": 1}  # psymon's lowercase terms
+    assert payload_for(payloads, "russia") == {"id": 1}  # a domain's lowercase terms
     assert payload_for(payloads, "nato") == {"id": 2}
     exact = {"US": "country", "us": "pronoun"}
     assert payload_for(exact, "us") == "pronoun"  # an exact match still wins

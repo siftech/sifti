@@ -1,4 +1,4 @@
-"""The shared short keyword arguments every psymon constructor understands.
+"""The shared short keyword arguments every sifti chart understands.
 
     h      height in pixels
     w      width in pixels (omit to fill the container, which is usually what you want)
@@ -355,8 +355,8 @@ def set_interactive(figure: go.Figure, interactive: bool) -> go.Figure:
     `layout.meta`, and WebGraph follows it unless told otherwise.
     """
     existing = figure.layout.meta if isinstance(figure.layout.meta, dict) else {}
-    psymon_meta = {**existing.get("psymon", {}), "interactive": interactive}
-    figure.update_layout(meta={**existing, "psymon": psymon_meta})
+    sifti_meta = {**existing.get("sifti", {}), "interactive": interactive}
+    figure.update_layout(meta={**existing, "sifti": sifti_meta})
     return figure
 
 
@@ -364,7 +364,7 @@ def prefers_interactive(figure: go.Figure) -> bool:
     """The chart's recorded preference; charts that didn't say are interactive."""
     meta = figure.layout.meta
     if isinstance(meta, dict):
-        return bool(meta.get("psymon", {}).get("interactive", True))
+        return bool(meta.get("sifti", {}).get("interactive", True))
     return True
 
 

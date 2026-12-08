@@ -242,8 +242,8 @@ async def get_claim(claim_id: int):
 
 The answer is `{"detail": "no claim 42"}` (the `ErrorDetail` model), with a real
 error status, so callers and generic tools (monitoring, retries, proxies) can
-tell failure from success by the status alone, and remmi's clients read the
-message from it, raising `ServiceError`s that carry it. `error_responses(404,
+tell failure from success by the status alone, and service clients can read
+the message from it. `error_responses(404,
 422, ...)` gives each status its standard description.
 
 ### Unexpected errors

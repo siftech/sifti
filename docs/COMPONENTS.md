@@ -80,7 +80,7 @@ panel's own `display`. Panels carry the class `sifti-panel`, alongside any
 
 **Floating panels:** `affix=True` (or a dict of options) floats a panel over the
 page, opened and closed by a button pinned to a corner (Mantine's Affix and
-Popover; needs `sifti[mantine]`). Every sifti component built on `Panel` (and a domain's, like psymon's)
+Popover; needs `sifti[mantine]`). Every sifti component built on `Panel` (and a domain library's)
 takes it too, so a chat can float as one piece:
 
 ```python
@@ -692,12 +692,12 @@ def answered(request):
   own (`chat_part_id(entry_id, "text")`, and `"pending"`), which
   `stream_reply` updates.
 - **`stream_reply(entry_id, chunks, interval=0.25)`** takes text pieces as
-  strings or remmi's `("text", piece)` events, hides the loader when the first
+  strings or `("text", piece)` events, hides the loader when the first
   text arrives, updates the text (as Markdown) at most every `interval`
   seconds, since each update is a round trip to the browser, and always sends
   the whole text at the end. It returns a `StreamedReply`: `.text`,
-  `.details` from remmi's closing `("done", ...)` event, and `.thinking`.
-- **Reasoning streams too:** remmi's `("thinking", piece)` events (from a
+  `.details` from a closing `("done", details)` event, and `.thinking`.
+- **Reasoning streams too:** `("thinking", piece)` events (from a
   thinking model) fill the pending entry's reasoning section as they arrive,
   labeled "Thinking…"; once the reply begins, the label becomes "Thought for
   12 s". The section stays closed unless the reader opens it, so the reply

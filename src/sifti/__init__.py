@@ -2,7 +2,7 @@
 
 General, domain-free building blocks for Dash apps: panels and layouts,
 Mantine controls (nuggets, chat), charts with significance marks, themes,
-and per-user translations. Domain libraries (psymon, ...) build on it;
+and per-user translations. Domain libraries build on it;
 sifti never depends on them.
 """
 

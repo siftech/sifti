@@ -25,7 +25,7 @@ Two details matter for correctness:
   (Benjamini-Hochberg) bound the expected share of false positives among the
   rows called significant, so filter on q rather than p.
 
-The Fisher test needs scipy: `pip install 'psymon[stats]'`.
+The Fisher test needs scipy: `pip install 'sifti[stats]'`.
 """
 
 from __future__ import annotations
@@ -747,8 +747,8 @@ def delta_tests(
     Returns one row per category: the category, difference (value minus
     baseline), direction ("higher" = moved up), p_value, q_value (adjusted
     across all categories), note (why a row wasn't tested: no standard
-    deviation on a side, e.g. a single mention or a summary made before
-    psymon recorded them, or no variation on either side).
+    deviation on a side, e.g. a single mention or a summary made
+    without them, or no variation on either side).
 
     Like the other tests on mention counts, this treats mentions as
     independent; mentions cluster by document, so p-values run optimistic.

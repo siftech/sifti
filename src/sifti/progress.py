@@ -29,7 +29,7 @@ from datetime import datetime
 from typing import Any
 
 # progress(message, fraction): what's happening, and the fraction of all work
-# done (0.0 to 1.0). The protocol of sifti's (and psymon's) long tasks.
+# done (0.0 to 1.0). The protocol of sifti's long tasks, and of what's built on sifti.
 Stage = Callable[[str, float], Any]
 
 
@@ -156,7 +156,7 @@ class ProgressLog:
         end: float = 1.0,
     ) -> Callable[[int, int], None]:
         """A progress(done, total) callable, for batch clients that count
-        (remmi's convention: agreement, DSR, embeddings, chat batches),
+        (a common convention for service clients' batches),
         mapped onto `start` to `end` of the whole as one step. `{total}` in
         the message becomes the count, once known:
 

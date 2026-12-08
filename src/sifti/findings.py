@@ -368,11 +368,11 @@ def _is_figure(value: Any) -> bool:
 def attach_findings(figure: go.Figure, findings: list[Finding]) -> go.Figure:
     """Record findings inside the figure (its layout.meta), in place."""
     existing = figure.layout.meta if isinstance(figure.layout.meta, dict) else {}
-    psymon_meta = {
-        **existing.get("psymon", {}),
+    sifti_meta = {
+        **existing.get("sifti", {}),
         "findings": [finding.to_dict() for finding in findings],
     }
-    figure.update_layout(meta={**existing, "psymon": psymon_meta})
+    figure.update_layout(meta={**existing, "sifti": sifti_meta})
     return figure
 
 
@@ -421,8 +421,8 @@ def attach_omnibus(
     (WebGraph shows the sentence under the description), and, when it's
     significant, add it to the chart's findings. In place."""
     existing = figure.layout.meta if isinstance(figure.layout.meta, dict) else {}
-    psymon_meta = dict(existing.get("psymon", {}))
-    psymon_meta["omnibus"] = {**result, "statement": statement}
+    sifti_meta = dict(existing.get("sifti", {}))
+    sifti_meta["omnibus"] = {**result, "statement": statement}
     p_value = result.get("q_value", result["p_value"])
     if p_value < 0.05:
         overall = Mark(
@@ -441,8 +441,8 @@ def attach_omnibus(
             "each other",
             result["test"],
         )
-        psymon_meta["findings"] = [*psymon_meta.get("findings", []), finding.to_dict()]
-    figure.update_layout(meta={**existing, "psymon": psymon_meta})
+        sifti_meta["findings"] = [*sifti_meta.get("findings", []), finding.to_dict()]
+    figure.update_layout(meta={**existing, "sifti": sifti_meta})
     return figure
 
 
@@ -453,8 +453,8 @@ def omnibus_of(chart: Any) -> dict[str, Any] | None:
     for figure in figures:
         layout = figure.get("layout", {}) if isinstance(figure, dict) else figure.layout
         meta = layout.get("meta") if isinstance(layout, dict) else layout.meta
-        if isinstance(meta, dict) and "omnibus" in meta.get("psymon", {}):
-            return dict(meta["psymon"]["omnibus"])
+        if isinstance(meta, dict) and "omnibus" in meta.get("sifti", {}):
+            return dict(meta["sifti"]["omnibus"])
     return None
 
 
@@ -496,7 +496,7 @@ def findings_of(chart: Any) -> list[Finding]:
         layout = figure.get("layout", {}) if isinstance(figure, dict) else figure.layout
         meta = layout.get("meta") if isinstance(layout, dict) else layout.meta
         if isinstance(meta, dict):
-            recorded = meta.get("psymon", {}).get("findings", [])
+            recorded = meta.get("sifti", {}).get("findings", [])
             findings += [Finding(**data) for data in recorded]
     return findings
 
@@ -557,15 +557,15 @@ def stamp_findings(
 
 
 _collected: ContextVar[list[Finding] | None] = ContextVar(
-    "psymon_findings",
+    "sifti_findings",
     default=None,
 )
 _claimed_anchors: ContextVar[set[str] | None] = ContextVar(
-    "psymon_claimed_anchors",
+    "sifti_claimed_anchors",
     default=None,
 )
 _charts_placed: ContextVar[list[int] | None] = ContextVar(
-    "psymon_charts_placed",
+    "sifti_charts_placed",
     default=None,
 )
 

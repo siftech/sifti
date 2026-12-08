@@ -1,6 +1,6 @@
 """sifti works on its own: every module imports, and the parts most likely to
 lean on a domain library (catalogs, translations, poles, theme colors) work,
-with no psymon installed. Run with only sifti on the path."""
+with no domain library installed. Run with only sifti on the path."""
 
 import importlib
 from pathlib import Path
@@ -65,7 +65,7 @@ def test_domains_bring_their_own_vocabulary():
     from sifti import i18n
 
     with i18n.use_locale("es"):
-        assert i18n.tr("reply") == "reply"  # psymon's word: not sifti's to translate
+        assert i18n.tr("reply") == "reply"  # a domain's word: not sifti's to translate
     assert "reply" not in i18n.catalog("es")
     # A domain registers its own: a package shipping locales/<locale>.json.
     sources = list(i18n._sources)

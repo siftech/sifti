@@ -165,7 +165,7 @@ def RankChart(
     * labels maps categories to display text (e.g. with significance stars);
       hover_text adds a line of hover detail per category.
     * findings are recorded on the figure (LogOddsChart passes its own).
-    * marks={category: Mark} draws psymon's significance dots (undirected:
+    * marks={category: Mark} draws sifti's significance dots (undirected:
       the bar's side already shows direction) in a column just left of the
       plot, the same distance from every bar.
     * max_label_chars shortens the drawn labels; hover keeps the full text.
@@ -438,7 +438,7 @@ def LogOddsChart(
 ) -> go.Figure:
     """Which categories are over-represented in the target versus the reference.
 
-    Each row of `data` holds a category and its 2x2 counts (see psymon.stats).
+    Each row of `data` holds a category and its 2x2 counts (see sifti.stats).
     Bars show |log odds ratio|, colored by the corpus they lean toward, using
     the two corpus names' concept colors so they match the rest of the screen.
 
@@ -446,7 +446,7 @@ def LogOddsChart(
       or p-value (significance="p") is at most alpha. None keeps every row.
     * correction="haldane" keeps zero-count rows (often the most one-sided)
       with finite, conservative estimates.
-    * label_significance marks significant terms: by default with psymon's
+    * label_significance marks significant terms: by default with sifti's
       significance dots in a column just left of the bars (undirected; the
       bar's side shows the direction), or with stars appended to the label
       (significance_display="labels"). Levels follow the same value the rows
@@ -463,8 +463,8 @@ def LogOddsChart(
     [category, log odds, hover detail], the side shown by the sign (positive:
     the target).
 
-    psymon.transforms.log_odds_counts builds these counts from documents,
-    for any column of single values or lists (hashtags).
+    A domain library counts these from its documents, for any column of
+    single values or lists (hashtags).
 
     side_payload={name: ..., reference_name: ...} gives each bar the payload
     of the side it leans toward (its color), keyed by the names given here;

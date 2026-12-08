@@ -24,7 +24,7 @@ from typing import Any
 
 # The payload rides at the end of customdata, wrapped in a dict with this key,
 # so readers can tell it from the chart's own fields.
-PAYLOAD_KEY = "psymon_payload"
+PAYLOAD_KEY = "sifti_payload"
 
 ClickPayload = Mapping[Any, Any] | Callable[[Any], Any]
 

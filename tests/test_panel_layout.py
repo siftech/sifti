@@ -56,7 +56,7 @@ def test_panels_hide_and_display_without_losing_their_style():
 
     shown = Panel(["x"], display="flex", m="md", className="mine")
     assert shown.style["display"] == "flex" and shown.style["marginTop"] == "16px"
-    # sifti's class, the old psymon one (for apps' CSS), and the caller's.
+    # sifti's class, then the caller's.
     assert shown.className == "sifti-panel mine"
     assert shown.hidden is False
     hidden = Panel(["x"], hidden=True, display="flex")

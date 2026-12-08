@@ -98,7 +98,7 @@ def test_diverging_bars_never_hover_negative_and_stack_from_zero():
 def test_timeline_folds_rare_categories_but_never_explicit_ones():
     import pandas as pd
 
-    from sifti.theme import PSYMON, Theme
+    from sifti.theme import STANDARD_DATA, Theme
     from sifti.timeline import TimelineHistogram
 
     data = pd.DataFrame(
@@ -115,7 +115,7 @@ def test_timeline_folds_rare_categories_but_never_explicit_ones():
         bin="day",
     )
     drawn = {trace.name: trace.marker.color for trace in figure.data}
-    assert drawn["Disagree"] == PSYMON.negative  # ...which these all have
+    assert drawn["Disagree"] == STANDARD_DATA.negative  # ...which these all have
     assert not any(name.startswith("Others") for name in drawn)
     assert list(figure.data[0].width) == [86_400_000]  # one-day bars, in ms
 
@@ -124,14 +124,17 @@ def test_rank_both_mode_draws_magnitudes_colored_by_sign_with_signed_hover():
     import pandas as pd
 
     from sifti.rank import RankChart
-    from sifti.theme import PSYMON
+    from sifti.theme import STANDARD_DATA
 
     data = pd.DataFrame({"name": ["for", "against"], "value": [0.5, -0.8]})
     figure = RankChart(data, mode="both")
     bar = figure.data[0]
     assert list(bar.x) == [0.5, 0.8]  # magnitudes
-    assert list(bar.marker.line.color) == [PSYMON.positive, PSYMON.negative]
-    assert bar.marker.color[0] != PSYMON.positive  # fill tinted for the labels
+    assert list(bar.marker.line.color) == [
+        STANDARD_DATA.positive,
+        STANDARD_DATA.negative,
+    ]
+    assert bar.marker.color[0] != STANDARD_DATA.positive  # fill tinted for the labels
     assert figure.layout.yaxis.ticklabelposition == "inside"
     assert figure.layout.hovermode == "closest"
     assert bar.customdata[1][1] == -0.8  # hover keeps the sign
@@ -160,7 +163,7 @@ def test_log_odds_bars_use_corpus_colors_with_a_legend_and_stars():
     assert set(bar.marker.line.color) == {corpora["RT"], corpora["BBC"]}
     assert not set(bar.marker.color) & {corpora["RT"], corpora["BBC"]}
     assert [trace.name for trace in figure.data[1:]] == ["More in BBC", "More in RT"]
-    # Significance is psymon's dots (undirected: the bar's side shows the
+    # Significance is sifti's dots (undirected: the bar's side shows the
     # direction), in a column just left of the plot; the labels stay clean.
     labels = figure.layout.yaxis.ticktext
     assert len(labels) == 2 and not any("*" in label for label in labels)
@@ -194,7 +197,7 @@ def test_delta_chart_draws_few_traces_with_tip_anchored_arrowheads():
     import pandas as pd
 
     from sifti.delta import DeltaChart
-    from sifti.theme import PSYMON
+    from sifti.theme import STANDARD_DATA
 
     data = pd.DataFrame(
         {"name": ["up", "down"], "value": [0.35, 0.10], "ref_value": [0.30, 0.40]},
@@ -213,7 +216,7 @@ def test_delta_chart_draws_few_traces_with_tip_anchored_arrowheads():
     assert (heads["increase"].marker.angle, heads["decrease"].marker.angle) == (90, -90)
     assert list(heads["increase"].x) == [0.35]  # placed at the value itself
     assert heads["increase"].text[0] == "+0.05"  # the change, not the new value
-    assert heads["decrease"].marker.color == PSYMON.negative
+    assert heads["decrease"].marker.color == STANDARD_DATA.negative
     # Plotly draws the first category at the bottom, so "down" (the highest
     # baseline) ends up on top.
     assert list(figure.layout.yaxis.categoryarray) == ["up", "down"]
@@ -381,7 +384,7 @@ def test_box_and_diverging_charts_star_their_category_labels():
             ),
         },
     )
-    # Default: psymon's glyph between the axis and each label; labels clean.
+    # Default: sifti's glyph between the axis and each label; labels clean.
     box = BoxChart(scores, x="outlet", y="score", significance="zero")
     labels = dict(
         zip(box.layout.xaxis.tickvals, box.layout.xaxis.ticktext, strict=True)

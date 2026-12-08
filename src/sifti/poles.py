@@ -1,6 +1,6 @@
 """Poles: the opposite ends of the axes a domain measures along, registered by
-the domain (psymon registers regard's: opposed and advocated, harmful and
-helpful, victimized and aided; a financial domain might register bearish and
+the domain (one measuring regard might register opposed and advocated,
+harmful and helpful, victimized and aided; a financial domain, bearish and
 bullish). The theme colors registered poles, and pole tests default to them.
 
     register_poles({"stance": ("opposed", "advocated")})

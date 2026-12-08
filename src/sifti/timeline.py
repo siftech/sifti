@@ -162,7 +162,7 @@ def binned_counts(
 def dated_rows(data: pd.DataFrame, time: str) -> tuple[pd.DataFrame, int]:
     """The rows with a time value, and how many rows had none.
 
-    psymon frames mark unknown dates as missing (never as 1970 placeholders), so
+    Frames should mark unknown dates as missing (never as 1970 placeholders), so
     undated rows are simply left out, and charts can say how many.
     """
     has_time = data[time].notna()

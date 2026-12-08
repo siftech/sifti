@@ -6,7 +6,7 @@ import pytest
 pytest.importorskip("plotly")  # sifti's charts need plotly
 
 from sifti.template import plotly_template
-from sifti.theme import PSYMON, Theme
+from sifti.theme import STANDARD_DATA, Theme
 from sifti.timeline import (
     dated_rows,
     fold_into_others,
@@ -61,9 +61,9 @@ def test_unknown_bin_names_are_rejected():
 def test_polarity_colors_and_sequential_scale_come_from_the_theme():
     theme = Theme()
     assert theme.polarity_colors("Disagree", "Neutral", "Agree") == {
-        "Disagree": PSYMON.negative,
+        "Disagree": STANDARD_DATA.negative,
         "Neutral": theme.neutral_fill,
-        "Agree": PSYMON.positive,
+        "Agree": STANDARD_DATA.positive,
     }
     scales = plotly_template(theme)["layout"]["colorscale"]
     assert scales["sequential"] == "Plasma"

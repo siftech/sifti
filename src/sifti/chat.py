@@ -324,7 +324,7 @@ def chat_part_id(entry_id: Any, part: str) -> Any:
 @dataclass(frozen=True)
 class StreamedReply:
     """A streamed reply: its whole text, the stream's closing details
-    (remmi's "done" event: finish reason, token usage), if it sent any, and
+    (a ("done", details) event: finish reason, token usage), if it sent any, and
     a thinking model's reasoning, if it sent any."""
 
     text: str
@@ -346,7 +346,7 @@ def stream_reply(
     whole text at the end. The entry's pending indicator is hidden when the
     first text arrives (or at the end, for an empty reply).
 
-    chunks: text pieces, as strings or remmi's ("text", piece) events; a
+    chunks: text pieces, as strings or ("text", piece) events; a
     ("done", details) event's details are kept. With a Stop action
     (cancel=[...] on the callback), the text shown so far stays.
     set_props: None for dash.set_props (replaceable, for tests).
@@ -505,8 +505,8 @@ def _thinking_section(
 
 
 def _chunk(chunk: Any) -> tuple[str, Any]:
-    """A stream's chunk as (kind, value): a string is text; remmi's events
-    are (kind, value) already."""
+    """A stream's chunk as (kind, value): a string is text; events are
+    (kind, value) already."""
     if isinstance(chunk, str):
         return "text", chunk
     if isinstance(chunk, tuple) and len(chunk) == 2 and isinstance(chunk[0], str):
@@ -678,7 +678,7 @@ def ChatInput(
     the paperclip sits at the left either way.
     attach: a paperclip that attaches files (accept: their types, as
     "image/*,.pdf"; max_size: per file, in bytes), shown as removable chips
-    above the text box. psymon manages them (a callback it registers): your
+    above the text box. sifti manages them (a callback it registers): your
     send callback reads State(ids.files, "data"), a list of {name,
     content} with content as a data URL.
 

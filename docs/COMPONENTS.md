@@ -34,8 +34,13 @@ CodeView(json.dumps(request, indent=2), "json", max_height=320)
 ```
 
 **Folding:** `collapsible=True` folds a panel under its title row, which
-toggles it (with the keyboard too), a chevron at its right. `expanded` is how
-it starts; collapsed, only the title row shows, or with
+toggles it (with the keyboard too). Its chevron's turn follows its side, as
+the two common conventions have it: `chevron_position="left"` (the default)
+is a disclosure triangle before the title, pointing right when closed and
+down when open, like tree views and the browser's own `<details>`;
+`"right"` is an accordion's, after the title, down when closed and up when
+open, like Mantine's Accordion. Use one side throughout a screen. `expanded`
+is how it starts; collapsed, only the title row shows, or with
 `collapsed_layout="full"` its description too. Give it an `id` and the
 reader's choice survives redraws for the tab's session, so a live log's
 entries stay as the reader left them while the log refreshes. A `title` can be

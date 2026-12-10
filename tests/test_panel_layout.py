@@ -87,12 +87,41 @@ def test_a_collapsible_panel_folds_under_its_title_row():
     assert "sifti-panel-collapsible" in panel.className.split()
     summary, body = panel.children
     assert type(summary).__name__ == "Summary"
-    shown, chevron = summary.children
+    chevron, shown = summary.children  # the chevron first: on the left
     assert chevron.className == "sifti-panel-chevron"
     assert "Workflow code" in str(shown) and "What the cell runs." not in str(shown)
     assert "What the cell runs." in str(body)  # compact: shown when open
     assert panel.style["border"].startswith("1px solid")  # papered, as any panel
     assert collapsible().open is True  # expanded by default
+
+
+def test_the_chevron_turns_as_its_side_has_it():
+    # Left (the default): a disclosure triangle, before the title, turning
+    # from right to down. Right: an accordion's, after it, from down to up.
+    # sifti.css turns each by the title row's class.
+    left = collapsible().children[0]
+    assert "sifti-panel-chevron-left" in left.className.split()
+    assert left.children[0].className == "sifti-panel-chevron"
+    right = collapsible(chevron_position="right").children[0]
+    assert "sifti-panel-chevron-right" in right.className.split()
+    assert right.children[-1].className == "sifti-panel-chevron"
+    with pytest.raises(ValueError, match="chevron_position is left or right"):
+        collapsible(chevron_position="top")
+
+
+def test_sifti_css_turns_the_left_chevron():
+    # The left side's own turn is in sifti.css: without it, a left chevron
+    # would point down and up, the right side's.
+    from pathlib import Path
+
+    import sifti
+
+    css = (Path(sifti.__file__).parent / "sifti.css").read_text()
+    assert ".sifti-panel-chevron-left > .sifti-panel-chevron" in css
+    assert (
+        ".sifti-panel-collapsible[open] > .sifti-panel-chevron-left"
+        " > .sifti-panel-chevron" in css
+    )
 
 
 def test_a_full_layout_shows_the_description_while_collapsed():
@@ -118,7 +147,7 @@ def test_titles_can_be_a_row_of_components():
 
     title = [html.Span("10:42"), html.Span("search"), html.Span("3 results")]
     panel = Panel("details", title=title, collapsible=True)
-    row = panel.children[0].children[0].children[0]
+    row = panel.children[0].children[1].children[0]  # after the chevron
     assert row.style["display"] == "flex" and row.style["alignItems"] == "center"
     plain = Panel("details", title=title)  # not collapsible: the same row
     assert type(plain).__name__ == "Div"

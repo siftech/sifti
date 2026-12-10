@@ -8,6 +8,23 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.18.0 (2026-12-10)
+
+### Changed
+
+- A collapsible panel's chevron is on the left by default, a disclosure
+  triangle: before the title, pointing right when closed and down when open,
+  as tree views and the browser's own `<details>` do (sifti's findings
+  groups and chat reasoning sections already look so). It was on the right,
+  pointing down and turning up: `Panel(..., chevron_position="right")` keeps
+  that, an accordion's turn, as Mantine's Accordion does.
+
+### Added
+
+- `Panel(chevron_position="left" | "right")`, the chevron's side, its turn
+  following the side. The title row carries `sifti-panel-chevron-left` or
+  `-right`, for an app's CSS.
+
 ## 0.17.0 (2026-12-07)
 
 sifti names none of the libraries built on it, in its code or its docs.

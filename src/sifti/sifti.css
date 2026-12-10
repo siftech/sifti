@@ -129,8 +129,10 @@
 }
 
 /* Collapsible panels (Panel(collapsible=True)): a native <details>, its title
-   row the <summary>, with a chevron at the right that turns when open, as
-   Mantine's Accordion does. The browser's own marker is hidden. */
+   row the <summary>, with a chevron that turns when open: on the left, a
+   disclosure triangle's turn (right to down, as tree views and the browser's
+   own marker do); on the right, an accordion's (down to up, as Mantine's
+   Accordion does). The browser's own marker is hidden. */
 .sifti-panel-toggle {
   display: flex;
   align-items: center;
@@ -156,8 +158,9 @@
 .sifti-panel-collapsible[open] > .sifti-panel-toggle {
   margin-bottom: var(--sifti-panel-gap, 6px);
 }
-/* A chevron drawn with two borders: pointing down when closed, up when
-   open; in the text's own color, so it suits light and dark themes. */
+/* A chevron drawn with two borders, in the text's own color, so it suits
+   light and dark themes. On the right: pointing down when closed, up when
+   open. */
 .sifti-panel-chevron {
   flex: none;
   width: 7px;
@@ -172,6 +175,16 @@
 .sifti-panel-collapsible[open] > .sifti-panel-toggle > .sifti-panel-chevron {
   margin: 3px 4px 0;
   transform: rotate(-135deg);
+}
+/* On the left: pointing right when closed, down when open. The margins keep
+   its visual center on the title's line through the turn. */
+.sifti-panel-chevron-left > .sifti-panel-chevron {
+  margin: 0 2px 0 0;
+  transform: rotate(-45deg);
+}
+.sifti-panel-collapsible[open] > .sifti-panel-chevron-left > .sifti-panel-chevron {
+  margin: 0 2px 3px 0;
+  transform: rotate(45deg);
 }
 @media (prefers-reduced-motion: reduce) {
   .sifti-panel-chevron {

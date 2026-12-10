@@ -169,6 +169,7 @@ def _collapsible_panel(
     *,
     expanded: bool,
     show_description: bool,
+    chevron_position: str,
     gap: str,
     align: str,
     outer_style: dict[str, Any],
@@ -178,15 +179,16 @@ def _collapsible_panel(
 ) -> Any:
     """A panel that folds: a native <details>, its title row the <summary>
     (keyboard operable and announced as expanded or collapsed by the browser
-    itself), with a chevron at its right. With an id, sifti.js remembers the
+    itself), with a chevron at its left (turning from right to down) or its
+    right (from down to up): sifti.css turns it by the class. With an id,
+    sifti.js remembers the
     reader's choice for the tab's session, so a redraw keeps it."""
     shown = [*title_parts, *(description_parts if show_description else [])]
+    heading = html.Div(shown, style={"flex": "1", "minWidth": 0, "textAlign": align})
+    chevron = html.Span(className="sifti-panel-chevron", **{"aria-hidden": "true"})
     summary = html.Summary(
-        [
-            html.Div(shown, style={"flex": "1", "minWidth": 0, "textAlign": align}),
-            html.Span(className="sifti-panel-chevron", **{"aria-hidden": "true"}),
-        ],
-        className="sifti-panel-toggle",
+        [chevron, heading] if chevron_position == "left" else [heading, chevron],
+        className=f"sifti-panel-toggle sifti-panel-chevron-{chevron_position}",
     )
     body = [*([] if show_description else description_parts), content]
     if body[:-1]:  # a description above the content, spaced as a header is
@@ -237,6 +239,7 @@ def Panel(
     collapsible: bool = False,
     expanded: bool = True,
     collapsed_layout: Literal["compact", "full"] = "compact",
+    chevron_position: Literal["left", "right"] = "left",
     papered: bool = False,
     scroll_h: int | str | None = None,
     scroll_w: int | str | None = None,
@@ -299,8 +302,12 @@ def Panel(
 
     collapsible=True folds the panel under its title row, a native
     <details>: the whole row toggles it (keyboard operable, announced as
-    expanded or collapsed), with a chevron at its right, down when closed and
-    up when open. `expanded` is how it starts. Collapsed, only the title row
+    expanded or collapsed), with a chevron whose turn follows its side, as
+    the two common conventions have it. chevron_position="left" (the
+    default) is a disclosure triangle, before the title: pointing right when
+    closed, down when open, as tree views and the browser's own <details>
+    do. "right" is an accordion's, after the title: down when closed, up
+    when open, as Mantine's Accordion does. `expanded` is how it starts. Collapsed, only the title row
     shows (collapsed_layout="compact", the default), or the title row and the
     description ("full"); open, the description and content show as on any
     panel. With an id, the reader's choice is remembered for the tab's session
@@ -346,6 +353,10 @@ def Panel(
     if collapsed_layout not in ("compact", "full"):
         raise ValueError(
             f"collapsed_layout is compact or full; got {collapsed_layout!r}",
+        )
+    if chevron_position not in ("left", "right"):
+        raise ValueError(
+            f"chevron_position is left or right; got {chevron_position!r}",
         )
     header = []
     title_style = {
@@ -472,6 +483,7 @@ def Panel(
             content,
             expanded=expanded,
             show_description=collapsed_layout == "full",
+            chevron_position=chevron_position,
             gap=_css_size(gap),
             align=align,
             outer_style=outer_style,

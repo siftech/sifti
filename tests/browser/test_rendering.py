@@ -8,7 +8,7 @@ dmc = pytest.importorskip("dash_mantine_components")
 
 from dash import Input, Output, html  # noqa: E402
 
-from sifti.dash import Markdown  # noqa: E402
+from sifti.dash import Markdown, Panel  # noqa: E402
 from sifti.mantine import ChatEntry, ConfidenceRing  # noqa: E402
 from sifti.notifications import NotificationCenter, notify, success  # noqa: E402
 
@@ -91,3 +91,75 @@ def test_reasoning_stays_closed_until_its_label_is_clicked(serve, page):
     assert not reasoning.is_visible()  # closed at first
     label.click()
     reasoning.wait_for(state="visible", timeout=5_000)  # opened by its label
+
+
+def angle_of(page, selector):
+    """The rotation of an element's transform, in whole degrees."""
+    return page.evaluate(
+        """(selector) => {
+            const style = getComputedStyle(document.querySelector(selector));
+            const matrix = new DOMMatrix(style.transform);
+            return Math.round((Math.atan2(matrix.b, matrix.a) * 180) / Math.PI);
+        }""",
+        selector,
+    )
+
+
+@pytest.mark.parametrize(
+    ("side", "closed", "opened"),
+    [
+        ("left", -45, 45),  # a disclosure triangle: right, then down
+        ("right", 45, -135),  # an accordion's: down, then up
+    ],
+)
+def test_a_panels_chevron_turns_as_its_side_has_it(
+    serve,
+    page,
+    side,
+    closed,
+    opened,
+):
+    page.emulate_media(reduced_motion="reduce")  # no turn to wait out
+    panel = Panel(
+        "Inside",
+        title="Steps",
+        collapsible=True,
+        expanded=False,
+        chevron_position=side,
+        id="steps",
+    )
+    page.goto(serve(html.Div(panel, style={"width": "320px"})))
+    chevron = "#steps .sifti-panel-chevron"
+    page.wait_for_selector(chevron)
+    title = page.locator("#steps summary > div").bounding_box()
+    mark = page.locator(chevron).bounding_box()
+    assert (mark["x"] < title["x"]) == (side == "left")
+    assert angle_of(page, chevron) == closed
+    page.click("#steps summary")
+    page.wait_for_selector("#steps[open]")
+    assert angle_of(page, chevron) == opened
+
+
+def test_a_wide_code_block_in_chat_scrolls_inside_its_frame(serve, page):
+    wide = "run(" + ", ".join(f"argument_{number}" for number in range(40)) + ")"
+    entry = ChatEntry(f"Short:\n\n```\nok()\n```\n\nWide:\n\n```\n{wide}\n```")
+    page.goto(serve(html.Div(entry, style={"width": "420px"})))
+    blocks = page.locator(".sifti-chat-markdown pre")
+    blocks.nth(1).wait_for()
+    measured = blocks.evaluate_all(
+        """(blocks) => blocks.map((block) => {
+            const style = getComputedStyle(block);
+            const borders = 2 * parseFloat(style.borderTopWidth);
+            return {
+                border: style.borderTopWidth,
+                scrolls: block.scrollWidth > block.clientWidth,
+                bar: block.offsetHeight - block.clientHeight - borders,
+            };
+        })""",
+    )
+    short_block, wide_block = measured
+    assert short_block["border"] == wide_block["border"] == "1px"  # framed
+    assert not short_block["scrolls"] and short_block["bar"] == 0  # none needed
+    # The wide one scrolls, with sifti's own 8px scrollbar showing: drawn as
+    # styled, whatever the system would do (macOS hides its own).
+    assert wide_block["scrolls"] and wide_block["bar"] == 8

@@ -8,6 +8,22 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.18.1 (2026-12-10)
+
+### Changed
+
+- Code blocks in chat entries are framed, with a thin border in the theme's
+  border color, and a wide line scrolls inside the frame with a scrollbar
+  that stays visible (styled, so macOS doesn't hide it until scrolled). An
+  app that drew its own frame can drop it.
+
+### Added
+
+- Browser tests: each chevron side's turn (right then down on the left,
+  down then up on the right), and a wide chat code block's frame and
+  scrollbar. The browser tests now run with scrollbars shown, as people see
+  pages (headless Chromium hides them by default).
+
 ## 0.18.0 (2026-12-10)
 
 ### Changed

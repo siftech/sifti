@@ -39,11 +39,35 @@
   margin: 0.35em 0;
 }
 
+/* Code blocks in chat are framed, so a block reads as one, apart from the
+   prose around it, and a wide line scrolls inside its frame. */
 .sifti-chat-markdown pre {
   margin: 0.4em 0;
   padding: 0.5em 0.65em;
+  border: 1px solid var(--mantine-color-default-border, rgba(0, 0, 0, 0.15));
   border-radius: 6px;
   overflow-x: auto;
+}
+/* Its scrollbar stays visible whenever a line is wider than the block. Left
+   to the system, macOS hides scrollbars until one scrolls, and a cut-off
+   line looks finished. A styled scrollbar is a classic, visible one in
+   Chromium and Safari; Firefox gets the standard properties instead (where
+   both are set, Chromium follows the standard ones, and hides it again). */
+.sifti-chat-markdown pre::-webkit-scrollbar {
+  height: 8px;
+}
+.sifti-chat-markdown pre::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sifti-chat-markdown pre::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 30%, transparent);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .sifti-chat-markdown pre {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, currentColor 30%, transparent) transparent;
+  }
 }
 
 /* A chat history scrolls; its entries (and anything else in it) keep their

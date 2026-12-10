@@ -178,6 +178,11 @@ def sent(clicks, prompt):
   - **`footer_bleed=True`** lets the footer reach the card's edges and rounded
     corners, with no padding around it (it keeps any padding of its own), for
     tinted footers. Footers carry the class `sifti-chat-footer`.
+  - **Code blocks** in the Markdown are framed (a thin border in the theme's
+    border color), and a line wider than the entry scrolls inside its
+    frame, with a scrollbar that stays visible (macOS would otherwise hide
+    it until scrolled). The rule is `.sifti-chat-markdown pre` in
+    `sifti.css`; an app's CSS can override it.
   - **No content** (`ChatEntry(footer=..., speaker=...)`) means no body: just
     the title bar and the footer, for events like "You approved
     `post_summary`", whose substance is a footer card.

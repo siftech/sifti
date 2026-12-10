@@ -25,7 +25,12 @@ def browser():
     """Headless Chromium, for the whole session."""
     with playwright_api.sync_playwright() as playwright:
         try:
-            launched = playwright.chromium.launch()
+            # With scrollbars, as people see pages: headless Chromium hides
+            # them unless told not to, which would hide a scrollbar's space
+            # and whether one shows.
+            launched = playwright.chromium.launch(
+                ignore_default_args=["--hide-scrollbars"],
+            )
         except Exception as problem:  # Playwright's browser isn't installed
             pytest.skip(
                 f"no Chromium for Playwright; run: poetry run poe setup "

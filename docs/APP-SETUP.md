@@ -59,6 +59,7 @@ in the layout.
 | `register_translations(code, messages)` (`sifti.i18n`) | none | adding or overriding a few translations in code |
 | `set_default_locale(code)` (`sifti.i18n`) | English | the app has one language, or where no request says (scripts, notebooks) |
 | `register_poles(axes)` (`sifti.poles`) | none (a domain library registers its own) | the app has its own domain axes, `{axis: (negative pole, positive pole)}` |
+| `register_colors({name: (light, dark)})` (`sifti.named_colors`) | none | the app has a palette of its own (states, kinds, roles): one place for its colors, light and dark, read by its CSS (`var(--sifti-color-<name>)`), its components (`color_variable(name)`), and its charts (`color_named(name)`) |
 | `register_kind(name, color=, icon=, auto_close=, loading=)` (`sifti.notifications`) | success, info, warning, error, progress | changing how a kind of notification looks or how long it stays, or adding a kind |
 | `configure_attachments(store=, secret_key=, max_size=, scope=)` (`sifti.attachments`) | set by `mount_dash` | scoping attachments per user, a different store, or a different size limit (25 MB by default) |
 | `set_default_theme(theme)`, `register_theme(name, theme)` (`sifti.theme`) | the light theme | the app starts dark, or offers themes of its own |

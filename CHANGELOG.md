@@ -8,6 +8,22 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.19.0 (2026-12-10)
+
+### Added
+
+- Named colors (`sifti.named_colors`): an app or a domain library registers
+  its palette once, by name, with a value for light pages and one for dark
+  (`register_colors({"running": ("#1c7ed6", "#74c0fc")})`). Its CSS uses
+  `var(--sifti-color-<name>)`, which switches with Mantine's color scheme;
+  its components take `color_variable(name)` wherever they take a CSS color
+  (a status's mark, say); and Python needing the value itself (a chart) asks
+  `color_named(name)`, for the current theme. sifti registers no names of
+  its own.
+- `mount_dash` serves the named colors' stylesheet (`/_sifti/colors.css`,
+  made when asked for, never cached) and links it on every page;
+  `add_named_colors(app)` does the same for a Dash app made otherwise.
+
 ## 0.18.1 (2026-12-10)
 
 ### Changed

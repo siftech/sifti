@@ -343,6 +343,8 @@ Panel(StatusList(items, empty="Nothing to check."), title="Checks")
   `register_status("warning", mark="!", color="var(--mantine-color-orange-6)")`.
   Built-in statuses take their colors from sifti.css, following Mantine's
   light and dark themes; a registered color is applied to the mark directly.
+  A named color (`sifti.named_colors`) follows them too:
+  `register_status("running", mark="●", color=color_variable("running"))`.
 - **Rows:** `StatusItem(text, status="neutral", detail=None)`. Text in
   backticks becomes code, without the backticks (an unpaired backtick stays
   text); text can also be a component. A `detail` follows the text, dimmed.

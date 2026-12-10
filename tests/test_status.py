@@ -121,3 +121,15 @@ def test_status_lists_sit_in_panels():
     assert checks.style == {"maxWidth": "40em"}
     assert Panel(checks, title="Checks") is not None
     assert Panel(StatusList([]), title="Checks") is not None  # nothing inside
+
+
+def test_a_status_takes_a_named_color(saved_statuses, monkeypatch):
+    # An app's palette, registered once (sifti.named_colors), marks its
+    # statuses too, switching with the page's light or dark scheme.
+    from sifti import named_colors
+
+    monkeypatch.setattr(named_colors, "_COLORS", {})
+    named_colors.register_colors({"running": ("#1c7ed6", "#74c0fc")})
+    register_status("running", mark="●", color=named_colors.color_variable("running"))
+    (row,) = StatusList([StatusItem("planning the next step", "running")]).children
+    assert row.children[0].style == {"color": "var(--sifti-color-running)"}

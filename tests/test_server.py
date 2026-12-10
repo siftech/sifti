@@ -169,6 +169,11 @@ def test_a_whole_server_answers_status_favicon_and_pages(tmp_path):
     assert client.get("/favicon.ico").content == b"icon"
     page = client.get("/")
     assert page.status_code == 200 and "<title>Example App</title>" in page.text
+    # The named colors' stylesheet: linked on the page, and served.
+    assert "/_sifti/colors.css" in page.text
+    colors = client.get("/_sifti/colors.css")
+    assert colors.status_code == 200
+    assert colors.headers["content-type"].startswith("text/css")
 
 
 def test_without_pages_a_layout_is_needed(tmp_path):

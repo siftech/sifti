@@ -45,6 +45,7 @@ What each release changed: [CHANGELOG.md](https://github.com/siftech/sifti/blob/
 | `sifti.notifications` | brief messages from any callback: success, info, warning, error, and progress, customizable app-wide (`NotificationCenter`, `notify`) | `sifti[mantine]` |
 | `sifti.progress` | a long task's steps, durations, and fraction done (`ProgressLog`); shown by `sifti.mantine.ProgressPanel` | base |
 | `sifti.poles` | the poles a domain measures along, registered by the domain (`register_poles`) | base |
+| `sifti.named_colors` | an app's own palette by name, light and dark, as CSS variables and values (`register_colors`, `color_variable`, `color_named`) | base |
 | `sifti.i18n` | per-user translations with English fallback, and its catalogs | base |
 | `sifti.values`, `sifti.dates`, `sifti.cells`, `sifti.ids` | value formatting, date reading, cell helpers, ids safe for any text | base |
 | `sifti.brand` | SIFT's colors: `SIFT_PURPLE`, `SIFT_DARK`, ... | base |
@@ -70,6 +71,27 @@ register_poles({"market": ("bearish", "bullish")})
 ```
 
 A domain library registers its own axes the same way, when it loads.
+
+## Named colors
+
+An app's own palette (its step states, say) is registered once by name,
+with a value for light pages and one for dark, and then shared by its CSS,
+its components, and its charts:
+
+```python
+from sifti.named_colors import color_named, color_variable, register_colors
+from sifti.status import register_status
+
+register_colors({"running": ("#1c7ed6", "#74c0fc"), "done": "#2f9e44"})
+
+register_status("running", mark="●", color=color_variable("running"))
+trace_color = color_named("running")  # the current theme's value
+```
+
+`mount_dash` serves them as CSS variables (`var(--sifti-color-running)`),
+switching with Mantine's color scheme, so the app's own CSS can use them
+too; an app making its own Dash app calls `add_named_colors(app)`. sifti
+registers no names itself.
 
 ## Translations
 

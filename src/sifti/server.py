@@ -288,6 +288,9 @@ def mount_dash(
             f"(no {pages!r} directory found from {base})",
         )
     app.layout = provided(dmc, layout or (lambda: default_layout(dash, dmc)))
+    from .named_colors import add_named_colors
+
+    add_named_colors(app)  # the app's registered colors, as CSS variables
     favicon = Path(assets_dir) / "favicon.ico" if assets_dir else None
     if favicon and favicon.exists():
         add_favicon_route(server, favicon)

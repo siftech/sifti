@@ -181,8 +181,10 @@ def sent(clicks, prompt):
   - **Code blocks** in the Markdown are framed (a thin border in the theme's
     border color), and a line wider than the entry scrolls inside its
     frame, with a scrollbar that stays visible (macOS would otherwise hide
-    it until scrolled). The rule is `.sifti-chat-markdown pre` in
-    `sifti.css`; an app's CSS can override it.
+    it until scrolled). The rules are in `sifti.css`:
+    `.sifti-chat-markdown pre` is the frame, and the `code` inside it the
+    box that scrolls (Dash's Markdown highlights fenced code with
+    highlight.js, which makes it one); an app's CSS can override them.
   - **No content** (`ChatEntry(footer=..., speaker=...)`) means no body: just
     the title bar and the footer, for events like "You approved
     `post_summary`", whose substance is a footer card.

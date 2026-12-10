@@ -146,19 +146,24 @@ def test_a_wide_code_block_in_chat_scrolls_inside_its_frame(serve, page):
     page.goto(serve(html.Div(entry, style={"width": "420px"})))
     blocks = page.locator(".sifti-chat-markdown pre")
     blocks.nth(1).wait_for()
+    # The <pre> is the frame; the <code> inside it (a highlight.js block,
+    # in Dash's Markdown) is the box that scrolls.
     measured = blocks.evaluate_all(
-        """(blocks) => blocks.map((block) => {
-            const style = getComputedStyle(block);
-            const borders = 2 * parseFloat(style.borderTopWidth);
+        """(blocks) => blocks.map((frame) => {
+            const box = frame.querySelector("code");
             return {
-                border: style.borderTopWidth,
-                scrolls: block.scrollWidth > block.clientWidth,
-                bar: block.offsetHeight - block.clientHeight - borders,
+                border: getComputedStyle(frame).borderTopWidth,
+                frame_scrolls: frame.scrollWidth > frame.clientWidth,
+                fills_frame: box.offsetWidth === frame.clientWidth,
+                scrolls: box.scrollWidth > box.clientWidth,
+                bar: box.offsetHeight - box.clientHeight,
             };
         })""",
     )
     short_block, wide_block = measured
-    assert short_block["border"] == wide_block["border"] == "1px"  # framed
+    for block in measured:
+        assert block["border"] == "1px"  # framed
+        assert block["fills_frame"] and not block["frame_scrolls"]
     assert not short_block["scrolls"] and short_block["bar"] == 0  # none needed
     # The wide one scrolls, with sifti's own 8px scrollbar showing: drawn as
     # styled, whatever the system would do (macOS hides its own).

@@ -48,6 +48,14 @@
   border-radius: 6px;
   overflow-x: auto;
 }
+/* The code inside keeps its lines whole. A page's own stylesheet may wrap
+   code (white-space: pre-wrap, or a word-break), and a wrapped line never
+   gets wider than the block, so nothing would scroll. */
+.sifti-chat-markdown pre code {
+  white-space: pre;
+  word-break: normal;
+  overflow-wrap: normal;
+}
 /* Its scrollbar stays visible whenever a line is wider than the block. Left
    to the system, macOS hides scrollbars until one scrolls, and a cut-off
    line looks finished. A styled scrollbar is a classic, visible one in

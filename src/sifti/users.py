@@ -7,7 +7,10 @@ a UI kit handling passwords or OAuth flows would take on a security
 surface it shouldn't own, and every site's identity provider differs.
 What sifti does is carry the answer: a resolver turns each request into a
 User (or None), install_user runs it once per request, and current_user()
-reads it anywhere in that request, the way current_locale() does.
+reads it anywhere in that request, the way current_locale() does. A
+background callback, which runs in another process with no request, gets
+its request's user too: Dash copies the request's headers onto the
+callback's context, and current_user() reads them there.
 
 Two resolvers come with sifti:
 - fixed_user: one user for the whole process, named in settings. A
@@ -118,7 +121,7 @@ class HeaderUser:
 
     def __call__(self, request: Any) -> User | None:
         headers = request.headers
-        user_id = (headers.get(self.id_header) or "").strip()
+        user_id = _header(headers, self.id_header)
         if not user_id:
             return None
         name = _header(headers, self.name_header) or user_id
@@ -126,9 +129,20 @@ class HeaderUser:
 
 
 def _header(headers: Any, name: str | None) -> str | None:
+    """A header's value, stripped, or None: found whatever the case of its
+    name, as HTTP has it (a request's headers already ignore case; the copy a
+    background callback gets is a plain dict, and HTTP/2 proxies send names
+    in lowercase)."""
     if not name:
         return None
-    return (headers.get(name) or "").strip() or None
+    value = headers.get(name)
+    if value is None:
+        wanted = name.lower()
+        value = next(
+            (found for key, found in headers.items() if key.lower() == wanted),
+            None,
+        )
+    return (value or "").strip() or None
 
 
 def header_user(
@@ -157,14 +171,54 @@ _current: contextvars.ContextVar[Any] = contextvars.ContextVar(
 )
 # The fixed user, once installed: the answer outside any request.
 _process_user: User | None = None
+# The resolver install_user was given: for a background callback, which
+# runs with no request but with a copy of its request's headers.
+_resolver: Resolver | None = None
 _logout_url: str | None = None
 
 
+class _CopiedRequest:
+    """What a resolver reads of a request, from the headers Dash copies
+    onto a callback's context."""
+
+    def __init__(self, headers: Mapping[str, str]) -> None:
+        self.headers = headers
+
+
+def _callback_headers() -> Mapping[str, str] | None:
+    """The headers of the request that started this callback, as Dash
+    copies them onto its context (background callbacks too, which run in
+    another process with no request of their own). None outside a callback,
+    or inside a request, whose user install_user has already set."""
+    try:
+        import flask
+
+        if flask.has_request_context():
+            return None
+    except ImportError:
+        pass
+    try:
+        from dash import callback_context
+
+        headers = callback_context.headers
+    except Exception:  # outside any callback, or a Dash without the copy
+        return None
+    return dict(headers) if headers else None
+
+
 def current_user() -> User | None:
-    """The user of this request (or of use_user's block), else the process's
-    fixed user, else None: nobody signed in, or no user configured."""
+    """The user of this request (or of use_user's block); in a background
+    callback, its request's user, from the headers Dash copies to it; else
+    the process's fixed user; else None: nobody signed in, or no user
+    configured."""
     user = _current.get()
-    return _process_user if user is _UNSET else user
+    if user is not _UNSET:
+        return user
+    if _resolver is not None and not isinstance(_resolver, FixedUser):
+        headers = _callback_headers()
+        if headers is not None:
+            return _resolver(_CopiedRequest(headers))
+    return _process_user
 
 
 @contextlib.contextmanager
@@ -184,8 +238,9 @@ def install_user(server: Any, resolver: Resolver | None) -> None:
     cleared after it, so one user never leaks into another's request on the
     same worker. A fixed user is also the process's user, outside requests.
     None: no users (current_user() is None)."""
-    global _process_user
+    global _process_user, _resolver
     _process_user = resolver.user if isinstance(resolver, FixedUser) else None
+    _resolver = resolver
     if resolver is None:
         return
 
@@ -244,8 +299,9 @@ def resolver_from(
 
 def _reset() -> None:
     """Forget the process's user and the logout address (for tests)."""
-    global _process_user, _logout_url
+    global _process_user, _resolver, _logout_url
     _process_user = None
+    _resolver = None
     _logout_url = None
 
 

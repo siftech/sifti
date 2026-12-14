@@ -200,11 +200,18 @@ name as a slug (`user_slug`: lowercase, each run of anything but letters and
 digits one hyphen, accents kept: "José Núñez" is `josé-núñez`) unless
 `user_id` is set; set it before renaming someone, to keep their records.
 
+**Background callbacks** run in another process, with no request, but
+Dash copies the request's headers onto the callback's context, so
+`current_user()` there is still the user who started it (header names are
+matched whatever their case, as HTTP has them). Dash has made that copy
+since late 2024 (Dash 4 does); with an older Dash, a background callback
+behind a proxy has nobody. A fixed user is current everywhere. Callbacks over Dash's WebSocket transport get no headers, so
+there `current_user()` is a fixed user or nobody.
+
 **Where it isn't known:** a layout built once, at startup, sees only a fixed
-user: build per-request menus in a layout function (`layout=` takes one). A
-background callback runs in another process, with no request: only a fixed
-user is current there, unless the app passes the user in and uses
-`use_user`.
+user: build per-request menus in a layout function (`layout=` takes one).
+Outside any request or callback (a script, a scheduled job), only a fixed
+user is current, unless the code uses `use_user`.
 
 ## Features
 

@@ -8,6 +8,20 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.20.1 (2026-12-14)
+
+### Fixed
+
+- `current_user()` in a background callback is the user who started it:
+  Dash copies the request's headers onto the callback's context, and a
+  header resolver reads them there (0.20.0 knew only a fixed user in a
+  background callback). An app can attribute what a background job
+  creates to whoever asked for it.
+- `header_user` finds its headers whatever the case of their names, as
+  HTTP has them: the copied headers are a plain dict, and HTTP/2 proxies
+  send names in lowercase.
+
+
 ## 0.20.0 (2026-12-13)
 
 ### Added

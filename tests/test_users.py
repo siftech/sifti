@@ -206,3 +206,58 @@ class _StandInServer:
 
     def teardown_request(self, function):
         return function
+
+
+# ------------------------------------------------- background callbacks
+
+
+def test_a_background_callback_gets_its_requests_user(monkeypatch):
+    # A background callback runs with no request; Dash copies the request's
+    # headers onto its context, as a plain dict.
+    install_user(_StandInServer(), header_user())
+    monkeypatch.setattr(
+        users,
+        "_callback_headers",
+        lambda: {"X-Forwarded-User": "u-1842", "X-Forwarded-Email": "r@example.org"},
+    )
+    assert current_user() == User(id="u-1842", name="u-1842", email="r@example.org")
+
+
+def test_header_names_are_found_whatever_their_case():
+    # HTTP/2 proxies send names in lowercase, and the copied headers are a
+    # plain dict, which doesn't ignore case as a request's headers do.
+    user = header_user()(
+        Request(
+            **{
+                "x-forwarded-user": "u-1842",
+                "x-forwarded-preferred-username": "Rosa Siftie",
+            },
+        ),
+    )
+    assert user == User(id="u-1842", name="Rosa Siftie")
+
+
+def test_a_background_callback_without_the_header_has_nobody(monkeypatch):
+    install_user(_StandInServer(), header_user())
+    monkeypatch.setattr(users, "_callback_headers", lambda: {"Accept": "*/*"})
+    assert current_user() is None
+
+
+def test_use_user_wins_over_a_callbacks_headers(monkeypatch):
+    install_user(_StandInServer(), header_user())
+    monkeypatch.setattr(users, "_callback_headers", lambda: {"X-Forwarded-User": "a"})
+    pat = User(id="pat", name="Pat")
+    with use_user(pat):
+        assert current_user() == pat
+
+
+def test_a_fixed_user_needs_no_headers(monkeypatch):
+    rosa = fixed_user("Rosa Siftie")
+    install_user(_StandInServer(), rosa)
+    monkeypatch.setattr(users, "_callback_headers", lambda: {"X-Forwarded-User": "a"})
+    assert current_user() == rosa.user  # one user per process, headers or not
+
+
+def test_outside_any_callback_there_are_no_copied_headers():
+    # No request and no callback: nothing to read, and no error.
+    assert users._callback_headers() is None

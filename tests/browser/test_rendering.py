@@ -9,8 +9,9 @@ dmc = pytest.importorskip("dash_mantine_components")
 from dash import Input, Output, html  # noqa: E402
 
 from sifti.dash import Markdown, Panel  # noqa: E402
-from sifti.mantine import ChatEntry, ConfidenceRing  # noqa: E402
+from sifti.mantine import ChatEntry, ConfidenceRing, UserMenu  # noqa: E402
 from sifti.notifications import NotificationCenter, notify, success  # noqa: E402
+from sifti.users import User  # noqa: E402
 
 
 @pytest.mark.parametrize(
@@ -168,3 +169,43 @@ def test_a_wide_code_block_in_chat_scrolls_inside_its_frame(serve, page):
     # The wide one scrolls, with sifti's own 8px scrollbar showing: drawn as
     # styled, whatever the system would do (macOS hides its own).
     assert wide_block["scrolls"] and wide_block["bar"] == 8
+
+
+def test_the_user_menu_opens_from_the_avatar_with_the_users_name_first(serve, page):
+    menu = UserMenu(
+        [dmc.MenuItem("Expand all")],
+        user=User(id="rosa-siftie", name="Rosa Siftie"),
+        profile_href="/me",
+        logout_url="/oauth2/sign_out",
+    )
+    page.goto(serve(html.Div(menu, style={"padding": "20px"})))
+    trigger = page.locator(".sifti-user-menu-trigger")
+    trigger.wait_for()
+    # The avatar shows the initials; the button's label is for screen
+    # readers only, so it takes no room.
+    assert trigger.locator(".mantine-Avatar-root").inner_text().strip() == "RS"
+    hidden = trigger.locator(".sifti-visually-hidden").bounding_box()
+    assert hidden["width"] <= 1 and hidden["height"] <= 1
+    trigger.click()
+    page.locator(".mantine-Menu-dropdown").wait_for()
+    assert page.locator(".mantine-Menu-label").inner_text().strip() == "Rosa Siftie"
+    items = [
+        text.strip() for text in page.locator(".mantine-Menu-item").all_inner_texts()
+    ]
+    assert items == ["Profile", "Expand all", "Sign out"]
+    sign_out = page.locator(".mantine-Menu-item", has_text="Sign out")
+    assert sign_out.get_attribute("href") == "/oauth2/sign_out"
+
+
+def test_with_no_user_the_menu_opens_from_a_plain_icon(serve, page):
+    menu = UserMenu([dmc.MenuItem("Expand all")], user=None)
+    page.goto(serve(html.Div(menu, style={"padding": "20px"})))
+    trigger = page.locator(".sifti-user-menu-trigger")
+    trigger.wait_for()
+    assert trigger.locator(".mantine-Avatar-root").count() == 0
+    trigger.click()
+    page.locator(".mantine-Menu-dropdown").wait_for()
+    items = [
+        text.strip() for text in page.locator(".mantine-Menu-item").all_inner_texts()
+    ]
+    assert items == ["Expand all"]

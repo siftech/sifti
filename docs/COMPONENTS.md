@@ -164,6 +164,10 @@ def sent(clicks, prompt):
 
 - **`ChatSpeaker`** holds one participant's look: name, avatar image (initials
   without one), color (the header's tint and name), side, and subtitle.
+- **`user_speaker(user, color=...)`** is the person's speaker, from a
+  `sifti.users.User` (default: the current user): their name and avatar
+  image, on the right. With no user, "You", translated. See **The user's
+  menu**.
 - **`ChatEntry(content, speaker=...)`**: Markdown (or `markdown=False` for text
   as written, or components). `subtitle=` overrides the speaker's for one entry;
   `actions=` sits at the header's right end; `footer=` below the message; `id=`
@@ -497,6 +501,51 @@ value's band name, for use elsewhere (with `CONFIDENCE_BANDS` by default).
   to match (a table cell, a badge). It blends in OKLab, a perceptual color
   space, so steps look even, and midway between red and green is a clean
   yellow rather than plain RGB mixing's olive.
+
+## The user's menu
+
+The app's menu in its header, opened from the user's avatar
+(`sifti.mantine.UserMenu`; the user is `sifti.users.current_user()`, set
+up by `mount_dash`; see the server guide's "Users"):
+
+```python
+import dash_mantine_components as dmc
+from sifti.mantine import UserMenu
+
+
+def header():  # in a layout function: each page load sees its own user
+    return UserMenu(
+        [
+            dmc.MenuItem("Expand all", id="expand-all"),
+            dmc.MenuDivider(),
+            dmc.MenuItem("Settings", href="/settings"),
+        ],
+        profile_href="/me",
+        avatar_color="dark",
+    )
+```
+
+- **With a user,** the avatar shows their image, else their initials
+  (`avatar_color=`, `avatar_variant=`, default `"filled"`), and the menu
+  opens with their name, then a link to their profile (`profile_href=`,
+  labeled `profile_label=`, default "Profile"), then the app's items, then
+  Sign out. Sections are divided by lines.
+- **With no user,** the same items open from a plain menu icon
+  (`trigger_icon=`, default `tabler:menu-2`), so an app keeps one menu
+  either way.
+- **The app's items** are Mantine components as given (`dmc.MenuItem`,
+  `dmc.MenuDivider`, `dmc.MenuLabel`), callbacks and all.
+- **Sign out** appears when there's a sign-out address: mount_dash's
+  `logout_url` setting, or `logout_url=` here (`None` for none). It loads
+  the address as a whole page, since a proxy's sign-out isn't a Dash page.
+- **Styling:** other keyword arguments reach `dmc.Menu` (`classNames=`,
+  `styles=`, `position=`, default `"bottom-end"`), so a dark dropdown is
+  `classNames={"dropdown": "my-dark-menu"}`. The trigger carries the class
+  `sifti-user-menu-trigger`, and a label for screen readers ("Open the
+  menu").
+- **Nothing to show** (no user, no items, no Sign out): `None`.
+- **Per user:** build it in a layout function or a callback. A layout built
+  once, at startup, sees only a fixed user.
 
 ## Notifications
 

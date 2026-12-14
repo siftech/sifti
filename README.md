@@ -46,6 +46,7 @@ What each release changed: [CHANGELOG.md](https://github.com/siftech/sifti/blob/
 | `sifti.progress` | a long task's steps, durations, and fraction done (`ProgressLog`); shown by `sifti.mantine.ProgressPanel` | base |
 | `sifti.poles` | the poles a domain measures along, registered by the domain (`register_poles`) | base |
 | `sifti.named_colors` | an app's own palette by name, light and dark, as CSS variables and values (`register_colors`, `color_variable`, `color_named`) | base |
+| `sifti.users` | who uses the app, per request: a fixed user or one a trusted proxy names (`current_user`, `fixed_user`, `header_user`); `UserMenu` and `user_speaker` in `sifti.mantine` | base |
 | `sifti.i18n` | per-user translations with English fallback, and its catalogs | base |
 | `sifti.values`, `sifti.dates`, `sifti.cells`, `sifti.ids` | value formatting, date reading, cell helpers, ids safe for any text | base |
 | `sifti.brand` | SIFT's colors: `SIFT_PURPLE`, `SIFT_DARK`, ... | base |
@@ -92,6 +93,28 @@ trace_color = color_named("running")  # the current theme's value
 switching with Mantine's color scheme, so the app's own CSS can use them
 too; an app making its own Dash app calls `add_named_colors(app)`. sifti
 registers no names itself.
+
+## Users
+
+sifti carries who is using the app; signing in is the deployment's (an
+identity provider, or a proxy in front of the app). `mount_dash` gives every
+request its user, from settings: `user_name` for one user per process (a
+single-user app, or development), or `user_header` for the user a trusted
+proxy names. Anywhere in a request:
+
+```python
+from sifti.mantine import UserMenu, user_speaker
+from sifti.users import current_user
+
+user = current_user()  # a User (id, name, email, image, roles), or None
+menu = UserMenu([dmc.MenuItem("Settings", href="/settings")], profile_href="/me")
+speaker = user_speaker(color="#a000aa")  # the person's chat entries
+```
+
+A user's `id` is stable: work is attributed to it, not to the name. The fixed
+user's id is their name as a slug (`rosa-siftie`) unless `user_id` is set. The
+header resolver trusts the header it's given, so it belongs only behind a
+proxy that sets it.
 
 ## Translations
 

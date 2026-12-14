@@ -12,6 +12,7 @@ from typing import Any
 
 from ._optional import require
 from .theme import Theme, current_theme, mix
+from .users import CURRENT, current_user
 
 dmc = require("dash_mantine_components", extra="mantine")
 
@@ -54,6 +55,31 @@ class ChatSpeaker:
     color: str | None = None
     align: str = "left"
     subtitle: str | None = None
+
+
+def user_speaker(
+    user: Any = CURRENT,
+    *,
+    color: str | None = None,
+    align: str = "right",
+    subtitle: str | None = None,
+) -> ChatSpeaker:
+    """The person's ChatSpeaker, from a User (sifti.users; default: the
+    current one): their name and avatar image, on the right by default, as
+    chats show the person. With no user: "You", translated. color: the
+    app's color for the person (sifti picks none)."""
+    from .i18n import tr
+
+    who = current_user() if user is CURRENT else user
+    if who is None:
+        return ChatSpeaker(name=tr("You"), color=color, align=align, subtitle=subtitle)
+    return ChatSpeaker(
+        name=who.name,
+        image=who.image,
+        color=color,
+        align=align,
+        subtitle=subtitle,
+    )
 
 
 def ChatEntry(

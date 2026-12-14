@@ -86,7 +86,9 @@ first writes the settings it was given into the environment under their prefix
 
 `ServerSettings` holds the server's settings, for your app's settings to
 extend (pydantic-settings): `host`, `port`, `debug`, `log_level`, `title`,
-`version`, `secret_key`, `assets`, `pages`, `cache_dir`, and `features`.
+`version`, `secret_key`, `assets`, `pages`, `cache_dir`, `features`, and
+the user's: `user_name`, `user_id`, `user_header`, and `logout_url` (see
+**Users**, below).
 
 `version` is the app's, shown in `/status` and the API docs (`create_server`
 also takes `version=` directly). Set it from the app's own `pyproject.toml`,
@@ -130,6 +132,11 @@ them deliberately with `status=` if they're needed.
 - **Translations** per user (`sifti.i18n.install_locale`), and sifti's
   stylesheet and script.
 - **The favicon** at `/favicon.ico`, when `assets/favicon.ico` exists.
+- **Users** (`sifti.users`): every request's user, from `user=` (a resolver,
+  or a `User`), else the settings: `user_header` names a trusted proxy's
+  header (`header_user`), else `user_name` (and `user_id`) a fixed user, one
+  per process (`fixed_user`), else nobody. `logout_url` (a proxy's sign-out
+  address) gives `UserMenu` its Sign out item. See **Users**, below.
 - **Chat attachments** kept in `cache_dir/attachments`, with records signed by
   the secret key (`attachment_store=` for a store of the app's own,
   `attachment_max_size=` for the limit per file, default 25 MB). See the
@@ -139,6 +146,11 @@ them deliberately with `status=` if they're needed.
 
 ## Safety
 
+- **A user header** is trusted as sent: `header_user` (or `user_header=`)
+  belongs only behind a proxy that sets the header itself and strips any the
+  browser sent. An app reachable any other way lets a visitor claim to be
+  anyone, so keep it listening on `localhost` (or a private network) behind
+  the proxy.
 - **Status** (`/status`) answers "ok", the title, the start time, and uptime,
   plus what you pass as `status=` (a dict, or a function for live values). It
   never includes your settings unless you put them there: settings often hold
@@ -163,6 +175,36 @@ them deliberately with `status=` if they're needed.
   side of fork", with no Python error; UMAP and clustering in a background
   callback, for instance). Values already set are left alone. Linux and
   containers are unaffected.
+
+## Users
+
+sifti doesn't sign anyone in: that's the deployment's (an identity provider,
+oauth2-proxy, or a reverse proxy in front of the app). It carries the answer.
+A resolver turns each request into a `User` (or `None`), `current_user()`
+reads it anywhere in the request (layouts and callbacks), and `use_user(user)`
+sets one for a block (tests, scripts, background jobs).
+
+- **`fixed_user(name, id=None)`:** one user for every request, and the
+  process's user outside requests. From settings: `MYAPP_USER_NAME`, and
+  optionally `MYAPP_USER_ID`.
+- **`header_user()`:** the user a proxy names in `X-Forwarded-User` (its id),
+  `X-Forwarded-Preferred-Username` (its name, default the id), and
+  `X-Forwarded-Email`: oauth2-proxy's names, changeable. No id header means
+  nobody. From settings: `MYAPP_USER_HEADER=X-Forwarded-User`, which wins
+  over a user name, so a development user left in a shared `.env` file
+  doesn't sign everyone in.
+
+**The id is the identity.** Work an app records is attributed to
+`User.id`, which mustn't change when a name does. A fixed user's id is their
+name as a slug (`user_slug`: lowercase, each run of anything but letters and
+digits one hyphen, accents kept: "José Núñez" is `josé-núñez`) unless
+`user_id` is set; set it before renaming someone, to keep their records.
+
+**Where it isn't known:** a layout built once, at startup, sees only a fixed
+user: build per-request menus in a layout function (`layout=` takes one). A
+background callback runs in another process, with no request: only a fixed
+user is current there, unless the app passes the user in and uses
+`use_user`.
 
 ## Features
 

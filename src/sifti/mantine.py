@@ -12,6 +12,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from . import users as _users
 from ._optional import require
 from .theme import Theme, current_theme
 
@@ -420,6 +421,117 @@ def progress_items(state: Any) -> tuple[list[Any], int, int]:
     return items, ended - 1, state.percent
 
 
+# ------------------------------------------------------------------- users
+
+USER_MENU_TRIGGER = "sifti-user-menu-trigger"
+
+
+def UserMenu(
+    items: Sequence[Any] = (),
+    *,
+    user: Any = _users.CURRENT,
+    profile_href: str | None = None,
+    profile_label: str | None = None,
+    logout_url: Any = _users.CURRENT,
+    avatar_color: str | None = None,
+    avatar_variant: str = "filled",
+    trigger_icon: str = "tabler:menu-2",
+    id: str | dict[str, Any] | None = None,
+    theme: Theme | None = None,
+    **menu_props: Any,
+) -> Any:
+    """The app's menu, opened from the user's avatar (sifti.users; default:
+    the current user), or with no user, from a plain menu icon.
+
+    With a user, it opens with their name, then a link to their profile
+    (profile_href; labeled profile_label, default "Profile"), then the
+    app's own items (Mantine components as given: dmc.MenuItem,
+    dmc.MenuDivider, ...), then Sign out, when there's a logout_url (default:
+    mount_dash's). Sections are divided by lines. With no user, only the
+    app's items (and Sign out). Nothing to show at all: None.
+
+    The avatar shows the user's image, else their initials, in avatar_color
+    (a Mantine color or any CSS color; default Mantine's), avatar_variant
+    ("filled", "light", ...). Other keyword arguments reach dmc.Menu
+    (position, classNames, styles, ...), so an app can restyle the dropdown.
+    Build it in a layout function (or a callback) for a user per request:
+    a layout built once, at startup, sees only a fixed user."""
+    from dash import html
+
+    from .i18n import tr
+
+    who = _users.current_user() if user is _users.CURRENT else user
+    sign_out = _users.logout_url() if logout_url is _users.CURRENT else logout_url
+    sections: list[list[Any]] = []
+    if who is not None:
+        heading: list[Any] = [dmc.MenuLabel(who.name)]
+        if profile_href:
+            heading.append(
+                dmc.MenuItem(
+                    profile_label or tr("Profile"),
+                    href=profile_href,
+                    leftSection=Icon("tabler:user", width=16),
+                ),
+            )
+        sections.append(heading)
+    if items:
+        sections.append(list(items))
+    if sign_out:
+        sections.append(
+            [
+                dmc.MenuItem(
+                    tr("Sign out"),
+                    href=sign_out,
+                    # A full page load: the proxy's address isn't a Dash page.
+                    refresh=True,
+                    leftSection=Icon("tabler:logout", width=16),
+                ),
+            ],
+        )
+    if not sections:
+        return None
+    dropdown: list[Any] = []
+    for number, section in enumerate(sections):
+        if number:
+            dropdown.append(dmc.MenuDivider())
+        dropdown.extend(section)
+    # A label screen readers announce, since the button shows only a picture
+    # (Mantine's ActionIcon takes no aria-label from Dash).
+    label = html.Span(tr("Open the menu"), className="sifti-visually-hidden")
+    if who is not None:
+        avatar_options: dict[str, Any] = {"variant": avatar_variant}
+        if avatar_color:
+            avatar_options["color"] = avatar_color
+        trigger = dmc.ActionIcon(
+            [
+                dmc.Avatar(
+                    src=who.image,
+                    name=who.name,  # Mantine draws the initials
+                    radius="xl",
+                    size=32,
+                    **avatar_options,
+                ),
+                label,
+            ],
+            variant="transparent",
+            radius="xl",
+            size=36,
+            className=USER_MENU_TRIGGER,
+        )
+    else:
+        trigger = dmc.ActionIcon(
+            [Icon(trigger_icon, width=22), label],
+            variant="subtle",
+            color=current_theme(theme).app.text,
+            size="lg",
+            className=USER_MENU_TRIGGER,
+        )
+    options: dict[str, Any] = {"position": "bottom-end", **menu_props}
+    if id is not None:
+        options["id"] = id
+    return dmc.Menu([dmc.MenuTarget(trigger), dmc.MenuDropdown(dropdown)], **options)
+
+
 # The chat and rings live in their own modules, re-exported here, so apps'
 # imports from sifti.mantine keep working.
 from .chat import (  # noqa: E402  (at the end: sifti.chat imports Icon from here)
@@ -450,6 +562,7 @@ from .chat import (  # noqa: E402  (at the end: sifti.chat imports Icon from her
     clicked_action,
     stream_reply,
     updated_attachments,
+    user_speaker,
 )
 from .rings import (  # noqa: E402
     BAND_NAMES,
@@ -504,6 +617,8 @@ __all__ = [
     "SMALLEST_VISIBLE",
     "ScoreRing",
     "StreamedReply",
+    "USER_MENU_TRIGGER",
+    "UserMenu",
     "_attachments_callback",
     "append_chat",
     "attachment_cards",
@@ -525,4 +640,5 @@ __all__ = [
     "progress_running",
     "stream_reply",
     "updated_attachments",
+    "user_speaker",
 ]

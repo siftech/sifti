@@ -8,6 +8,36 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.20.0 (2026-12-13)
+
+### Added
+
+- `sifti.users`: who uses the app, per request. A `User` (a stable `id`, a
+  `name`, and optionally an email, an avatar image, roles, and anything
+  else in `extra`); `current_user()`, set for each request by
+  `install_user` and for a block by `use_user`; and two resolvers:
+  `fixed_user` (one user per process, also current outside requests) and
+  `header_user` (the user a trusted proxy names in request headers;
+  oauth2-proxy's header names by default). sifti signs no one in: that's
+  the deployment's.
+- A fixed user's id is their name as a slug (`user_slug`: lowercase, each
+  run of anything but letters and digits one hyphen, accents kept) unless
+  an id is given, so an app's existing ids by name carry over.
+- `mount_dash(user=, logout_url=)`, and the settings `user_name`, `user_id`,
+  `user_header`, and `logout_url`: a header names the user behind a proxy
+  (and wins over a name), else a name gives the fixed user, else there's
+  no user.
+- `sifti.mantine.UserMenu`: the app's menu, opened from the user's avatar
+  (initials without an image), with their name, a profile link, the app's
+  own Mantine items, and Sign out when there's a logout address; with no
+  user, the same items from a plain menu icon. Other keyword arguments
+  reach `dmc.Menu`, for an app's own styling.
+- `sifti.mantine.user_speaker`: the user's `ChatSpeaker` (their name and
+  image, on the right), or "You" with no user.
+- `.sifti-visually-hidden` in `sifti.css`: text for screen readers only.
+- Translations of "You", "Profile", "Sign out", and "Open the menu" (drafts).
+
+
 ## 0.19.0 (2026-12-10)
 
 ### Added

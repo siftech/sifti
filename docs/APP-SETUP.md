@@ -41,12 +41,16 @@ needn't:
 - **Attachments:** the store (`<cache_dir>/attachments`) and the key records
   are signed with (the app's secret key); `configure_attachments` adds what it
   can't know, such as a per-user `scope`, in either order.
+- **Users:** each request gets its user (`sifti.users.current_user()`), from
+  the settings' `user_name` (one user) or `user_header` (behind a trusted
+  proxy); `logout_url` gives `UserMenu` its Sign out item.
 - **Notifications:** its default layout includes the notification center, with
   the id `notify` sends to. A layout of your own needs `NotificationCenter()`.
 - **Mantine's React version,** chosen to match the installed Mantine
   Components (`react_version="auto"`).
 
 Apps not using `sifti.server` set these themselves: `install_locale(app.server)`,
+`install_user(app.server, resolver)` and `configure_users(logout_url=...)`,
 `configure_attachments(store=..., secret_key=...)`, and a `NotificationCenter()`
 in the layout.
 

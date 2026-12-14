@@ -229,3 +229,17 @@
     transition: none;
   }
 }
+
+/* Text for screen readers only: a label for a button that shows only a
+   picture (an avatar, an icon), where Dash can't pass an aria-label. */
+.sifti-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}

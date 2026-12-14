@@ -176,6 +176,8 @@ def mount_dash(
     features: Any = FROM_SETTINGS,
     attachment_store: Any = None,
     attachment_max_size: int | None = None,
+    user: Any = FROM_SETTINGS,
+    logout_url: Any = FROM_SETTINGS,
     **dash_options: Any,
 ) -> Any:
     """A Dash app, set up as sifti's components need, mounted in `server` at
@@ -214,6 +216,11 @@ def mount_dash(
     default: a FolderStore in cache_dir/attachments, files expiring a day
     after last use), signed with the secret key. attachment_max_size: the
     largest file accepted, in bytes (default 25 MB), checked on the server.
+    user: who uses the app (sifti.users): a resolver (fixed_user,
+    header_user, or the app's own), a User (the same one for every
+    request), or None for no users. From settings unless given: user_header
+    names a trusted proxy's header, else user_name (and user_id) a fixed
+    user. logout_url: where UserMenu's Sign out goes (none without it).
     Other keyword arguments go to dash.Dash. title, assets, pages,
     cache_dir, secret_key, and debug come from `settings=` unless given.
     """
@@ -282,6 +289,18 @@ def mount_dash(
         from .i18n import install_locale
 
         install_locale(app.server)
+    from .users import configure_users, install_user, resolver_from
+
+    if user is FROM_SETTINGS:
+        resolver = resolver_from(
+            user_header=chosen(FROM_SETTINGS, settings, "user_header", None),
+            user_name=chosen(FROM_SETTINGS, settings, "user_name", None),
+            user_id=chosen(FROM_SETTINGS, settings, "user_id", None),
+        )
+    else:
+        resolver = resolver_from(user=user)
+    install_user(app.server, resolver)
+    configure_users(logout_url=chosen(logout_url, settings, "logout_url", None))
     if layout is None and not pages_dir:
         raise ValueError(
             "mount_dash needs a layout when there are no pages "
@@ -443,6 +462,26 @@ def _make_settings_class() -> Any:
                     "Enabled features (their pages folders): communities,claim_extract."
                 ),
             )
+        )
+
+        user_name: str | None = pydantic.Field(
+            default=None,
+            description="The one user of a single-user app (or of development).",
+        )
+        user_id: str | None = pydantic.Field(
+            default=None,
+            description="That user's stable id; default, their name as a slug.",
+        )
+        user_header: str | None = pydantic.Field(
+            default=None,
+            description=(
+                "The header naming the user (X-Forwarded-User), set by a trusted "
+                "proxy: only behind one."
+            ),
+        )
+        logout_url: str | None = pydantic.Field(
+            default=None,
+            description="Where Sign out goes (a proxy's sign-out address).",
         )
 
         @pydantic.field_validator("features", mode="before")

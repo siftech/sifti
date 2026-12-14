@@ -176,6 +176,82 @@ def test_a_whole_server_answers_status_favicon_and_pages(tmp_path):
     assert colors.headers["content-type"].startswith("text/css")
 
 
+def test_a_whole_server_gives_each_request_the_user_its_proxy_names(tmp_path):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("a2wsgi")
+    pytest.importorskip("httpx")
+    pytest.importorskip("dash.development.base_component")
+    from dash import html
+    from fastapi.testclient import TestClient
+
+    from sifti import users
+
+    settings = types.SimpleNamespace(
+        title="Example App",
+        debug=False,
+        user_name="Rosa Siftie",  # a development user, left in a shared .env
+        user_header="X-Forwarded-User",  # behind the proxy: the header wins
+        logout_url="/oauth2/sign_out",
+    )
+    app_server = server.create_server(settings=settings)
+    app = server.mount_dash(
+        app_server,
+        settings=settings,
+        root=tmp_path,
+        pages=None,
+        layout=html.Div("hello"),
+        background=False,
+        secret_key="test",
+    )
+
+    @app.server.route("/whoami")
+    def whoami():
+        user = users.current_user()
+        return user.id if user else "nobody"
+
+    try:
+        client = TestClient(app_server)
+        answer = client.get("/whoami", headers={"X-Forwarded-User": "u-1842"})
+        assert answer.text == "u-1842"
+        assert client.get("/whoami").text == "nobody"  # no header: nobody
+        assert users.logout_url() == "/oauth2/sign_out"
+    finally:
+        users._reset()
+
+
+def test_a_fixed_user_from_settings_is_every_requests_and_the_processs(tmp_path):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("a2wsgi")
+    pytest.importorskip("httpx")
+    pytest.importorskip("dash.development.base_component")
+    from dash import html
+    from fastapi.testclient import TestClient
+
+    from sifti import users
+
+    settings = types.SimpleNamespace(title="Example App", user_name="José Núñez")
+    app_server = server.create_server(settings=settings)
+    app = server.mount_dash(
+        app_server,
+        settings=settings,
+        root=tmp_path,
+        pages=None,
+        layout=html.Div("hello"),
+        background=False,
+        secret_key="test",
+    )
+
+    @app.server.route("/whoami")
+    def whoami():
+        return users.current_user().id
+
+    try:
+        assert TestClient(app_server).get("/whoami").text == "josé-núñez"
+        assert users.current_user().name == "José Núñez"  # outside requests too
+    finally:
+        users._reset()
+
+
 def test_without_pages_a_layout_is_needed(tmp_path):
     pytest.importorskip("fastapi")
     pytest.importorskip("a2wsgi")

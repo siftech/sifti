@@ -51,19 +51,22 @@ def page(browser):
 @pytest.fixture
 def serve():
     """serve(layout, callbacks=None): start a Dash app showing `layout` (inside
-    Mantine's provider, with sifti's React version, Mantine's styles, and
-    sifti's own callbacks, as sifti.server sets them up), in a background
-    thread; returns its address. callbacks(app), if given, registers the
+    Mantine's provider, with sifti's React version, Mantine's styles, users'
+    themes, and sifti's own callbacks, as sifti.server sets them up), in a
+    background thread; returns its address. `layout` may be a function,
+    drawn for each page load (in its user's theme). callbacks(app), if given, registers the
     app's callbacks. Each test's app is a new one in the same process, as a
     second app mounted beside a first would be."""
     from werkzeug.serving import make_server
 
     import sifti
     from sifti.server import (
+        provided,
         resolve_react_version,
         set_react_version,
         with_mantine_styles,
     )
+    from sifti.theme import install_theme
 
     servers = []
 
@@ -76,8 +79,9 @@ def serve():
             external_stylesheets=with_mantine_styles(dmc, []),
             suppress_callback_exceptions=True,  # sifti's own callbacks, unused here
         )
-        app.layout = dmc.MantineProvider(layout)
-        sifti.install(app)  # as mount_dash does
+        app.layout = provided(dmc, layout)  # as mount_dash does, from here
+        install_theme(app.server)
+        sifti.install(app)
         if callbacks is not None:
             callbacks(app)
         server = make_server("127.0.0.1", 0, app.server, threaded=True)

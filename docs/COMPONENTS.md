@@ -672,6 +672,27 @@ Windows need Mantine Components 3.1 or later (`windows_available()`);
   by dragging its corner; `resizable_left=False` stops it). `options=` on a
   `Sheet` reaches its `dmc.Drawer`, `dmc.Modal`, or `dmc.FloatingWindow`.
 
+### Each user's theme
+
+`ThemeChooser()` (`sifti.mantine`) lets each user choose among the
+registered themes (`register_theme`; or `ThemeChooser(["light", "dark"])`),
+each shown with swatches of its page, panels, headings, and text. A choice
+is kept in a cookie and the page reloads, drawn again in it: sifti's
+components take their colors from the theme as they're drawn, so a page
+changes theme by being drawn again. Put it in a sheet:
+
+```python
+Sheet("theme", tr("Theme"), ThemeChooser(), kind="modal")
+```
+
+Build the layout in a function (as `mount_dash`'s `layout=lambda: ...`), so
+each page load is drawn in its user's theme. `mount_dash` installs what it
+needs (`install_theme`): every request, callbacks included, is drawn in its
+user's theme, and so is a background callback (from the cookie Dash copies
+to it); Mantine's own controls follow the theme's light or dark scheme. In
+a callback, `set_user_theme(name)` makes a choice for the user, and
+`user_theme_name()` says what they chose.
+
 ### sifti's own callbacks
 
 Sheets and chat attachments work through callbacks of sifti's own, which

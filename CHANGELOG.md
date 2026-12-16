@@ -8,6 +8,29 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.23.0 (2026-12-16)
+
+### Added
+
+- Each user's theme, kept as languages are: `sifti.theme.install_theme`
+  draws every request in the theme its user chose (a cookie), else the
+  app's default, background callbacks included (from the cookie Dash copies
+  to them); `set_user_theme(name)` chooses one in a callback;
+  `user_theme_name()` and `default_theme_name()` say which.
+- `sifti.mantine.ThemeChooser`: the registered themes, each with swatches
+  of its colors, the user's choice selected; choosing one keeps it and
+  reloads the page, drawn in it.
+- "Light", "Dark", "Amber on black", and "Narrow light", in Spanish,
+  Japanese, and Chinese (drafts).
+
+### Changed
+
+- `mount_dash` installs users' themes (`themes=True`, the default), and the
+  Mantine provider it wraps a layout in follows the current theme's light
+  or dark scheme (`forceColorScheme`; `sifti.server.color_scheme`), so
+  Mantine's own controls match sifti's. An app whose default theme is dark
+  now gets Mantine's dark scheme too.
+
 ## 0.22.0 (2026-12-16)
 
 ### Added

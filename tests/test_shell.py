@@ -462,7 +462,7 @@ def test_the_callback_runs_the_rules_from_dashs_context(monkeypatch):
     (entry,) = [
         entry
         for entry in registered_callbacks()
-        if entry.arguments[0].component_id["type"] == "sifti-sheets"
+        if entry.first_output.component_id["type"] == "sifti-sheets"
     ]
     # The drawers' and modals' opened: in and out of the same callback.
     properties = [

@@ -546,6 +546,127 @@ def UserMenu(
     return dmc.Menu([dmc.MenuTarget(trigger), dmc.MenuDropdown(dropdown)], **options)
 
 
+# ------------------------------------------------------------------- themes
+
+THEME_CHOOSER = "sifti-theme-chooser"  # pattern-matching id types, by name
+THEME_CHOSEN = "sifti-theme-chosen"
+THEME_RELOAD = "sifti-theme-reload"
+THEME_SWATCH = "sifti-theme-swatch"  # one of a theme's colors, as a dot
+
+
+def theme_label(name: str) -> str:
+    """A registered theme's name as people read it, in their language:
+    "amber on black" as "Amber on black"."""
+    from .i18n import tr
+
+    # sifti's own themes, written out, so the catalogs' scans find them.
+    built_in = {
+        "light": tr("Light"),
+        "dark": tr("Dark"),
+        "amber on black": tr("Amber on black"),
+        "narrow light": tr("Narrow light"),
+    }
+    return built_in.get(name) or tr(name[:1].upper() + name[1:])
+
+
+def ThemeChooser(
+    themes: Sequence[str] | None = None,
+    *,
+    name: str = "themes",
+    label: Any = None,
+) -> Any:
+    """The user's choice of theme: one option per registered theme (or each
+    of `themes`, by name), each with swatches of its page, panels, headings,
+    and text, the user's current choice selected. Choosing one keeps it for
+    them (sifti.theme.set_user_theme: a cookie) and reloads the page, which
+    is drawn again in it (sifti's colors are set as components are drawn).
+    Needs install_theme, which mount_dash does; and sifti's own callbacks
+    (mount_dash, or sifti.install(app)). name: the chooser's key, for a page
+    with more than one. Build it in a layout function, so it shows each
+    user's own choice."""
+    from dash import dcc, html
+
+    from .theme import default_theme_name, theme_named, theme_names, user_theme_name
+
+    names = list(themes) if themes is not None else theme_names()
+    options = []
+    for theme_name in names:
+        style = theme_named(theme_name).app  # an unknown name fails here
+        # Plain spans (sifti.css draws them as dots): Dash Mantine Components
+        # has no ColorSwatch, though Mantine does.
+        swatches = [
+            html.Span(className=THEME_SWATCH, style={"background": color})
+            for color in (style.background, style.surface, style.heading, style.text)
+        ]
+        options.append(
+            dmc.Radio(
+                value=theme_name,
+                label=dmc.Group(
+                    [
+                        dmc.Text(theme_label(theme_name), size="sm"),
+                        dmc.Group(swatches, gap=4),
+                    ],
+                    gap="sm",
+                ),
+            ),
+        )
+    return html.Div(
+        [
+            dmc.RadioGroup(
+                dmc.Stack(options, gap="xs"),
+                id={"type": THEME_CHOOSER, "name": name},
+                value=user_theme_name() or default_theme_name(),
+                label=label,
+            ),
+            dcc.Store(id={"type": THEME_CHOSEN, "name": name}),
+            dcc.Store(id={"type": THEME_RELOAD, "name": name}),
+        ],
+        className="sifti-theme-chooser",
+    )
+
+
+def _register_theme_chooser() -> None:
+    """The chooser's two callbacks, on sifti's own list: the choice kept
+    (the server sets the cookie), then the page reloaded (in the browser,
+    once the cookie has arrived)."""
+    import dash
+    from dash import MATCH, Input, Output
+
+    from . import theme as themes
+    from .callbacks import sifti_callback, sifti_clientside_callback
+
+    @sifti_callback(
+        Output({"type": THEME_CHOSEN, "name": MATCH}, "data"),
+        Input({"type": THEME_CHOOSER, "name": MATCH}, "value"),
+        prevent_initial_call=True,
+    )
+    def _theme_chosen(chosen: str | None) -> Any:
+        if not chosen or chosen == themes.user_theme_name():
+            return dash.no_update  # nothing new: no cookie, no reload
+        themes.set_user_theme(chosen)
+        return chosen
+
+    sifti_clientside_callback(
+        """
+        function (chosen) {
+            if (chosen) {
+                window.location.reload();  // drawn again, in the new theme
+            }
+            return window.dash_clientside.no_update;
+        }
+        """,
+        Output({"type": THEME_RELOAD, "name": MATCH}, "data"),
+        Input({"type": THEME_CHOSEN, "name": MATCH}, "data"),
+        prevent_initial_call=True,
+    )
+
+
+try:
+    _register_theme_chooser()
+except ImportError:  # no Dash: nothing to choose with
+    pass
+
+
 # The chat and rings live in their own modules, re-exported here, so apps'
 # imports from sifti.mantine keep working.
 from .chat import (  # noqa: E402  (at the end: sifti.chat imports Icon from here)
@@ -631,6 +752,11 @@ __all__ = [
     "SMALLEST_VISIBLE",
     "ScoreRing",
     "StreamedReply",
+    "THEME_CHOOSER",
+    "THEME_CHOSEN",
+    "THEME_RELOAD",
+    "THEME_SWATCH",
+    "ThemeChooser",
     "USER_MENU_TRIGGER",
     "UserMenu",
     "_attachments_callback",
@@ -653,6 +779,7 @@ __all__ = [
     "progress_outputs",
     "progress_running",
     "stream_reply",
+    "theme_label",
     "updated_attachments",
     "user_speaker",
 ]

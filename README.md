@@ -38,7 +38,7 @@ What each release changed: [CHANGELOG.md](https://github.com/siftech/sifti/blob/
 | `sifti.point_cloud`, `sifti.projection` | point clouds (space, terrain, flat); reducing high-dimensional data (UMAP, PCA) and clustering it (HDBSCAN) | `sifti[charts]`, `sifti[projection]` |
 | `sifti.findings`, `sifti.significance`, `sifti.glyphs`, `sifti.clicks` | significance marks and findings on charts, click data | `sifti[charts]` |
 | `sifti.stats` | the tests behind significance marks | `sifti[stats]` |
-| `sifti.theme`, `sifti.presets`, `sifti.colors`, `sifti.style`, `sifti.template` | themes, color assignment, chart styling | base |
+| `sifti.theme`, `sifti.presets`, `sifti.colors`, `sifti.style`, `sifti.template` | themes (the app's, and each user's: `install_theme`, `set_user_theme`, chosen with `sifti.mantine.ThemeChooser`), color assignment, chart styling | base |
 | `sifti.server` | a web server: FastAPI hosting Dash, set up for sifti, run by uvicorn ([guide](https://github.com/siftech/sifti/blob/main/docs/SERVER.md)) | `sifti[server]` |
 | `sifti.geo` | choropleth maps in layers (`ChoroplethMap`, `MapLayer`), on [Natural Earth](https://www.naturalearthdata.com)'s countries (shipped, public domain) or registered boundaries (`register_geojson`) | `sifti[charts]` |
 | `sifti.shell` | an app's bar (`AppPage`, `AppBar`, `BarMenu`, `menu_group`, `BarLinks`) and sheets opening from it or anywhere: docks, drawers, modals, and floating windows (`Sheets`, `Sheet`, `open_sheet`) | `sifti[mantine]` |

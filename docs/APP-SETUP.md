@@ -38,6 +38,10 @@ needn't:
 - **Per-user translations:** each request gets its user's language (the
   cookie `set_user_locale` writes, else the browser's), with `locale=True`, the
   default (`sifti.i18n.install_locale`).
+- **Per-user themes:** each request is drawn in the theme its user chose
+  (`ThemeChooser`, kept in a cookie), else the app's default, with
+  `themes=True`, the default (`sifti.theme.install_theme`); Mantine's own
+  controls follow that theme's light or dark scheme.
 - **Attachments:** the store (`<cache_dir>/attachments`) and the key records
   are signed with (the app's secret key); `configure_attachments` adds what it
   can't know, such as a per-user `scope`, in either order.
@@ -50,6 +54,8 @@ needn't:
   Components (`react_version="auto"`).
 
 Apps not using `sifti.server` set these themselves: `install_locale(app.server)`,
+`install_theme(app.server)` (and `forceColorScheme` on their own
+`MantineProvider`), `sifti.install(app)` for sifti's own callbacks,
 `install_user(app.server, resolver)` and `configure_users(logout_url=...)`,
 `configure_attachments(store=..., secret_key=...)`, and a `NotificationCenter()`
 in the layout.
@@ -66,7 +72,7 @@ in the layout.
 | `register_colors({name: (light, dark)})` (`sifti.named_colors`) | none | the app has a palette of its own (states, kinds, roles): one place for its colors, light and dark, read by its CSS (`var(--sifti-color-<name>)`), its components (`color_variable(name)`), and its charts (`color_named(name)`) |
 | `register_kind(name, color=, icon=, auto_close=, loading=)` (`sifti.notifications`) | success, info, warning, error, progress | changing how a kind of notification looks or how long it stays, or adding a kind |
 | `configure_attachments(store=, secret_key=, max_size=, scope=)` (`sifti.attachments`) | set by `mount_dash` | scoping attachments per user, a different store, or a different size limit (25 MB by default) |
-| `set_default_theme(theme)`, `register_theme(name, theme)` (`sifti.theme`) | the light theme | the app starts dark, or offers themes of its own |
+| `set_default_theme(theme)`, `register_theme(name, theme)` (`sifti.theme`) | the light theme; light and dark registered | the app starts dark, or offers themes of its own (each user chooses among the registered ones with `ThemeChooser`; importing `sifti.presets` registers two more) |
 
 Each changes only what it's given, so calling one twice, or from different
 modules, is safe. Settings for a single chart or block rather than the app

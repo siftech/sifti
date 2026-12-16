@@ -492,3 +492,13 @@
   overflow: auto;
   padding: 8px 12px 12px;
 }
+
+/* ThemeChooser: each theme's colors as a row of dots, ringed so a color
+   matching the page still shows. */
+.sifti-theme-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(128, 128, 128, 0.5);
+}

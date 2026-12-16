@@ -393,3 +393,37 @@ def test_a_window_floats_and_closes_from_its_header(serve, page):
     notes.wait_for(state="visible", timeout=5000)
     page.locator(".sifti-window-header button").click()
     notes.wait_for(state="hidden", timeout=5000)
+
+
+def test_choosing_a_theme_draws_the_page_again_in_it(serve, page):
+    from sifti.dash import Panel
+    from sifti.mantine import ThemeChooser
+    from sifti.theme import DARK
+
+    def layout():  # drawn for each page load, in its user's theme
+        return html.Div([ThemeChooser(["light", "dark"]), Panel("Hello", id="hello")])
+
+    page.goto(serve(layout))
+    page.locator("#hello").wait_for()
+
+    def scheme():
+        return page.evaluate(
+            "document.documentElement.getAttribute('data-mantine-color-scheme')",
+        )
+
+    assert scheme() == "light"
+    page.get_by_label("Dark").check()
+    # The page reloads, drawn in the dark theme: Mantine's scheme, and
+    # sifti's own colors (the panel's), and the choice selected.
+    page.wait_for_function(
+        "document.documentElement.getAttribute('data-mantine-color-scheme') "
+        "=== 'dark'",
+        timeout=5000,
+    )
+    page.locator("#hello").wait_for()
+    red, green, blue = (int(DARK.text[index : index + 2], 16) for index in (1, 3, 5))
+    color = page.locator("#hello").evaluate(
+        "element => getComputedStyle(element).color",
+    )
+    assert color == f"rgb({red}, {green}, {blue})"  # the panel's text: amber
+    assert page.get_by_label("Dark").is_checked()

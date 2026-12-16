@@ -91,8 +91,9 @@ def test_background_managers_by_choice(tmp_path):
 
 def test_layouts_are_wrapped_in_mantines_provider_once():
     class MantineProvider:
-        def __init__(self, children):
+        def __init__(self, children, forceColorScheme=None):  # noqa: N803
             self.children = children
+            self.forceColorScheme = forceColorScheme  # noqa: N815
 
     dmc = types.SimpleNamespace(MantineProvider=MantineProvider)
     content = object()
@@ -102,6 +103,23 @@ def test_layouts_are_wrapped_in_mantines_provider_once():
     assert server.provided(dmc, already) is already  # not wrapped twice
     function = server.provided(dmc, lambda: content)
     assert callable(function) and function().children is content  # still lazy
+
+
+def test_mantines_scheme_follows_each_page_loads_theme():
+    from sifti.theme import DARK, LIGHT, Theme, use_theme
+
+    class MantineProvider:
+        def __init__(self, children, forceColorScheme=None):  # noqa: N803
+            self.children = children
+            self.scheme = forceColorScheme
+
+    dmc = types.SimpleNamespace(MantineProvider=MantineProvider)
+    page = server.provided(dmc, lambda: "the page")
+    with use_theme(Theme(app=DARK)):  # as install_theme would, for a request
+        assert page().scheme == "dark"
+    with use_theme(Theme(app=LIGHT)):
+        assert page().scheme == "light"
+    assert server.color_scheme(Theme(app=DARK)) == "dark"
 
 
 def test_fork_safety_on_macos_only(caplog):

@@ -173,6 +173,7 @@ def mount_dash(
     debug: Any = FROM_SETTINGS,
     react_version: str | None = "auto",
     locale: bool = True,
+    themes: bool = True,
     features: Any = FROM_SETTINGS,
     attachment_store: Any = None,
     attachment_max_size: int | None = None,
@@ -206,6 +207,9 @@ def mount_dash(
     default. Set through a private Dash function, with a warning when this
     Dash lacks it.
     locale: per-user translations (sifti.i18n.install_locale).
+    themes: per-user themes (sifti.theme.install_theme): each request drawn
+    in the theme its user chose (sifti.mantine.ThemeChooser), and Mantine's
+    own controls in that theme's light or dark scheme.
     features: the enabled features' names. pages/<feature>/ holds a
     feature's pages, imported only when it's enabled (other folders' files
     are never run); pages directly in pages/ are always on. Features needn't
@@ -292,6 +296,10 @@ def mount_dash(
         from .i18n import install_locale
 
         install_locale(app.server)
+    if themes:
+        from .theme import install_theme
+
+        install_theme(app.server)
     from .users import configure_users, install_user, resolver_from
 
     if user is FROM_SETTINGS:
@@ -883,16 +891,28 @@ def background_manager(
 
 def provided(dmc: Any, layout: Any) -> Any:
     """The layout inside Mantine's provider (sifti's components need it),
-    unless it's one already; a layout function stays a function."""
+    unless it's one already; a layout function stays a function. The
+    provider's color scheme follows the current theme, light or dark (for a
+    layout function, the theme of each page load's user), so Mantine's own
+    controls match sifti's."""
 
     def wrap(content: Any) -> Any:
         if type(content).__name__ == "MantineProvider":
             return content
-        return dmc.MantineProvider(content)
+        return dmc.MantineProvider(content, forceColorScheme=color_scheme())
 
     if callable(layout) and not hasattr(layout, "to_plotly_json"):
         return lambda: wrap(layout())
     return wrap(layout)
+
+
+def color_scheme(theme: Any = None) -> str:
+    """Mantine's color scheme for a theme (default: the current one): "dark"
+    when its page is dark, else "light"."""
+    from .named_colors import is_dark
+    from .theme import current_theme
+
+    return "dark" if is_dark(current_theme(theme)) else "light"
 
 
 def default_layout(dash: Any, dmc: Any) -> Any:

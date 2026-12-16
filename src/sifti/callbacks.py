@@ -41,6 +41,12 @@ class RegisteredCallback:
     def clientside(self) -> bool:
         return self.function is None
 
+    @property
+    def first_output(self) -> Any:
+        """The callback's first Output (a clientside callback's arguments
+        start with its JavaScript)."""
+        return self.arguments[1 if self.clientside else 0]
+
 
 _lock = threading.Lock()
 _registered: list[RegisteredCallback] = []

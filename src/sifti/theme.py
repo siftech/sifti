@@ -21,6 +21,7 @@ from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from typing import Any
 
 from .poles import pole_axes
 
@@ -497,8 +498,20 @@ def use_theme(theme: Theme) -> Iterator[None]:
 
 
 def current_theme(theme: Theme | None = None) -> Theme:
-    """An explicit `theme` wins, then use_theme(), then the app-wide default."""
-    return theme or _active_theme.get() or _default_theme
+    """An explicit `theme` wins, then use_theme() (or the request's user's
+    choice, which install_theme sets the same way), then, in a background
+    callback, the choice of the user who started it, then the app-wide
+    default."""
+    if theme is not None:
+        return theme
+    active = _active_theme.get()
+    if active is not None:
+        return active
+    if _theme_cookie is not None:  # users choose themes in this app
+        chosen = _named_themes.get(_name_from_callback_cookie() or "")
+        if chosen is not None:
+            return chosen
+    return _default_theme
 
 
 # ----------------------------------------------------- themes by name
@@ -529,3 +542,131 @@ def theme_named(name: str | None, default: str = "light") -> Theme:
         raise KeyError(
             f"no theme named {chosen!r}; registered: {', '.join(_named_themes)}",
         ) from None
+
+
+# ----------------------------------------------------- each user's theme
+#
+# A user's choice of theme is kept as languages are (sifti.i18n): a cookie,
+# read at the start of each request (install_theme), written from a callback
+# (set_user_theme). sifti's components take their colors from the current
+# theme as they're drawn, so a page shows a new choice once it's drawn
+# again: ThemeChooser reloads the page.
+
+THEME_COOKIE = "sifti_theme"
+# The cookie users' choices are kept in, once install_theme has run (None:
+# this app doesn't offer a choice, so nothing looks for one).
+_theme_cookie: str | None = None
+# The name of the theme the request's user chose (None: they haven't).
+_chosen_name: ContextVar[str | None] = ContextVar("sifti_theme_name", default=None)
+
+
+def theme_from_request(cookie_value: str | None) -> Theme | None:
+    """The registered theme a request's cookie names; None without a cookie,
+    or for a name no longer registered (the app's default then applies)."""
+    if not cookie_value:
+        return None
+    return _named_themes.get(cookie_value)
+
+
+def user_theme_name() -> str | None:
+    """The name of the theme this request's user chose (in a background
+    callback, the user who started it); None if they haven't chosen."""
+    name = _chosen_name.get()
+    if name is not None:
+        return name
+    if _theme_cookie is not None:
+        name = _name_from_callback_cookie()
+        if name in _named_themes:
+            return name
+    return None
+
+
+def default_theme_name() -> str | None:
+    """The name the app-wide default theme is registered under, if it is."""
+    for name, theme in _named_themes.items():
+        if theme == _default_theme:
+            return name
+    return None
+
+
+def install_theme(server: Any, *, cookie: str = THEME_COOKIE) -> None:
+    """Give every request to a Dash app's server (app.server) its user's
+    theme: the one the cookie set_user_theme writes names, else the app's
+    default. Set before each request (layouts and callbacks alike) and
+    cleared after it, so one user's theme never reaches another's request on
+    the same worker. sifti.server.mount_dash does this itself."""
+    import flask
+
+    global _theme_cookie
+    _theme_cookie = cookie
+
+    @server.before_request
+    def _set_theme() -> None:
+        name = flask.request.cookies.get(cookie)
+        chosen = theme_from_request(name)
+        # Set even when there's no choice: the request's end resets these,
+        # undoing anything set_user_theme set in between.
+        flask.g.sifti_theme_tokens = (
+            _active_theme.set(chosen),
+            _chosen_name.set(name if chosen is not None else None),
+        )
+
+    @server.teardown_request
+    def _clear_theme(_error: BaseException | None) -> None:
+        tokens = flask.g.pop("sifti_theme_tokens", None)
+        if tokens is not None:
+            theme_token, name_token = tokens
+            _chosen_name.reset(name_token)
+            _active_theme.reset(theme_token)
+
+
+def set_user_theme(
+    name: str,
+    *,
+    cookie: str | None = None,
+    max_age: int = 365 * 24 * 3600,
+) -> Theme:
+    """In a callback: remember the user's theme (a cookie on this callback's
+    response, read by install_theme on later requests) and use it for the
+    rest of this request too. Returns the theme. Unknown names raise
+    KeyError naming the registered ones. What's already on the page keeps
+    its colors until drawn again (ThemeChooser reloads the page)."""
+    import dash
+
+    chosen = theme_named(name)
+    dash.callback_context.response.set_cookie(
+        cookie or _theme_cookie or THEME_COOKIE,
+        name,
+        max_age=max_age,
+        samesite="Lax",
+    )
+    # For the rest of this request: install_theme's tokens undo it after.
+    _active_theme.set(chosen)
+    _chosen_name.set(name)
+    return chosen
+
+
+def _name_from_callback_cookie() -> str | None:
+    """The theme cookie of the request that started this callback, from the
+    headers Dash copies onto a background callback's context (it runs in
+    another process, with no request of its own). None inside a request
+    (install_theme has set the theme already) and outside callbacks."""
+    from http.cookies import CookieError, SimpleCookie
+
+    from .users import _callback_headers
+
+    headers = _callback_headers()
+    if not headers:
+        return None
+    raw = next(
+        (value for key, value in headers.items() if key.lower() == "cookie"),
+        None,
+    )
+    if not raw:
+        return None
+    try:
+        cookies = SimpleCookie(raw)
+    except CookieError:  # a malformed header: as if no choice
+        return None
+    morsel = cookies.get(_theme_cookie or THEME_COOKIE)
+    return morsel.value if morsel is not None else None

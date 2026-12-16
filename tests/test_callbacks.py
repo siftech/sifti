@@ -87,7 +87,7 @@ def test_chats_attachments_and_the_sheets_are_on_siftis_list():
     import sifti.shell  # noqa: F401  (registers the sheets')
 
     output_types = {
-        entry.arguments[0].component_id["type"] for entry in registered_callbacks()
+        entry.first_output.component_id["type"] for entry in registered_callbacks()
     }
     assert {"sifti-chat-files", "sifti-sheets"} <= output_types
 
@@ -129,3 +129,12 @@ def test_two_real_dash_apps_both_get_siftis_callbacks():
         held = " ".join(app.callback_map)
         assert "sifti-chat-files" in held
         assert "sifti-sheets" in held
+
+
+def test_a_callbacks_first_output_skips_clientside_code(fresh_list):
+    sifti_callback("output", "input")(lambda value: value)
+    sifti_clientside_callback("function (x) { return x; }", "shown", "input")
+    assert [entry.first_output for entry in registered_callbacks()] == [
+        "output",
+        "shown",
+    ]

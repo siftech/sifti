@@ -25,6 +25,7 @@ from sifti.shell import (  # noqa: E402
     Sheets,
     bar_variables,
     closed_state,
+    initial_state,
     is_open,
     menu_group,
     next_state,
@@ -48,20 +49,35 @@ def pieces(component, kind):
     return found + [piece for child in children for piece in pieces(child, kind)]
 
 
-def app_sheets(**options):
-    """An app's sheets: two docked at the left, a drawer, a modal, and
-    two windows."""
-    return Sheets(
-        [
-            Sheet("chat", "Chat", "the chat", kind="dock", side="left"),
-            Sheet("tools", "Tools", "the tools", kind="dock", side="left"),
-            Sheet("lexicon", "Lexicon", "the lexicon", kind="drawer", side="right"),
-            Sheet("theme", "Theme", "the themes", kind="modal"),
-            Sheet("notes", "Notes", "the notes", kind="window"),
-            Sheet("legend", "Legend", "the legend", kind="window"),
-        ],
-        **options,
-    )
+# An app's sheets: two docked at the left, a drawer, and a modal; and two
+# windows, which only Mantine Components 3.1 and later can draw.
+PLACED = [
+    Sheet("chat", "Chat", "the chat", kind="dock", side="left"),
+    Sheet("tools", "Tools", "the tools", kind="dock", side="left"),
+    Sheet("lexicon", "Lexicon", "the lexicon", kind="drawer", side="right"),
+    Sheet("theme", "Theme", "the themes", kind="modal"),
+]
+WINDOWS = [
+    Sheet("notes", "Notes", "the notes", kind="window"),
+    Sheet("legend", "Legend", "the legend", kind="window"),
+]
+
+
+def app_state(opened=()):
+    """The group's state, windows included: the rules are plain functions,
+    the same whatever Mantine Components is installed."""
+    return initial_state(PLACED + WINDOWS, opened)
+
+
+def app_sheets(*, windows=False, **options):
+    """The sheets as components: with windows only where Mantine Components
+    can draw them (needs_windows first)."""
+    return Sheets(PLACED + (WINDOWS if windows else []), **options)
+
+
+def needs_windows():
+    if not shell.windows_available():
+        pytest.skip("floating windows need dash-mantine-components 3.1 or later")
 
 
 # ------------------------------------------------------------------ the bar
@@ -135,6 +151,8 @@ def test_a_bar_menu_opens_from_its_name_in_the_bars_colors():
 
 
 def test_a_menu_group_is_a_submenu_in_the_bars_colors():
+    if not hasattr(shell.dmc, "SubMenu"):
+        pytest.skip("this Mantine Components has no submenus (the next test's case)")
     (submenu,) = menu_group("Examples", ["a", "b"], icon="tabler:bulb", scrolls=True)
     assert type(submenu).__name__ == "SubMenu"
     (item,) = pieces(submenu, "SubMenuItem")
@@ -197,19 +215,22 @@ def test_names_are_unique_and_what_opens_first_must_fit():
         app_sheets(opened=["chat", "tools"])  # one left dock
     with pytest.raises(ValueError, match="no such sheet"):
         app_sheets(opened=["probe"])
-    sheets = app_sheets(opened=["chat", "lexicon", "notes", "legend"])
-    assert open_sheets(sheets.state) == ["chat", "lexicon", "notes", "legend"]
+    sheets = app_sheets(opened=["chat", "lexicon"])
+    assert open_sheets(sheets.state) == ["chat", "lexicon"]
+    # Windows, as many as you like.
+    state = app_state(["chat", "lexicon", "notes", "legend"])
+    assert open_sheets(state) == ["chat", "lexicon", "notes", "legend"]
 
 
 def test_windows_need_mantine_components_with_floating_windows(monkeypatch):
     monkeypatch.setattr(shell, "windows_available", lambda: False)
     with pytest.raises(ImportError, match="3.1 or later"):
-        app_sheets()
+        app_sheets(windows=True)
     Sheets([Sheet("lexicon", "Lexicon", "x")])  # the other kinds, anywhere
 
 
 def test_a_click_shows_a_dock_sheet_replacing_its_neighbor_or_closes_it():
-    state = app_sheets(opened=["chat"]).state
+    state = app_state(["chat"])
     state = toggled_state(state, "tools")  # the other left sheet: replaces
     assert state["docks"] == {"left": "tools", "right": None}
     state = toggled_state(state, "tools")  # showing: closes the dock
@@ -217,7 +238,7 @@ def test_a_click_shows_a_dock_sheet_replacing_its_neighbor_or_closes_it():
 
 
 def test_one_drawer_or_modal_at_a_time_and_windows_side_by_side():
-    state = app_sheets().state
+    state = app_state()
     state = opened_state(state, "lexicon")
     state = opened_state(state, "theme")  # the modal replaces the drawer
     assert state["overlay"] == "theme"
@@ -228,14 +249,14 @@ def test_one_drawer_or_modal_at_a_time_and_windows_side_by_side():
 
 
 def test_states_are_copied_never_changed_in_place():
-    original = app_sheets().state
+    original = app_state()
     toggled_state(original, "chat")
     opened_state(original, "notes")
     assert open_sheets(original) == []
 
 
 def test_unknown_sheets_change_nothing():
-    state = app_sheets().state
+    state = app_state()
     assert open_sheets(opened_state(state, "probe")) == []
     assert not is_open(state, "probe")
     assert not is_open(None, "chat")
@@ -265,7 +286,7 @@ def inputs(buttons=(), openers=(), closers=(), overlays=(), request=None):
 
 
 def test_a_buttons_click_toggles_its_sheet():
-    state = app_sheets().state
+    state = app_state()
     clicked = button_entry("chat", 1)
     state = next_state(state, clicked["id"], inputs([clicked]))
     assert is_open(state, "chat")
@@ -275,7 +296,7 @@ def test_a_buttons_click_toggles_its_sheet():
 
 
 def test_a_button_redrawn_with_its_old_count_opens_nothing():
-    state = app_sheets().state
+    state = app_state()
     clicked = button_entry("lexicon", 1)
     state = next_state(state, clicked["id"], inputs([clicked]))
     state = closed_state(state, "lexicon")  # closed by its own close button
@@ -285,7 +306,7 @@ def test_a_button_redrawn_with_its_old_count_opens_nothing():
 
 
 def test_an_opener_opens_and_a_windows_close_button_closes():
-    state = app_sheets().state
+    state = app_state()
     opener = {
         "id": {"type": SHEET_OPENER, "group": "sheets", "sheet": "notes"},
         "value": 1,
@@ -304,7 +325,7 @@ def test_an_opener_opens_and_a_windows_close_button_closes():
 
 
 def test_a_drawer_closed_in_the_browser_is_closed_in_the_store():
-    state = opened_state(app_sheets().state, "lexicon")
+    state = opened_state(app_state(), "lexicon")
     overlay = {"type": SHEET_OVERLAY, "group": "sheets", "sheet": "lexicon"}
     still_open = inputs(overlays=[{"id": overlay, "value": True}])
     assert is_open(next_state(state, overlay, still_open), "lexicon")
@@ -313,7 +334,7 @@ def test_a_drawer_closed_in_the_browser_is_closed_in_the_store():
 
 
 def test_requests_open_close_and_toggle_but_only_when_theyre_new():
-    state = app_sheets().state
+    state = app_state()
     request = {"type": SHEETS_REQUEST, "group": "sheets"}
     asked = {"sheet": "theme", "action": "open", "at": 1}
     state = next_state(state, request, inputs(request=asked))
@@ -347,7 +368,7 @@ def test_open_sheet_asks_the_group_from_any_callback(monkeypatch):
 
 
 def test_the_outputs_follow_the_state_in_dashs_order():
-    state = opened_state(opened_state(app_sheets().state, "chat"), "notes")
+    state = opened_state(opened_state(app_state(), "chat"), "notes")
 
     def entries(kind, names, key="sheet", **extra):
         return [{"id": {"type": kind, key: name, **extra}} for name in names]
@@ -385,18 +406,20 @@ def test_around_draws_docks_only_where_sheets_dock_and_keeps_closed_ones_mounted
     assert left.hidden is False and left.style == {"width": 600}
     assert [pane.hidden for pane in left.children] == [False, True]
     assert main.className == "sifti-sheets-main" and main.children == "the claims grid"
-    drawer, modal, notes, legend = floating  # no right dock: nothing docks there
+    drawer, modal = floating  # no right dock: nothing docks there
     assert type(drawer).__name__ == "Drawer" and drawer.position == "right"
     assert drawer.keepMounted is True and drawer.opened is False
+    assert drawer.size == "md"  # Mantine's default, never None
     assert type(modal).__name__ == "Modal" and modal.keepMounted is True
-    assert type(notes).__name__ == "FloatingWindow" and notes.display == "none"
-    # Windows open staggered, each visible under the last.
-    assert legend.initialPosition["top"] > notes.initialPosition["top"]
 
 
 def test_a_window_drags_by_its_header_and_closes_from_its_button():
-    window = app_sheets(opened=["notes"]).around().children[-2]
-    assert window.display == "flex"
+    needs_windows()
+    *_, notes, legend = app_sheets(windows=True, opened=["notes"]).around().children
+    assert (notes.display, legend.display) == ("flex", "none")
+    # Windows open staggered, each visible under the last.
+    assert legend.initialPosition["top"] > notes.initialPosition["top"]
+    window = notes
     header, body, handle = window.children
     title, close = header.children
     assert title.children == "Notes"
@@ -419,7 +442,7 @@ def test_buttons_show_whats_open_and_openers_wrap_anything():
     }
     plain = sheets.button("theme", label="Colors", icon="tabler:palette")
     assert (plain.children, plain.variant) == ("Colors", "default")
-    opener = sheets.opener("notes", "a link")
+    opener = sheets.opener("theme", "a link")
     assert opener.id["type"] == SHEET_OPENER and opener.n_clicks == 0
     with pytest.raises(KeyError, match="no sheet 'probe'"):
         sheets.opener("probe", "a link")
@@ -448,7 +471,7 @@ def test_the_callback_runs_the_rules_from_dashs_context(monkeypatch):
     ]
     assert properties.count((SHEET_OVERLAY, "opened")) == 2
     assert entry.options["prevent_initial_call"] is True
-    state = app_sheets().state
+    state = app_state()
     clicked = button_entry("chat", 1)
     context = types.SimpleNamespace(
         triggered_id=clicked["id"],
@@ -458,3 +481,17 @@ def test_the_callback_runs_the_rules_from_dashs_context(monkeypatch):
     monkeypatch.setattr(dash, "ctx", context)
     store, docks, *_ = entry.function([1], [], [], [], None, state)
     assert is_open(store, "chat") and docks == [False]
+
+
+def test_a_sheets_options_reach_its_component_but_never_its_id():
+    sheets = Sheets(
+        [
+            Sheet(
+                "log", "Log", "x", side="bottom", size="40%", options={"padding": "xl"}
+            )
+        ],
+    )
+    (drawer,) = sheets.around().children[3:]
+    assert (drawer.position, drawer.size, drawer.padding) == ("bottom", "40%", "xl")
+    with pytest.raises(ValueError, match="leave id out of options"):
+        Sheet("log", "Log", "x", options={"id": "mine"})

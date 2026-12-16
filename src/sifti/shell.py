@@ -255,20 +255,20 @@ def BarMenu(
     openings). Other keyword arguments reach dmc.Menu."""
     from .mantine import Icon
 
-    button: dict[str, Any] = {
-        "size": "xs",
-        "variant": "subtle",
-        "className": BAR_MENU_TRIGGER,
-        "rightSection": Icon("tabler:chevron-down", width=14),
-    }
-    if icon:
-        button["leftSection"] = Icon(icon, width=16)
-    if id is not None:
-        button["id"] = id
-        button["n_clicks"] = 0
+    named = {"id": id} if id is not None else {}
+    button = dmc.Button(
+        label,
+        size="xs",
+        variant="subtle",
+        className=BAR_MENU_TRIGGER,
+        rightSection=Icon("tabler:chevron-down", width=14),
+        leftSection=Icon(icon, width=16) if icon else None,
+        n_clicks=0,
+        **named,
+    )
     return dmc.Menu(
         [
-            dmc.MenuTarget(dmc.Button(label, **button)),
+            dmc.MenuTarget(button),
             dmc.MenuDropdown(list(items)),
         ],
         position=position,
@@ -299,26 +299,20 @@ def menu_group(
 
     if not hasattr(dmc, "SubMenu"):
         return [dmc.MenuLabel(label), *items]
-    target: dict[str, Any] = {}
-    if icon:
-        target["leftSection"] = Icon(icon, width=16)
-    dropdown: dict[str, Any] = {}
     classes = [BAR_MENU] if tone else []
     if scrolls:
         classes.append(BAR_SUBMENU_SCROLLS)
-    if classes:
-        dropdown["className"] = " ".join(classes)
-    if tone:
-        target["className"] = BAR_MENU_ITEM
-        dropdown["style"] = bar_variables(tone, theme)
-    return [
-        dmc.SubMenu(
-            [
-                dmc.SubMenuTarget(dmc.SubMenuItem(label, **target)),
-                dmc.SubMenuDropdown(list(items), **dropdown),
-            ],
-        ),
-    ]
+    item = dmc.SubMenuItem(
+        label,
+        leftSection=Icon(icon, width=16) if icon else None,
+        className=BAR_MENU_ITEM if tone else None,
+    )
+    dropdown = dmc.SubMenuDropdown(
+        list(items),
+        className=" ".join(classes) or None,
+        style=bar_variables(tone, theme) if tone else None,
+    )
+    return [dmc.SubMenu([dmc.SubMenuTarget(item), dropdown])]
 
 
 def BarLinks(
@@ -342,17 +336,19 @@ def BarLinks(
             if isinstance(link, Mapping)
             else dict(zip(("label", "href"), link, strict=True))
         )
-        options: dict[str, Any] = {
-            "label": details["label"],
-            "href": details["href"],
-            "active": details.get("match", "exact"),
-            "className": BAR_LINK,
-        }
-        if details.get("icon"):
-            options["leftSection"] = Icon(details["icon"], width=16)
-        items.append(dmc.NavLink(**options))
-    options = {"id": id} if id is not None else {}
-    return html.Nav(items, className=BAR_LINKS, **options)
+        items.append(
+            dmc.NavLink(
+                label=details["label"],
+                href=details["href"],
+                active=details.get("match", "exact"),
+                className=BAR_LINK,
+                leftSection=(
+                    Icon(details["icon"], width=16) if details.get("icon") else None
+                ),
+            ),
+        )
+    named = {"id": id} if id is not None else {}
+    return html.Nav(items, className=BAR_LINKS, **named)
 
 
 # ------------------------------------------------------------------ sheets
@@ -391,6 +387,11 @@ class Sheet:
             raise ValueError(
                 f"sheet {self.name!r}: kind must be one of {', '.join(KINDS)}; "
                 f"got {self.kind!r}",
+            )
+        if "id" in self.options:
+            raise ValueError(
+                f"sheet {self.name!r}: its id is sifti's (the sheets' callback "
+                "finds it by its id); leave id out of options",
             )
         sides = DOCK_SIDES if self.kind == "dock" else DRAWER_SIDES
         if self.kind in ("dock", "drawer") and self.side not in sides:
@@ -698,17 +699,16 @@ class Sheets:
             if is_open(self.state, name)
             else LOOKS[look]
         )
-        options: dict[str, Any] = {"size": "xs", **button_props}
         icon = icon or sheet.icon
-        if icon:
-            options["leftSection"] = Icon(icon, width=16)
         return dmc.Button(
             sheet.title if label is None else label,
             id={"type": SHEET_BUTTON, "group": self.group, "sheet": name, "look": look},
             n_clicks=0,
             variant=variant,
             color=color,
-            **options,
+            size=button_props.pop("size", "xs"),
+            leftSection=Icon(icon, width=16) if icon else None,
+            **button_props,
         )
 
     def buttons(
@@ -792,21 +792,40 @@ class Sheets:
         )
 
     def _overlay(self, sheet: Sheet) -> Any:
-        options: dict[str, Any] = {
-            "id": {"type": SHEET_OVERLAY, "group": self.group, "sheet": sheet.name},
-            "title": sheet.title,
-            "opened": is_open(self.state, sheet.name),
-            # Closed, it stays mounted (hidden): what's in it, and its
-            # callbacks, survive. (Mantine Components 3.0 hid it with React's
-            # Activity, which also stops its effects: sifti skips 3.0.)
-            "keepMounted": True,
-        }
-        if sheet.size is not None:
-            options["size"] = sheet.size
+        # Each property named (not gathered in a dict), so sifti's properties
+        # test checks it against the installed Mantine Components; the
+        # sheet's own options win over sifti's choices.
+        extras = dict(sheet.options)
+        identity = {"type": SHEET_OVERLAY, "group": self.group, "sheet": sheet.name}
+        title = extras.pop("title", sheet.title)
+        opened = extras.pop("opened", is_open(self.state, sheet.name))
+        # Mantine's own default ("md") when none is given: Python's None
+        # would reach React as null, which Mantine doesn't take as "unset".
+        size = extras.pop("size", "md" if sheet.size is None else sheet.size)
+        # Closed, it stays mounted (hidden): what's in it, and its callbacks,
+        # survive. (Mantine Components 3.0 hid it with React's Activity,
+        # which also stops its effects: sifti skips 3.0.)
+        keep_mounted = extras.pop("keepMounted", True)
         if sheet.kind == "drawer":
-            options["position"] = sheet.side
-            return dmc.Drawer(sheet.content, **{**options, **sheet.options})
-        return dmc.Modal(sheet.content, **{**options, **sheet.options})
+            return dmc.Drawer(
+                sheet.content,
+                id=identity,
+                title=title,
+                opened=opened,
+                keepMounted=keep_mounted,
+                size=size,
+                position=extras.pop("position", sheet.side),
+                **extras,
+            )
+        return dmc.Modal(
+            sheet.content,
+            id=identity,
+            title=title,
+            opened=opened,
+            keepMounted=keep_mounted,
+            size=size,
+            **extras,
+        )
 
     def _window(self, sheet: Sheet) -> Any:
         from dash import html
@@ -828,20 +847,7 @@ class Sheets:
             color="gray",
             size="sm",
         )
-        options: dict[str, Any] = {
-            "id": {"type": SHEET_WINDOW, "group": self.group, "sheet": sheet.name},
-            "className": WINDOW_CLASS,
-            # Shown and hidden by its display, never removed: like a closed
-            # drawer, what's in it survives. Shown as flex: a column, its
-            # header above its scrolling body (sifti.css).
-            "display": "flex" if is_open(self.state, sheet.name) else "none",
-            "initialPosition": {"top": 72 + offset, "left": 96 + offset},
-            "w": sheet.size or 420,
-            "withBorder": True,
-            "shadow": "md",
-            "p": 0,
-            "excludeDragHandleSelector": WINDOW_STATIC,
-        }
+        extras = dict(sheet.options)  # the sheet's own options win
         return dmc.FloatingWindow(
             [
                 html.Div(
@@ -851,7 +857,25 @@ class Sheets:
                 html.Div(sheet.content, className=WINDOW_BODY),
                 dmc.FloatingWindowResizeHandle(),
             ],
-            **{**options, **sheet.options},
+            id={"type": SHEET_WINDOW, "group": self.group, "sheet": sheet.name},
+            className=extras.pop("className", WINDOW_CLASS),
+            # Shown and hidden by its display, never removed: like a closed
+            # drawer, what's in it survives. Shown as flex: a column, its
+            # header above its scrolling body (sifti.css).
+            display="flex" if is_open(self.state, sheet.name) else "none",
+            initialPosition=extras.pop(
+                "initialPosition",
+                {"top": 72 + offset, "left": 96 + offset},
+            ),
+            w=extras.pop("w", sheet.size or 420),
+            withBorder=extras.pop("withBorder", True),
+            shadow=extras.pop("shadow", "md"),
+            p=extras.pop("p", 0),
+            excludeDragHandleSelector=extras.pop(
+                "excludeDragHandleSelector",
+                WINDOW_STATIC,
+            ),
+            **extras,
         )
 
 

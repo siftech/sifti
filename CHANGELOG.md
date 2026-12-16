@@ -8,6 +8,24 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.21.0 (2026-12-15)
+
+### Added
+
+- `sifti.grid`: `Grid`, tables to sort, search, filter, and select rows in,
+  on Dash AG Grid, with a new extra, `sifti[grid]` (in `sifti[all]` too).
+  `search=True` adds a box above the grid filtering on every column as you
+  type, ignoring case; `filters=True` a filter row under the headers;
+  `selection="single"` or `"multiple"` checkboxes, read from the grid's
+  `selectedRows`; `muted_field` quieter rows. Colors and font follow the
+  theme, dark included.
+- Columns: `text_column` (wrapping, the rows `max_lines` tall with longer
+  text scrolling in its cell), `label_column`, and `number_column`
+  (d3-format specifiers, blank for `None`, and `at_least_field` marking
+  lower bounds, "≥ 42"). `grid_rows` turns a DataFrame into rows that travel
+  as JSON; `table_height` fits a page of them.
+- "Search", in Spanish, Japanese, and Chinese (drafts).
+
 ## 0.20.1 (2026-12-14)
 
 ### Fixed

@@ -1,0 +1,256 @@
+"""Grids (sifti.grid): columns, rows, sizing, search, filters, selection, and
+the theme."""
+
+import json
+import math
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("dash")
+pytest.importorskip("dash_ag_grid")
+
+import pandas as pd  # noqa: E402
+
+import sifti  # noqa: E402
+from sifti.grid import (  # noqa: E402
+    GRID_CLASS,
+    GRID_SEARCH,
+    MUTED_ROW,
+    SCROLLING_CELL,
+    Grid,
+    grid_dom_id,
+    grid_rows,
+    label_column,
+    number_column,
+    row_height_for,
+    table_height,
+    text_column,
+)
+from sifti.theme import DARK, Theme  # noqa: E402
+
+CSS = (Path(sifti.__file__).parent / "sifti.css").read_text()
+
+
+def walk(component):
+    """Every component inside `component`, itself first."""
+    yield component
+    children = getattr(component, "children", None)
+    for child in children if isinstance(children, (list, tuple)) else [children]:
+        if child is not None and not isinstance(child, (str, int, float)):
+            yield from walk(child)
+
+
+def the_grid(component):
+    (grid,) = [node for node in walk(component) if type(node).__name__ == "AgGrid"]
+    return grid
+
+
+def claims():
+    return [
+        {"claim_id": "c1", "text": "Sanctions work", "stance": 0.8, "partial": False},
+        {"claim_id": "c2", "text": "Sanctions fail", "stance": None, "partial": True},
+    ]
+
+
+COLUMNS = [text_column("text", "Claim"), number_column("stance", format=".0%")]
+
+
+def test_a_grid_holds_its_rows_and_columns_in_a_classed_panel():
+    panel = Grid(claims(), COLUMNS, title="Claims")
+    grid = the_grid(panel)
+    assert [row["text"] for row in grid.rowData] == ["Sanctions work", "Sanctions fail"]
+    assert [column["field"] for column in grid.columnDefs] == ["text", "stance"]
+    assert GRID_CLASS in panel.className.split()
+    assert "sifti-panel" in panel.className.split()  # still a Panel
+    assert "Claims" in str(panel)
+    assert grid.defaultColDef["sortable"]  # sorting: on by default
+    assert grid.style["width"] == "100%"
+
+
+def test_a_callers_class_and_columns_are_kept_as_they_are():
+    columns = [text_column("text")]
+    panel = Grid(claims(), columns, className="mine")
+    assert set(panel.className.split()) >= {"mine", GRID_CLASS}
+    assert "cellClass" not in columns[0]  # the grid works on a copy
+
+
+def test_rows_from_a_frame_travel_as_json():
+    frame = pd.DataFrame(
+        {
+            "count": pd.Series([3, 4], dtype="int64"),
+            "share": [0.5, math.nan],
+            "when": [datetime(2026, 12, 15, tzinfo=UTC), pd.NaT],
+            "who": ["rosa", None],
+        },
+    )
+    rows = grid_rows(frame)
+    assert rows[0] == {
+        "count": 3,
+        "share": 0.5,
+        "when": "2026-12-15T00:00:00+00:00",
+        "who": "rosa",
+    }
+    assert rows[1]["share"] is None and rows[1]["when"] is None
+    assert rows[1]["who"] is None
+    json.dumps(rows)  # nothing NumPy or pandas left in them
+    assert type(rows[0]["count"]) is int
+
+
+def test_text_columns_wrap_take_the_spare_width_and_scroll_in_their_cells():
+    grid = the_grid(Grid(claims(), COLUMNS))
+    text, number = grid.columnDefs
+    assert text["wrapText"] and text["flex"] == 1 and text["minWidth"] > 0
+    assert text["cellClass"] == SCROLLING_CELL
+    assert "cellClass" not in number  # only text columns scroll
+    assert grid.dashGridOptions["rowHeight"] == 70 + 13  # 3.5 lines, plus chrome
+    assert f".{GRID_CLASS} .{SCROLLING_CELL} .ag-cell-value" in CSS
+    assert ".ag-cell-value::-webkit-scrollbar-thumb" in CSS
+
+
+def test_rows_can_instead_fit_their_text():
+    grid = the_grid(Grid(claims(), COLUMNS, max_lines=None))
+    assert grid.columnDefs[0]["autoHeight"]
+    assert "rowHeight" not in grid.dashGridOptions
+    assert grid.style["height"] == "600px"  # nothing to count: a fixed height
+    with pytest.raises(ValueError, match="max_lines"):
+        Grid(claims(), COLUMNS, max_lines=0.5)
+
+
+def test_number_columns_format_mark_lower_bounds_and_show_none_blank():
+    column = number_column("raising", "Raising", format=",", at_least_field="partial")
+    formatter = column["valueFormatter"]["function"]
+    assert formatter.startswith("params.value == null ? '' : ")
+    assert 'd3.format(",")(params.value)' in formatter
+    assert "'≥ '" in formatter and 'params.data["partial"]' in formatter
+    assert column["filter"] == "agNumberColumnFilter"
+    assert column["type"] == "numericColumn"
+    plain = number_column("n")
+    assert "≥" not in plain["valueFormatter"]["function"]
+    assert plain["headerName"] == "n"  # the field, without a header
+
+
+def test_label_columns_and_options_pass_through():
+    column = label_column("status", "Sweep", width=120, pinned="left")
+    assert (column["width"], column["pinned"]) == (120, "left")
+    assert text_column("text", headerTooltip="Who said it")["headerTooltip"]
+
+
+def test_heights_fit_a_page_of_rows():
+    row = row_height_for(3.5)
+    assert table_height(40, page_size=10, row_height=row, pagination=True) == (
+        30 + 10 * row + 48 + 2  # header, a page, the page controls, the border
+    )
+    assert table_height(3, page_size=10, row_height=row, pagination=False) == (
+        30 + 3 * row + 2
+    )
+    assert table_height(0, page_size=10, row_height=row, pagination=False) == (
+        30 + 2 * row + 2  # room for the "no rows" message
+    )
+    assert table_height(
+        3, page_size=10, row_height=row, pagination=False, filters=True
+    ) == (
+        2 * 30 + 3 * row + 2  # the filter row is a header's height too
+    )
+    grid = the_grid(Grid(claims(), COLUMNS))
+    fitted = table_height(2, page_size=10, row_height=row, pagination=False)
+    assert grid.style["height"] == f"{fitted}px"
+    assert the_grid(Grid(claims(), COLUMNS, h=420)).style["height"] == "420px"
+    assert the_grid(Grid(claims(), COLUMNS, h="50vh")).style["height"] == "50vh"
+
+
+def test_without_filters_no_column_offers_one():
+    grid = the_grid(Grid(claims(), COLUMNS))
+    assert all(column["filter"] is False for column in grid.columnDefs)
+    assert not grid.defaultColDef.get("floatingFilter")
+
+
+def test_filters_add_a_row_under_the_headers():
+    grid = the_grid(Grid(claims(), COLUMNS, filters=True))
+    text, number = grid.columnDefs
+    assert text["filter"] == "agTextColumnFilter"  # contains, ignoring case
+    assert number["filter"] == "agNumberColumnFilter"  # comparisons
+    assert grid.defaultColDef["floatingFilter"]
+    assert grid.dashGridOptions["floatingFiltersHeight"] == 30
+
+
+def test_search_puts_a_box_above_naming_its_grid():
+    panel = Grid(claims(), COLUMNS, search=True, id={"type": "claims", "index": 0})
+    grid = the_grid(panel)
+    (box,) = [
+        node
+        for node in walk(panel)
+        if isinstance(getattr(node, "id", None), dict)
+        and node.id.get("type") == GRID_SEARCH
+    ]
+    # The grid as the page writes its id: JSON, keys sorted, no spaces.
+    assert box.id["grid"] == '{"index":0,"type":"claims"}'
+    assert box.id["grid"] == grid_dom_id(grid.id)
+    assert box.placeholder == "Search"
+    named = Grid(claims(), COLUMNS, search=True, id="claims")
+    assert [node.id for node in walk(named) if getattr(node, "type", "") == "search"]
+
+
+def test_search_gives_an_unnamed_grid_an_id():
+    grid = the_grid(Grid(claims(), COLUMNS, search=True))
+    assert grid.id is not None
+    unsearched = the_grid(Grid(claims(), COLUMNS))
+    assert getattr(unsearched, "id", None) is None
+
+
+def test_one_clientside_callback_serves_every_search_box():
+    import dash
+
+    from sifti import grid as grid_module
+
+    assert "quickFilterText" in grid_module.SEARCH_SCRIPT
+    assert "getApiAsync" in grid_module.SEARCH_SCRIPT
+    registered = [
+        callback
+        for callback in getattr(dash._callback, "GLOBAL_CALLBACK_LIST", [])
+        if GRID_SEARCH in json.dumps(callback.get("inputs", []), default=str)
+    ]
+    if hasattr(dash, "_callback"):  # a real Dash: registered once, at import
+        assert len(registered) <= 1
+
+
+def test_selection_uses_checkboxes_and_rows_keep_their_ids():
+    grid = the_grid(Grid(claims(), COLUMNS, selection="multiple", row_id="claim_id"))
+    selection = grid.dashGridOptions["rowSelection"]
+    assert selection["mode"] == "multiRow" and selection["checkboxes"]
+    assert selection["headerCheckbox"] and selection["selectAll"] == "filtered"
+    assert grid.getRowId == 'params.data["claim_id"]'
+    single = the_grid(Grid(claims(), COLUMNS, selection="single"))
+    assert single.dashGridOptions["rowSelection"]["mode"] == "singleRow"
+    with pytest.raises(ValueError, match="selection"):
+        Grid(claims(), COLUMNS, selection="some")
+
+
+def test_muted_rows_are_marked_by_a_field():
+    grid = the_grid(Grid(claims(), COLUMNS, muted_field="partial"))
+    rule = grid.dashGridOptions["rowClassRules"][MUTED_ROW]
+    assert 'params.data["partial"]' in rule
+    assert f".{GRID_CLASS} .{MUTED_ROW} .ag-cell" in CSS
+
+
+def test_colors_follow_the_theme_dark_included():
+    theme = Theme(app=DARK)
+    grid = the_grid(Grid(claims(), COLUMNS, theme=theme))
+    assert grid.style["--ag-background-color"] == DARK.surface
+    assert grid.style["--ag-foreground-color"] == DARK.text
+    assert grid.style["--ag-header-background-color"] == DARK.surface
+    assert grid.style["--ag-border-color"] == DARK.border
+    assert grid.style["--sifti-heading-weight"] == str(DARK.heading_weight)
+    filled = the_grid(Grid(claims(), COLUMNS, header_fill="#123456"))
+    assert filled.style["--ag-header-background-color"] == "#123456"
+    assert ".sifti-grid .ag-header-cell-text" in CSS
+
+
+def test_grid_options_add_to_and_override_the_grids_own():
+    grid = the_grid(
+        Grid(claims(), COLUMNS, hover=False, grid_options={"tooltipShowDelay": 0}),
+    )
+    assert grid.dashGridOptions["suppressRowHoverHighlight"]
+    assert grid.dashGridOptions["tooltipShowDelay"] == 0
+    assert grid.dashGridOptions["enableCellTextSelection"]  # the rest stay

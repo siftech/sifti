@@ -243,3 +243,41 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Grids (sifti.grid): the header takes the theme's heading weight, passed in
+   as --sifti-heading-weight (CSS can't read the theme). */
+.sifti-grid .ag-header-cell-text {
+  font-weight: var(--sifti-heading-weight, 600);
+}
+/* Text columns at a fixed row height (max_lines): AG Grid's value element
+   holds the text at the row's height with overflow hidden; here it scrolls
+   instead, so a long text can be read within its cell. */
+.sifti-grid .sifti-scrolling-cell .ag-cell-value {
+  overflow-y: auto;
+}
+/* A thin scrollbar on cells with more to read, and none on those without:
+   styled, it's drawn whenever there's overflow, even where the system hides
+   scrollbars until scrolling (macOS). Chrome, Edge, and Safari. */
+.sifti-grid .sifti-scrolling-cell .ag-cell-value::-webkit-scrollbar {
+  width: 6px;
+}
+.sifti-grid .sifti-scrolling-cell .ag-cell-value::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 3px;
+}
+.sifti-grid .sifti-scrolling-cell .ag-cell-value::-webkit-scrollbar-track {
+  background: transparent;
+}
+/* Firefox can't be made to draw it always; it gets a thin bar to match. */
+@supports not selector(::-webkit-scrollbar) {
+  .sifti-grid .sifti-scrolling-cell .ag-cell-value {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, currentColor 35%, transparent) transparent;
+  }
+}
+/* Rows a grid's muted_field marks: to be read with care (provisional,
+   superseded), so quieter, in the theme's muted text color. */
+.sifti-grid .sifti-grid-muted .ag-cell {
+  color: var(--sifti-muted-text, inherit);
+  font-style: italic;
+}

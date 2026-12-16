@@ -323,6 +323,65 @@ so a file crosses the network once, when uploaded, not with every callback.
   small cards (name, size, type, and a thumbnail for images);
   `attachment_cards(records)` makes the same cards for use elsewhere.
 
+## Grids
+
+Tables of rows to sort, search, filter, and select (`sifti.grid`; needs
+`sifti[grid]`, which brings Dash AG Grid).
+
+```python
+from sifti.grid import Grid, label_column, number_column, text_column
+
+Grid(
+    frame,  # a DataFrame, or a list of dicts
+    [
+        text_column("text", "Claim"),
+        label_column("status", "Sweep", width=110),
+        number_column("raising", "Raising", at_least_field="partial"),
+        number_column("stance", "Stance", format=".0%"),
+    ],
+    id="claims",
+    row_id="claim_id",
+    search=True,
+    filters=True,
+    selection="multiple",
+    muted_field="provisional",
+    title="Claims",
+)
+```
+
+- **Columns:** `text_column` wraps its text and takes the spare width;
+  `label_column` holds short labels on one line; `number_column` right-aligns,
+  sorts as numbers, and formats with a d3-format specifier (`","` counts,
+  `".2f"`, `".0%"`), showing `None` blank. `at_least_field` names a field
+  that, when true, marks a value as a lower bound ("≥ 42"). Other keywords
+  are AG Grid column options, as they are.
+- **Rows:** a DataFrame or a list of dicts. Missing values (None, NaN, NaT)
+  become `None` and dates ISO text, so rows travel as JSON (`grid_rows`).
+  `row_id` names the field identifying a row, so a selection survives the
+  rows being replaced.
+- **Text cells:** rows are `max_lines` lines tall (3.5 by default; the half
+  line hints at more), a longer text scrolling within its cell under a thin
+  scrollbar. `max_lines=None` sizes each row to its text instead.
+- **Search:** `search=True` puts a box above the grid that filters rows on
+  every column as you type, ignoring case (AG Grid's quick filter, set in the
+  page: no round trip to the server).
+- **Filters:** `filters=True` adds a filter row under the headers: text by
+  what it contains, ignoring case; numbers by comparisons, picked from a menu.
+  Without it, no column offers a filter.
+- **Sorting:** click a header (on by default; `sortable=False` turns it off).
+- **Selection:** `selection="single"` or `"multiple"` adds checkboxes (for
+  multiple, a header box selecting every row the filters leave). Callbacks
+  read the grid's `selectedRows`.
+- **Muted rows:** `muted_field` names a field that, when true, draws its
+  row lighter and in italics: provisional, superseded, to be read with care.
+- **Size:** the height fits a page of rows (`table_height`), or `h=`.
+  `pagination=True` pages them, `page_size` at a time.
+- **Theme:** colors and font come from the theme (dark included), through AG
+  Grid's style variables (`grid_style`). `header_fill` colors the header row.
+  `grid_options` adds AG Grid options, overriding the grid's own; other
+  keywords (`title`, `description`, `papered`, ...) go to the `Panel`, which
+  carries the class `sifti-grid`.
+
 ## Status lists
 
 Rows each marked by how they stand, the mark colored and standing as the row's

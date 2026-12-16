@@ -209,3 +209,34 @@ def test_with_no_user_the_menu_opens_from_a_plain_icon(serve, page):
         text.strip() for text in page.locator(".mantine-Menu-item").all_inner_texts()
     ]
     assert items == ["Expand all"]
+
+
+def test_a_grids_search_box_filters_its_rows_as_you_type(serve, page):
+    pytest.importorskip("dash_ag_grid")
+    from sifti.grid import Grid, number_column, text_column
+
+    rows = [
+        {"id": "a", "text": "Sanctions work", "n": 3},
+        {"id": "b", "text": "Tariffs fail", "n": 5},
+        {"id": "c", "text": "sanctions backfire", "n": 1},
+    ]
+    grid = Grid(
+        rows,
+        [text_column("text", "Claim"), number_column("n")],
+        id="claims",
+        row_id="id",
+        search=True,
+        filters=True,
+        selection="multiple",
+    )
+    page.goto(serve(html.Div(grid, style={"padding": "20px", "width": "600px"})))
+    page.locator(".ag-row").first.wait_for()
+    assert page.locator(".ag-center-cols-container .ag-row").count() == 3
+    page.locator("input[type=search]").fill("SANCTIONS")  # ignoring case
+    page.wait_for_function(
+        "document.querySelectorAll('.ag-center-cols-container .ag-row').length == 2",
+    )
+    shown = page.locator(".ag-center-cols-container .ag-row").all_inner_texts()
+    assert all("anctions" in text for text in shown)
+    assert page.locator(".ag-floating-filter").count() >= 2  # the filter row
+    assert page.locator(".ag-selection-checkbox").count() >= 2  # boxes, per row

@@ -89,6 +89,11 @@ PROMISES = {
         register_status("warning", mark="!", color="orange")
         StatusList([StatusItem("`x` checked", "passed")], empty="None.")
     """,
+    "grid": """
+        from sifti.grid import Grid, number_column, text_column
+
+        Grid([{"a": "x", "n": 1}], [text_column("a"), number_column("n")], search=True)
+    """,
     "mantine": """
         from sifti.dash import CodeView, Markdown, Panel, PropVals
         from sifti.mantine import ChatEntry, ChatInput, ConfidenceRing

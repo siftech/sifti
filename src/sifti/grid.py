@@ -1,0 +1,487 @@
+"""Grids: sortable, filterable, searchable tables, themed like the rest.
+
+    grid = Grid(
+        rows,  # a DataFrame, or a list of dicts
+        [
+            text_column("text", "Claim"),
+            number_column("stance", "Stance", format=".0%"),
+        ],
+        search=True,  # a box above, filtering on every column
+        filters=True,  # a filter row under the headers
+        selection="multiple",  # checkboxes; callbacks read selectedRows
+        row_id="claim_id",
+    )
+
+Built on Dash AG Grid: install with `pip install 'sifti[grid]'`. The grid's
+colors and font come from sifti's theme (dark ones included), through AG
+Grid's own style variables; sifti.css does what those can't (text that
+scrolls within its cell, the header's weight, quieter rows).
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from collections.abc import Mapping, Sequence
+from datetime import date, datetime
+from typing import Any, Literal
+
+from ._optional import require
+from .dash import Panel, next_id, spacing
+from .i18n import tr
+from .theme import Theme, current_theme, mix
+
+dash = require("dash", extra="grid")
+dag = require("dash_ag_grid", extra="grid")
+from dash import dcc, html  # noqa: E402  (must follow the require() checks above)
+
+# Sizes, in pixels, that a page-fitting height is worked out from.
+LINE_PX = 20  # a text cell's line height
+CELL_PAD_PX = 5  # a text cell's padding above and below
+HEADER_PX = 30  # the column headers' row (and the filter row, when shown)
+PAGING_PX = 48  # AG Grid's page controls, below the rows
+BORDER_PX = 2  # the grid's own border, top and bottom
+# A row's height beyond its lines: the padding, plus the cell's and row's
+# borders (measured in a browser: a 70 px row left 57 px for text).
+CELL_CHROME_PX = 2 * CELL_PAD_PX + 3
+# Without a row height (max_lines=None, measured in the browser), a grid has
+# nothing to count, so it gets this height unless given one.
+UNMEASURED_PX = 600
+
+# sifti.css's classes: the panel holding a grid, a text column's cells (their
+# text scrolls), and the rows muted_field marks (quieter).
+GRID_CLASS = "sifti-grid"
+SCROLLING_CELL = "sifti-scrolling-cell"
+MUTED_ROW = "sifti-grid-muted"
+# The search box's id type: {"type": GRID_SEARCH, "grid": <the grid's id,
+# as the page writes it>}, so one clientside callback serves every grid.
+GRID_SEARCH = "sifti-grid-search"
+
+# How much a hovered or selected row leans from the surface toward the text
+# color: enough to see, not enough to compete with the text.
+HOVER_BLEND = 0.06
+SELECTED_BLEND = 0.12
+
+Selection = Literal["single", "multiple"]
+
+
+def table_height(
+    rows: int,
+    *,
+    page_size: int,
+    row_height: int | None,
+    pagination: bool,
+    filters: bool = False,
+) -> int:
+    """A grid's height, fitting a page: the header (and the filter row, with
+    filters), a page of rows (page_size, or fewer when there are fewer; room
+    for at least two, so an empty grid's message fits), and the page
+    controls when paginated. UNMEASURED_PX without a row height."""
+    if row_height is None:
+        return UNMEASURED_PX
+    shown = max(min(rows, page_size), 2)
+    headers = HEADER_PX * (2 if filters else 1)
+    paging = PAGING_PX if pagination else 0
+    return headers + shown * row_height + paging + BORDER_PX
+
+
+def row_height_for(max_lines: float) -> int:
+    """The height of a row showing max_lines lines of text, in pixels."""
+    if max_lines < 1:
+        raise ValueError(f"max_lines is at least 1, or None; got {max_lines}")
+    return round(max_lines * LINE_PX) + CELL_CHROME_PX
+
+
+# ----------------------------------------------------------------- columns
+
+
+def text_column(
+    field: str,
+    header: str | None = None,
+    *,
+    min_width: int = 160,
+    flex: float = 1,
+    tooltip_field: str | None = None,
+    **options: Any,
+) -> dict[str, Any]:
+    """A column of text that wraps, taking the grid's spare width (flex).
+
+    In a Grid with max_lines, its cells are that many lines tall, a longer
+    text scrolling within its own cell; with max_lines=None, each row is as
+    tall as its text. Filters by "contains", ignoring case. tooltip_field:
+    a field whose value shows on hovering a cell. Other keywords are AG
+    Grid column options, as they are (headerTooltip, pinned, ...)."""
+    column: dict[str, Any] = {
+        "field": field,
+        "headerName": header if header is not None else field,
+        # Takes the grid's width, whatever it is, as soon as it has one: AG
+        # Grid watches its own container, so a grid created before its
+        # container is laid out (in a hidden tab, say) still fills it.
+        "flex": flex,
+        "minWidth": min_width,
+        "wrapText": True,
+        "filter": "agTextColumnFilter",
+        "cellStyle": {
+            "wordBreak": "normal",
+            "lineHeight": f"{LINE_PX}px",
+            "paddingTop": f"{CELL_PAD_PX}px",
+            "paddingBottom": f"{CELL_PAD_PX}px",
+        },
+    }
+    if tooltip_field is not None:
+        column["tooltipField"] = tooltip_field
+    column.update(options)
+    return column
+
+
+def label_column(
+    field: str,
+    header: str | None = None,
+    *,
+    width: int | None = None,
+    **options: Any,
+) -> dict[str, Any]:
+    """A column of short labels (a status, a kind): one line, as wide as
+    width (or AG Grid's default), filtering by "contains"."""
+    column: dict[str, Any] = {
+        "field": field,
+        "headerName": header if header is not None else field,
+        "filter": "agTextColumnFilter",
+    }
+    if width is not None:
+        column["width"] = width
+    column.update(options)
+    return column
+
+
+def number_column(
+    field: str,
+    header: str | None = None,
+    *,
+    format: str = ",",
+    at_least_field: str | None = None,
+    width: int | None = 110,
+    **options: Any,
+) -> dict[str, Any]:
+    """A column of numbers: right-aligned, sorted as numbers, and filtered
+    by comparisons (equals, greater than, between, ...).
+
+    format: a d3-format specifier, as Dash AG Grid's formatters take ("," a
+    count with separators, ".2f" two decimals, ".0%" a percentage). An
+    empty cell (None) shows blank. at_least_field: a field which, when true
+    in a row, marks its value as a lower bound, "≥ 42" (still sorted and
+    filtered as 42)."""
+    value = f"d3.format({json.dumps(format)})(params.value)"
+    if at_least_field is not None:
+        flag = f"params.data && params.data[{json.dumps(at_least_field)}]"
+        value = f"({flag} ? '≥ ' : '') + {value}"
+    column: dict[str, Any] = {
+        "field": field,
+        "headerName": header if header is not None else field,
+        "type": "numericColumn",  # right-aligned, header included
+        "filter": "agNumberColumnFilter",
+        "valueFormatter": {
+            # null and undefined (a missing value) both show blank.
+            "function": f"params.value == null ? '' : {value}",
+        },
+    }
+    if width is not None:
+        column["width"] = width
+    column.update(options)
+    return column
+
+
+# -------------------------------------------------------------------- rows
+
+
+def grid_rows(rows: Any) -> list[dict[str, Any]]:
+    """Rows as a grid takes them, from a DataFrame or a list of dicts: a
+    dict per row, with missing values (None, NaN, NaT) as None, and dates as
+    ISO text, so they travel to the browser as JSON."""
+    if hasattr(rows, "to_dict") and hasattr(rows, "columns"):  # a DataFrame
+        records = rows.to_dict("records")
+    else:
+        records = [dict(row) for row in rows]
+    return [
+        {key: _json_value(value) for key, value in record.items()} for record in records
+    ]
+
+
+def _json_value(value: Any) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    if type(value).__name__ in ("NaTType", "NAType"):  # pandas' missing values
+        return None
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if hasattr(value, "item") and not isinstance(value, (list, dict, str)):
+        # A NumPy scalar: its Python value (np.int64 isn't JSON).
+        return _json_value(value.item())
+    return value
+
+
+# -------------------------------------------------------------------- grid
+
+
+def Grid(
+    rows: Any,
+    columns: Sequence[Mapping[str, Any]],
+    *,
+    id: str | dict[str, Any] | None = None,  # Dash's own name for component ids
+    row_id: str | None = None,
+    max_lines: float | None = 3.5,
+    search: bool = False,
+    search_placeholder: str | None = None,
+    filters: bool = False,
+    sortable: bool = True,
+    selection: Selection | None = None,
+    pagination: bool = False,
+    page_size: int = 10,
+    h: int | str | None = None,
+    header_fill: str | None = None,
+    hover: bool = True,
+    muted_field: str | None = None,
+    grid_options: Mapping[str, Any] | None = None,
+    theme: Theme | None = None,
+    **panel_options: Any,
+) -> html.Div:
+    """A table of rows, in a Panel: sortable, and optionally searchable,
+    filterable, and selectable. rows: a DataFrame or a list of dicts (see
+    grid_rows); columns: AG Grid column definitions, such as text_column,
+    label_column, and number_column make.
+
+    * id: the grid's id, for callbacks (rowData, selectedRows, ...); made
+      with next_id("grid") when search needs one and none is given.
+    * row_id: the field that identifies a row, so a selection (and the
+      grid's scroll position) survives the rows being replaced.
+    * max_lines: text columns' rows this many lines tall, a longer text
+      scrolling within its cell, a thin scrollbar showing which have more.
+      The default, three and a half, cuts the last line in half: another
+      hint that there's more. None sizes each row to its text (AG Grid's
+      automatic heights, measured in the browser).
+    * search: a box above the grid, filtering its rows on every column as
+      you type, ignoring case.
+    * filters: a filter row under the headers: text columns by what they
+      contain (ignoring case), number columns by comparisons.
+    * sortable: click a header to sort by its column (the default).
+    * selection: "single" or "multiple" rows, with checkboxes (and, for
+      multiple, a header checkbox selecting every row the filters leave);
+      callbacks read the grid's selectedRows.
+    * pagination and page_size: pages of rows, or (the default) one
+      scrolling list.
+    * h: the grid's height (pixels, or any CSS height). By default worked
+      out to fit a page (see table_height).
+    * header_fill: the header row's color (by default the theme's surface);
+      the header's text is the theme's text color, so pick a fill it reads
+      on (Theme.text_fill makes one from any color).
+    * hover: shade the row under the mouse (the default).
+    * muted_field: a field which, when true in a row, draws the row muted
+      (lighter, italic): provisional, superseded, or otherwise to be read
+      with care.
+    * grid_options: AG Grid options, added to (and overriding) the grid's
+      own; other keywords (title, description, papered, ...) go to the
+      Panel.
+    """
+    active = current_theme(theme)
+    data = grid_rows(rows)
+    columns = [dict(column) for column in columns]  # the caller's are untouched
+    if not filters:
+        # No filters asked for: none anywhere, not even in a column's menu.
+        for column in columns:
+            column["filter"] = False
+
+    # Text columns (those that wrap): evenly sized rows, their text
+    # scrolling, or each row measured to fit its text.
+    sizing: dict[str, Any] = {}
+    wrapping = [column for column in columns if column.get("wrapText")]
+    if max_lines is None:
+        for column in wrapping:
+            column["autoHeight"] = True
+    else:
+        sizing["rowHeight"] = row_height_for(max_lines)
+        for column in wrapping:
+            # AG Grid's own value element, inside the cell, holds the text at
+            # the row's height and hides the rest; sifti.css lets it scroll
+            # there (a cell style can't reach it).
+            column["cellClass"] = _with_class(column.get("cellClass"), SCROLLING_CELL)
+    if h is None:
+        h = table_height(
+            len(data),
+            page_size=page_size,
+            row_height=sizing.get("rowHeight"),
+            pagination=pagination,
+            filters=filters,
+        )
+    if search and id is None:
+        id = next_id("grid")
+
+    options: dict[str, Any] = {
+        "enableCellTextSelection": True,
+        "ensureDomOrder": True,
+        "animateRows": False,
+        "pagination": pagination,
+        "paginationPageSize": page_size,
+        "paginationPageSizeSelector": False,
+        "headerHeight": HEADER_PX,
+        **sizing,
+        "tooltipShowDelay": 400,  # no flicker while the mouse passes over
+    }
+    if not hover:
+        options["suppressRowHoverHighlight"] = True
+    if filters:
+        options["floatingFiltersHeight"] = HEADER_PX
+    if selection is not None:
+        options["rowSelection"] = _row_selection(selection)
+    if muted_field is not None:
+        options["rowClassRules"] = {
+            MUTED_ROW: f"params.data && !!params.data[{json.dumps(muted_field)}]",
+        }
+    options.update(grid_options or {})
+
+    default_column: dict[str, Any] = {"sortable": sortable, "resizable": True}
+    if filters:
+        default_column["floatingFilter"] = True
+        default_column["filterParams"] = {"buttons": ["reset"]}
+
+    grid_props: dict[str, Any] = {} if id is None else {"id": id}
+    if row_id is not None:
+        grid_props["getRowId"] = f"params.data[{json.dumps(row_id)}]"
+    grid = dag.AgGrid(
+        columnDefs=columns,
+        rowData=data,
+        defaultColDef=default_column,
+        dashGridOptions=options,
+        style={
+            "height": f"{h}px" if isinstance(h, int) else h,  # set above
+            "width": "100%",
+            **grid_style(active, header_fill=header_fill),
+        },
+        **grid_props,
+    )
+    content: Any = grid
+    if search:
+        content = html.Div(
+            [_search_box(id, search_placeholder, active), grid],
+            style={"display": "flex", "flexDirection": "column", "gap": spacing(6)},
+        )
+    classes = _with_class(GRID_CLASS, panel_options.pop("className", None))
+    return Panel(content, theme=theme, className=classes, **panel_options)
+
+
+def grid_style(theme: Theme | None = None, *, header_fill: str | None = None) -> dict:
+    """AG Grid's style variables from sifti's theme: the grid's colors and
+    font, set on the grid itself so they follow the theme (dark included)."""
+    active = current_theme(theme)
+    app = active.app
+    return {
+        "--ag-background-color": app.surface,
+        "--ag-odd-row-background-color": app.surface,
+        "--ag-foreground-color": app.text,
+        "--ag-header-background-color": header_fill or app.surface,
+        "--ag-header-foreground-color": app.text,
+        "--ag-row-hover-color": mix(app.surface, app.text, HOVER_BLEND),
+        "--ag-selected-row-background-color": mix(
+            app.surface, app.text, SELECTED_BLEND
+        ),
+        "--ag-border-color": app.border,
+        "--ag-font-family": app.font_family,
+        # Read by sifti.css for the header text (CSS can't read the theme).
+        "--sifti-heading-weight": str(app.heading_weight),
+        "--sifti-muted-text": app.muted_text,
+    }
+
+
+def grid_dom_id(id: str | Mapping[str, Any]) -> str:
+    """The id a page gives a component, as text: a string id as it is, a
+    dict id as Dash writes it (JSON, keys sorted, no spaces)."""
+    if isinstance(id, str):
+        return id
+    return json.dumps(dict(id), sort_keys=True, separators=(",", ":"))
+
+
+def _search_box(grid_id: Any, placeholder: str | None, theme: Theme) -> Any:
+    app = theme.app
+    return dcc.Input(
+        id={"type": GRID_SEARCH, "grid": grid_dom_id(grid_id)},
+        type="search",
+        placeholder=placeholder if placeholder is not None else tr("Search"),
+        value="",
+        debounce=False,  # filters as you type: the grid does the work, in the page
+        style={
+            "width": "100%",
+            "maxWidth": "360px",
+            "padding": "4px 8px",
+            "border": f"1px solid {app.border}",
+            "borderRadius": "4px",
+            "background": app.surface,
+            "color": app.text,
+            "fontFamily": app.font_family,
+        },
+    )
+
+
+def _row_selection(selection: Selection) -> dict[str, Any]:
+    """AG Grid's row selection (its object form: AG Grid 32.2 and later)."""
+    if selection not in ("single", "multiple"):
+        raise ValueError(f"selection is 'single' or 'multiple'; got {selection!r}")
+    if selection == "single":
+        return {"mode": "singleRow", "checkboxes": True, "enableClickSelection": False}
+    return {
+        "mode": "multiRow",
+        "checkboxes": True,
+        "headerCheckbox": True,
+        "selectAll": "filtered",  # the header box selects what's shown
+        "enableClickSelection": False,  # clicks select text; boxes select rows
+    }
+
+
+def _with_class(classes: Any, extra: str | None) -> str:
+    """Class names joined, skipping empty ones and repeats."""
+    names: list[str] = []
+    for part in (classes, extra):
+        if isinstance(part, (list, tuple)):
+            part = " ".join(part)
+        for name in (part or "").split():
+            if name not in names:
+                names.append(name)
+    return " ".join(names)
+
+
+# ---------------------------------------------------------------- search
+
+# AG Grid's quick filter, set from the box: matches rows containing every
+# word typed, in any column, ignoring case. getApiAsync waits for a grid
+# still being drawn; a grid that never appears is left alone.
+SEARCH_SCRIPT = """
+function (text, box) {
+    // box: the search box's id, naming its grid as the page writes it.
+    const grids = window.dash_ag_grid;
+    if (grids && box && box.grid) {
+        grids.getApiAsync(box.grid)
+            .then((api) => api.setGridOption("quickFilterText", text || ""))
+            .catch(() => {});
+    }
+    return window.dash_clientside.no_update;
+}
+"""
+
+
+def _register_search() -> None:
+    """One clientside callback, registered at import, for every grid's box."""
+    from dash import MATCH, Input, Output, State
+
+    box = {"type": GRID_SEARCH, "grid": MATCH}
+    dash.clientside_callback(
+        SEARCH_SCRIPT,
+        # Nothing to write back: the script sets the grid's filter itself,
+        # and Dash needs an output, so the box's own title stands in.
+        Output(box, "title"),
+        Input(box, "value"),
+        State(box, "id"),
+        prevent_initial_call=True,
+    )
+
+
+_register_search()

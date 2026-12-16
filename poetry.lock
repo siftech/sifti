@@ -451,15 +451,15 @@ files = [
 
 [[package]]
 name = "dash-mantine-components"
-version = "3.0.0"
+version = "3.1.0"
 description = "Plotly Dash Components based on Mantine"
 optional = true
 python-versions = "*"
 groups = ["main"]
 markers = "extra == \"mantine\" or extra == \"server\" or extra == \"all\""
 files = [
-    {file = "dash_mantine_components-3.0.0-py3-none-any.whl", hash = "sha256:1b7c12329bd10f2e1ff520e1553e62d122b04daf598f46e143c9c5a578e672e2"},
-    {file = "dash_mantine_components-3.0.0.tar.gz", hash = "sha256:5490e96485da55f50f568b4e11f95e2b5b9ccf8389653669b15c15e4ac98730f"},
+    {file = "dash_mantine_components-3.1.0-py3-none-any.whl", hash = "sha256:3dc78f220fcaad6c5eedfbd0caa6a52a9acf78a54463f099e9d92a75774d9d20"},
+    {file = "dash_mantine_components-3.1.0.tar.gz", hash = "sha256:399461b56592b05ce56482dec7a20f01dd2ec219836b90d9ca3177df97be787e"},
 ]
 
 [package.dependencies]
@@ -2699,4 +2699,4 @@ stats = ["scipy"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11"
-content-hash = "cece0e65fc2c592f322d1047ebe68c8e0cd9d39f93f6a296af3bbf8f5cac5ab2"
+content-hash = "f85a701934e9e43a4a8d73f7a9585013bb7482b31bc1b71d5ee7fd87f6ed28a1"

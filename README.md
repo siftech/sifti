@@ -34,10 +34,10 @@ What each release changed: [CHANGELOG.md](https://github.com/siftech/sifti/blob/
 | `sifti.mantine` | `Icon`, `Nuggets`, progress panels, and everything in `sifti.chat` and `sifti.rings`, re-exported | `sifti[mantine]` |
 | `sifti.chat` | chat entries (with reasoning, attachments, math), their history, the input, and streaming replies (`ChatEntry`, `ChatHistory`, `ChatInput`, `stream_reply`) | `sifti[mantine]` |
 | `sifti.rings` | score rings, and confidence (ICD 203's levels) and likelihood (its seven bands) on them (`ScoreRing`, `ConfidenceRing`, `LikelihoodRing`, `band_of`) | `sifti[mantine]` |
-| `sifti.basic`, `sifti.tally`, `sifti.polar`, `sifti.diverging`, `sifti.delta`, `sifti.rank`, `sifti.timeline` | charts: bar, box, scatter, tally pies and bars, polar, diverging, delta, rank and log odds, timeline histograms and densities | `sifti[charts]` |
+| `sifti.basic`, `sifti.tally`, `sifti.polar`, `sifti.diverging`, `sifti.delta`, `sifti.rank`, `sifti.timeline`, `sifti.effects` | charts: bar, box, scatter, tally pies and bars, polar, diverging, delta, rank and log odds, timeline histograms and densities, effect planes | `sifti[charts]` |
 | `sifti.point_cloud`, `sifti.projection` | point clouds (space, terrain, flat); reducing high-dimensional data (UMAP, PCA) and clustering it (HDBSCAN) | `sifti[charts]`, `sifti[projection]` |
 | `sifti.findings`, `sifti.significance`, `sifti.glyphs`, `sifti.clicks` | significance marks and findings on charts, click data | `sifti[charts]` |
-| `sifti.stats` | the tests behind significance marks | `sifti[stats]` |
+| `sifti.stats` | the tests behind significance marks, and omnibus tests (the G-test among them) | `sifti[stats]` |
 | `sifti.theme`, `sifti.presets`, `sifti.colors`, `sifti.style`, `sifti.template` | themes (the app's, and each user's: `install_theme`, `set_user_theme`, chosen with `sifti.mantine.ThemeChooser`), color assignment, chart styling | base |
 | `sifti.server` | a web server: FastAPI hosting Dash, set up for sifti, run by uvicorn ([guide](https://github.com/siftech/sifti/blob/main/docs/SERVER.md)) | `sifti[server]` |
 | `sifti.geo` | choropleth maps in layers (`ChoroplethMap`, `MapLayer`), on [Natural Earth](https://www.naturalearthdata.com)'s countries (shipped, public domain) or registered boundaries (`register_geojson`) | `sifti[charts]` |

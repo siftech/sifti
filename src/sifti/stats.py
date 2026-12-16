@@ -982,6 +982,45 @@ def lean_omnibus(
     }
 
 
+def g_test(
+    table: pd.DataFrame | Any,
+) -> dict[str, Any] | None:
+    """Do the rows of a table of counts (categories by outcomes) differ in
+    how their counts split? The G-test of independence (log-likelihood
+    ratio, no continuity correction), which, unlike Pearson's chi-square, is
+    a sum of each cell's own term, so a category's share of it can be read.
+
+    table: a frame (its index the categories, its columns the outcomes) or
+    a 2-D array. Rows and columns with no counts are left out (a row's
+    name, for a frame, listed in "excluded"); fewer than two of either
+    left: None, as nothing can differ.
+
+    Returns {"test": "G-test", "statistic", "p_value", "dof", "groups", "n",
+    "excluded"}, like the other omnibus tests here.
+    """
+    stats = require("scipy.stats", extra="stats")
+    frame = table if isinstance(table, pd.DataFrame) else pd.DataFrame(table)
+    counts = frame.astype(float)
+    excluded = [str(name) for name in counts.index[counts.sum(axis=1) == 0]]
+    counts = counts.loc[counts.sum(axis=1) > 0, counts.sum(axis=0) > 0]
+    if counts.shape[0] < 2 or counts.shape[1] < 2:
+        return None
+    statistic, p_value, dof, _ = stats.chi2_contingency(
+        counts.to_numpy(),
+        correction=False,
+        lambda_="log-likelihood",
+    )
+    return {
+        "test": "G-test",
+        "statistic": float(statistic),
+        "p_value": float(p_value),
+        "dof": int(dof),
+        "groups": int(counts.shape[0]),
+        "n": int(counts.to_numpy().sum()),
+        "excluded": excluded,
+    }
+
+
 def pole_omnibus(
     summary: pd.DataFrame,
     *,

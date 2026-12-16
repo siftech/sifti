@@ -8,6 +8,22 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.24.0 (2026-12-16)
+
+### Added
+
+- `sifti.effects.EffectPlane`: two effects of each item against the rest,
+  one point per (series, item): filled where an effect survives correction,
+  hollow where not; sized by area; floors as triangles pointing the way the
+  value could go; the significant and largest points labeled (14 at most);
+  labeled reference lines, effect axes symmetric around them; or shares
+  (`percent=True`). With `point_sizes`, `floor_symbol`, and
+  `labeled_points`.
+- `sifti.stats.g_test(table)`: the G-test of independence for a table of
+  counts (categories by outcomes), shaped like the other omnibus tests.
+- "at least {value}" and "significant", in Spanish, Japanese, and Chinese
+  (drafts).
+
 ## 0.23.0 (2026-12-16)
 
 ### Added

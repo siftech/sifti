@@ -271,6 +271,49 @@ values ("lowess", ...) go to plotly, which needs statsmodels for them. `mode`
 color series. `graph=True` wraps it for Dash, with `title`, `h`, `w`, and
 `margin` as on every chart.
 
+## Effect planes
+
+`EffectPlane` (`sifti.effects`) plots two effects of each item, each
+measured against the rest (log odds ratios, say), one point per (series,
+item): which categories bring something up more than the others, and, when
+they do, lean one way more.
+
+```python
+EffectPlane(
+    frame,
+    x="lean",
+    y="reach",
+    item="country",
+    series="topic",
+    size="engaged",
+    x_significant="lean_significant",
+    y_significant="reach_significant",
+    y_floor="reach_floor",
+    x_line_label="leans like the rest",
+    y_line_label="reaches it like the rest",
+)
+```
+
+- **Filled** where an effect survives correction on either axis (the caller
+  says which, in `x_significant` and `y_significant`), translucent so
+  overlaps show; **hollow** where neither does.
+- **Size** by area: 8 pixels plus up to 26, by the square root of each
+  value's share of the largest.
+- **Floors** (`x_floor`, `y_floor`: the true value is at least this) are
+  triangles pointing the way the value could go, and say "at least" on
+  hover.
+- **Labels** on the significant points first, strongest first, then the
+  largest: `labels=14` in all.
+- **Lines** at `x_line` and `y_line` (0, "like the rest", by default; None
+  for none), labeled where they leave the plot. Effect axes are symmetric
+  around them, at least ±1.
+- **Shares** instead of effects: `percent=True`, with the lines wherever
+  the share means "like the rest" (`x_line=0.5`).
+
+Click data: `[item, series]`. `sifti.stats.g_test(table)` is the omnibus
+test to go with it: do the categories (rows) split their counts (columns)
+differently at all?
+
 ## Point clouds and projections
 
 **`PointCloudChart`** draws points at coordinates it's given: real ones

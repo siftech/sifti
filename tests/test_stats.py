@@ -217,3 +217,36 @@ def test_lean_omnibus_from_counts_matches_kruskal_on_expanded_scores():
     assert ours["p_value"] == pytest.approx(reference.pvalue)
     assert ours["excluded"] == ["cnn"]  # no answers at all
     assert lean_omnibus(counts.iloc[:2], category="outlet") is None
+
+
+def test_the_g_test_sums_each_cells_log_likelihood_term():
+    from sifti.stats import g_test
+
+    table = pd.DataFrame(
+        [[10, 5, 85], [30, 2, 68], [0, 0, 0]],
+        index=["GB", "RU", "FR"],
+        columns=["agree", "disagree", "not_found"],
+    )
+    result = g_test(table)
+    # By hand: G = 2 Σ O ln(O / E), over the two countries with counts.
+    observed = table.loc[["GB", "RU"]].to_numpy(dtype=float)
+    expected = observed.sum(axis=1, keepdims=True) * observed.sum(axis=0) / 200
+    by_hand = 2 * float(np.sum(observed * np.log(observed / expected)))
+    assert result["statistic"] == pytest.approx(by_hand)
+    assert result["p_value"] == pytest.approx(stats.chi2.sf(by_hand, 2))
+    assert (result["test"], result["dof"], result["groups"], result["n"]) == (
+        "G-test",
+        2,
+        2,
+        200,
+    )
+    assert result["excluded"] == ["FR"]  # no counts: left out, and named
+
+
+def test_the_g_test_needs_two_rows_and_two_columns_with_counts():
+    from sifti.stats import g_test
+
+    assert g_test([[3, 4, 5]]) is None  # one category: nothing to compare
+    assert g_test([[3, 0], [4, 0]]) is None  # one outcome only
+    result = g_test(np.array([[3, 0, 9], [8, 0, 1]]))  # an empty column dropped
+    assert result["dof"] == 1

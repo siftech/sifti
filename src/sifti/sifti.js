@@ -6,7 +6,8 @@
  * while the reader is at the bottom, so scrolling up to reread isn't
  * interrupted; scrolling back down resumes following. "always" follows
  * regardless. Also: Ctrl+Enter in a chat input presses its primary action,
- * and collapsible panels with an id remember whether the reader opened them.
+ * collapsible panels with an id remember whether the reader opened them, and
+ * grids' search boxes filter their grids as you type.
  * Served by Dash with sifti.css (sifti's _js_dist).
  */
 (function () {
@@ -159,6 +160,70 @@
     subtree: true,
   });
   document.querySelectorAll(PANEL).forEach(restore);
+
+  // Grids' search boxes (sifti.grid, search=True): typing filters the grid on
+  // every column, ignoring case, through AG Grid's quick filter, all in the
+  // page. A box's id names its grid: {"type": "sifti-grid-search", "grid":
+  // <the grid's id, as the page writes it>}. A listener here rather than a
+  // Dash callback: Dash hands callbacks registered at import to the first
+  // app that starts, so a second app in the same process wouldn't get it.
+  var GRID_SEARCH = "sifti-grid-search";
+
+  // The grid a search box names: from the id on the div sifti wraps around
+  // the box's <input> (found by walking up from the <input>, however a
+  // version of Dash draws its input inside).
+  function searchedGrid(input) {
+    for (var node = input; node && node.nodeType === 1; node = node.parentElement) {
+      if (!node.id) {
+        continue;
+      }
+      try {
+        var id = JSON.parse(node.id);
+        if (id && id.type === GRID_SEARCH && id.grid) {
+          return id.grid;
+        }
+      } catch (error) {
+        // an id that isn't JSON: not a box sifti made; keep looking up
+      }
+    }
+    return null;
+  }
+
+  function filterGrid(input, grid) {
+    var grids = window.dash_ag_grid;
+    if (!grids) {
+      return;
+    }
+    var text = input.value || "";
+    var found;
+    try {
+      // getApiAsync waits for a grid still being drawn; older Dash AG Grids
+      // have only getApi.
+      found = grids.getApiAsync
+        ? grids.getApiAsync(grid)
+        : Promise.resolve(grids.getApi(grid));
+    } catch (error) {
+      return; // no such grid on the page
+    }
+    found
+      .then(function (api) {
+        if (api) {
+          api.setGridOption("quickFilterText", text);
+        }
+      })
+      .catch(function () {});
+  }
+
+  document.addEventListener("input", function (event) {
+    var input = event.target;
+    if (!input || input.tagName !== "INPUT") {
+      return;
+    }
+    var grid = searchedGrid(input);
+    if (grid) {
+      filterGrid(input, grid);
+    }
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start);

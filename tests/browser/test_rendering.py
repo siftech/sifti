@@ -233,9 +233,22 @@ def test_a_grids_search_box_filters_its_rows_as_you_type(serve, page):
     page.locator(".ag-row").first.wait_for()
     assert page.locator(".ag-center-cols-container .ag-row").count() == 3
     page.locator("input[type=search]").fill("SANCTIONS")  # ignoring case
-    page.wait_for_function(
-        "document.querySelectorAll('.ag-center-cols-container .ag-row').length == 2",
-    )
+    try:
+        page.wait_for_function(
+            "document.querySelectorAll('.ag-center-cols-container .ag-row').length == 2",
+            timeout=5000,
+        )
+    except Exception as timeout:
+        # Say what the page held, so a failure shows where the chain broke.
+        found = page.evaluate(
+            """() => ({
+                box: document.querySelector("input[type=search]").outerHTML,
+                wrapper: document.querySelector("input[type=search]").parentElement.outerHTML.slice(0, 300),
+                grid_api: Object.keys(window.dash_ag_grid || {}),
+                rows: document.querySelectorAll('.ag-center-cols-container .ag-row').length,
+            })""",
+        )
+        raise AssertionError(f"the search didn't filter the grid: {found}") from timeout
     shown = page.locator(".ag-center-cols-container .ag-row").all_inner_texts()
     assert all("anctions" in text for text in shown)
     assert page.locator(".ag-floating-filter").count() >= 2  # the filter row

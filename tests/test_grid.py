@@ -175,21 +175,29 @@ def test_filters_add_a_row_under_the_headers():
     assert grid.dashGridOptions["floatingFiltersHeight"] == 30
 
 
-def test_search_puts_a_box_above_naming_its_grid():
-    panel = Grid(claims(), COLUMNS, search=True, id={"type": "claims", "index": 0})
-    grid = the_grid(panel)
-    (box,) = [
+def search_boxes(component):
+    """The search boxes in a component: sifti's divs naming their grids."""
+    return [
         node
-        for node in walk(panel)
+        for node in walk(component)
         if isinstance(getattr(node, "id", None), dict)
         and node.id.get("type") == GRID_SEARCH
     ]
+
+
+def test_search_puts_a_box_above_naming_its_grid():
+    panel = Grid(claims(), COLUMNS, search=True, id={"type": "claims", "index": 0})
+    grid = the_grid(panel)
+    (box,) = search_boxes(panel)
     # The grid as the page writes its id: JSON, keys sorted, no spaces.
     assert box.id["grid"] == '{"index":0,"type":"claims"}'
     assert box.id["grid"] == grid_dom_id(grid.id)
-    assert box.placeholder == "Search"
+    assert type(box).__name__ == "Div"  # sifti's own: its id lands as given
+    (field,) = [node for node in walk(box) if getattr(node, "type", "") == "search"]
+    assert type(field).__name__ == "Input"  # dcc's, whatever it draws inside
+    assert field.placeholder == "Search"
     named = Grid(claims(), COLUMNS, search=True, id="claims")
-    assert [node.id for node in walk(named) if getattr(node, "type", "") == "search"]
+    assert search_boxes(named)[0].id["grid"] == "claims"
 
 
 def test_search_gives_an_unnamed_grid_an_id():
@@ -199,20 +207,20 @@ def test_search_gives_an_unnamed_grid_an_id():
     assert getattr(unsearched, "id", None) is None
 
 
-def test_one_clientside_callback_serves_every_search_box():
-    import dash
-
-    from sifti import grid as grid_module
-
-    assert "quickFilterText" in grid_module.SEARCH_SCRIPT
-    assert "getApiAsync" in grid_module.SEARCH_SCRIPT
-    registered = [
-        callback
-        for callback in getattr(dash._callback, "GLOBAL_CALLBACK_LIST", [])
-        if GRID_SEARCH in json.dumps(callback.get("inputs", []), default=str)
-    ]
-    if hasattr(dash, "_callback"):  # a real Dash: registered once, at import
-        assert len(registered) <= 1
+def test_sifti_js_filters_the_grid_a_box_names_without_a_callback():
+    """A listener in sifti.js, not a Dash callback: Dash hands callbacks
+    registered at import to the first app that starts, so a later app in the
+    same process (tests make many) wouldn't get it."""
+    panel = Grid(claims(), COLUMNS, search=True, id="claims")
+    (box,) = search_boxes(panel)
+    assert box.className == GRID_SEARCH
+    script = (Path(sifti.__file__).parent / "sifti.js").read_text()
+    assert f'var GRID_SEARCH = "{GRID_SEARCH}"' in script
+    assert 'addEventListener("input"' in script
+    assert "JSON.parse(node.id)" in script  # the grid the box names
+    assert "node.parentElement" in script  # walking up from the <input>
+    assert 'setGridOption("quickFilterText"' in script
+    assert "getApiAsync" in script and "getApi(grid)" in script  # old and new
 
 
 def test_selection_uses_checkboxes_and_rows_keep_their_ids():

@@ -53,8 +53,10 @@ UNMEASURED_PX = 600
 GRID_CLASS = "sifti-grid"
 SCROLLING_CELL = "sifti-scrolling-cell"
 MUTED_ROW = "sifti-grid-muted"
-# The search box's id type: {"type": GRID_SEARCH, "grid": <the grid's id,
-# as the page writes it>}, so one clientside callback serves every grid.
+# The search box's id type and class: {"type": GRID_SEARCH, "grid": <the
+# grid's id, as the page writes it>}. sifti.js filters the grid it names as
+# you type: a listener in the page, not a Dash callback, which Dash would hand
+# only to the first app that starts in a process.
 GRID_SEARCH = "sifti-grid-search"
 
 # How much a hovered or selected row leans from the surface toward the text
@@ -402,23 +404,31 @@ def grid_dom_id(id: str | Mapping[str, Any]) -> str:
 
 
 def _search_box(grid_id: Any, placeholder: str | None, theme: Theme) -> Any:
+    """The search box: a dcc.Input inside a div of sifti's own, which carries
+    the id naming the grid. sifti.js finds the id by walking up from the
+    <input> typed in, so it doesn't matter how a version of Dash draws its
+    input (Dash 4 wraps the <input> in a container of its own). No Dash
+    callback reads it, so it keeps no value in Dash."""
     app = theme.app
-    return dcc.Input(
+    return html.Div(
+        dcc.Input(
+            type="search",
+            placeholder=placeholder if placeholder is not None else tr("Search"),
+            autoComplete="off",
+            debounce=False,  # every keystroke reaches the page (sifti.js)
+            style={
+                "width": "100%",
+                "padding": "4px 8px",
+                "border": f"1px solid {app.border}",
+                "borderRadius": "4px",
+                "background": app.surface,
+                "color": app.text,
+                "fontFamily": app.font_family,
+            },
+        ),
         id={"type": GRID_SEARCH, "grid": grid_dom_id(grid_id)},
-        type="search",
-        placeholder=placeholder if placeholder is not None else tr("Search"),
-        value="",
-        debounce=False,  # filters as you type: the grid does the work, in the page
-        style={
-            "width": "100%",
-            "maxWidth": "360px",
-            "padding": "4px 8px",
-            "border": f"1px solid {app.border}",
-            "borderRadius": "4px",
-            "background": app.surface,
-            "color": app.text,
-            "fontFamily": app.font_family,
-        },
+        className=GRID_SEARCH,
+        style={"width": "100%", "maxWidth": "360px"},
     )
 
 
@@ -447,41 +457,3 @@ def _with_class(classes: Any, extra: str | None) -> str:
             if name not in names:
                 names.append(name)
     return " ".join(names)
-
-
-# ---------------------------------------------------------------- search
-
-# AG Grid's quick filter, set from the box: matches rows containing every
-# word typed, in any column, ignoring case. getApiAsync waits for a grid
-# still being drawn; a grid that never appears is left alone.
-SEARCH_SCRIPT = """
-function (text, box) {
-    // box: the search box's id, naming its grid as the page writes it.
-    const grids = window.dash_ag_grid;
-    if (grids && box && box.grid) {
-        grids.getApiAsync(box.grid)
-            .then((api) => api.setGridOption("quickFilterText", text || ""))
-            .catch(() => {});
-    }
-    return window.dash_clientside.no_update;
-}
-"""
-
-
-def _register_search() -> None:
-    """One clientside callback, registered at import, for every grid's box."""
-    from dash import MATCH, Input, Output, State
-
-    box = {"type": GRID_SEARCH, "grid": MATCH}
-    dash.clientside_callback(
-        SEARCH_SCRIPT,
-        # Nothing to write back: the script sets the grid's filter itself,
-        # and Dash needs an output, so the box's own title stands in.
-        Output(box, "title"),
-        Input(box, "value"),
-        State(box, "id"),
-        prevent_initial_call=True,
-    )
-
-
-_register_search()

@@ -272,6 +272,9 @@ def mount_dash(
     if manager is not None:
         options["background_callback_manager"] = manager
     app = dash.Dash(**options)
+    from .callbacks import install
+
+    install(app)  # sifti's own callbacks (chat attachments, sheets)
     _set_enabled_features(features)
     if pages_dir and features is not None:
         # After the app exists: pages' register_page calls need it.

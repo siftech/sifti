@@ -438,6 +438,7 @@ def UserMenu(
     trigger_icon: str = "tabler:menu-2",
     id: str | dict[str, Any] | None = None,
     theme: Theme | None = None,
+    tone: str | None = None,
     **menu_props: Any,
 ) -> Any:
     """The app's menu, opened from the user's avatar (sifti.users; default:
@@ -454,7 +455,9 @@ def UserMenu(
     (a Mantine color or any CSS color; default Mantine's), avatar_variant
     ("filled", "light", ...). Other keyword arguments reach dmc.Menu
     (position, classNames, styles, ...), so an app can restyle the dropdown.
-    Build it in a layout function (or a callback) for a user per request:
+    tone: on an app bar (sifti.shell.AppBar), the bar's tone ("dark",
+    "theme", ...): the dropdown, and the plain menu icon, take the bar's
+    colors, as the bar's other menus do. Build it in a layout function (or a callback) for a user per request:
     a layout built once, at startup, sees only a fixed user."""
     from dash import html
 
@@ -519,14 +522,25 @@ def UserMenu(
             className=USER_MENU_TRIGGER,
         )
     else:
+        if tone:
+            from .shell import bar_style
+
+            icon_color = bar_style(tone, theme).text  # on the bar, its text's
+        else:
+            icon_color = current_theme(theme).app.text
         trigger = dmc.ActionIcon(
             [Icon(trigger_icon, width=22), label],
             variant="subtle",
-            color=current_theme(theme).app.text,
+            color=icon_color,
             size="lg",
             className=USER_MENU_TRIGGER,
         )
-    options: dict[str, Any] = {"position": "bottom-end", **menu_props}
+    options: dict[str, Any] = {"position": "bottom-end"}
+    if tone:
+        from .shell import bar_menu_props
+
+        options.update(bar_menu_props(tone, theme), withinPortal=True)
+    options.update(menu_props)  # the app's own choices win
     if id is not None:
         options["id"] = id
     return dmc.Menu([dmc.MenuTarget(trigger), dmc.MenuDropdown(dropdown)], **options)

@@ -5,7 +5,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "sifti"
-version = "0.21.0"
+version = "0.22.0"
 description = "SIFT interfaces: general Dash components, charts, themes, and translations."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -60,9 +60,12 @@ charts = [
     "scipy>=1.10",  # significance tests
 ]
 
+# Mantine Components 3.0 hid kept-mounted content (closed drawers, modals)
+# with React's Activity, which stops its effects; 3.1 went back to display:
+# none. Sheets keep closed content mounted, so sifti skips 3.0.
 mantine = [
     "dash>=4.5",  # serves React 18, or 19 when asked (Mantine Components 3)
-    "dash-mantine-components>=2.8",  # 2.x (React 18) or 3.x (React 19)
+    "dash-mantine-components>=2.8,!=3.0.*",  # 2.x (React 18) or 3.1+ (React 19)
     "dash-iconify>=0.1.2",
     "pillow>=10.0",  # attachment thumbnails (ChatInput(attach=True))
 ]
@@ -86,7 +89,7 @@ server = [
     "diskcache>=5.2.1",  # background callbacks (what dash[diskcache] installs)
     "multiprocess>=0.70.12",
     "psutil>=5.8.0",
-    "dash-mantine-components>=2.8",  # 2.x (React 18) or 3.x (React 19)
+    "dash-mantine-components>=2.8,!=3.0.*",  # 2.x (React 18) or 3.1+ (React 19)
     "pydantic-settings>=2.7",  # ServerSettings (NoDecode: 2.7)
 ]
 
@@ -104,7 +107,7 @@ all = [
     "dash>=4.5",  # serves React 18, or 19 when asked (Mantine Components 3)
     "plotly>=5.19",
     "scipy>=1.10",  # significance tests
-    "dash-mantine-components>=2.8",  # 2.x (React 18) or 3.x (React 19)
+    "dash-mantine-components>=2.8,!=3.0.*",  # 2.x (React 18) or 3.1+ (React 19)
     "dash-iconify>=0.1.2",
     "pillow>=10.0",  # attachment thumbnails (ChatInput(attach=True))
     "dash-ag-grid>=32.3",  # Grid (AG Grid 32.2+: row selection as an object)

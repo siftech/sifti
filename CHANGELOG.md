@@ -8,6 +8,41 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.22.0 (2026-12-16)
+
+### Added
+
+- `sifti.shell`: an app's bar and its sheets. `AppPage` puts a bar above
+  the page's content; `AppBar` draws a brand, the app's pieces, and those
+  at the far end, dark (sifti's dark theme) on any page, or following the
+  page's theme (`tone=`); Mantine's segmented controls, inputs, and selects
+  on it take its colors. `BarMenu` (a named menu), `menu_group` (a submenu,
+  or a labeled group on a Mantine Components without them), and `BarLinks`
+  (page links, the current page marked from the address) go on it.
+- Sheets: `Sheets` and `Sheet`, places things open: docks beside a view
+  (one per side), drawers and modals (one at a time), and floating
+  windows (as many as you like; Mantine Components 3.1 or later). A group
+  keeps what's open in one store; its buttons toggle sheets, `opener`
+  makes any component open one, and any callback opens one with
+  `open_sheet`. Only a real click opens a sheet, and closed sheets stay
+  mounted, so what's in them survives.
+- `UserMenu(tone=...)`: the user's menu in the bar's colors.
+- `sifti.callbacks`: sifti's own callbacks (`sifti_callback`), installed
+  into every app `mount_dash` makes, or by `sifti.install(app)`; and
+  `rising_click`, telling a click from a re-rendered button's old count.
+- "Close", in Spanish, Japanese, and Chinese (drafts).
+
+### Changed
+
+- **Breaking:** chat attachments' callback is on sifti's own list, not
+  Dash's global one, so every app gets it, not only the first in a process.
+  An app made with `dash.Dash` (not `mount_dash`) and using
+  `ChatInput(attach=True)` calls `sifti.install(app)` once.
+- **Breaking:** `sifti[mantine]` and `sifti[server]` skip Mantine
+  Components 3.0 (`>=2.8,!=3.0.*`). 3.0 hid kept-mounted content (closed
+  drawers and modals) with React's Activity, which stops its effects; 3.1
+  went back to `display: none`. Apps on 3.0 move to 3.1; 2.x stays fine.
+
 ## 0.21.0 (2026-12-15)
 
 ### Added

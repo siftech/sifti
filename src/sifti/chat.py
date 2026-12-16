@@ -1021,10 +1021,10 @@ def attachment_tray(name: str, files: Sequence[Mapping[str, Any]]) -> list[Any]:
     ]
 
 
-# The attachment callback, once registered, and its outputs: a record of our
-# own, since Dash moves registered callbacks into the first app that sets
-# itself up, emptying its global records (an app collects this one along with
-# every other callback registered before it starts).
+# The attachment callback, once registered, and its outputs. It's on sifti's
+# own list (sifti.callbacks), not Dash's global one: Dash moves that list into
+# the first app that sets itself up, so a second app in the process never got
+# it. mount_dash (or sifti.install) adds sifti's list to every app.
 _attachments_callback: Any = None
 ATTACHMENT_OUTPUTS: tuple[Any, ...] = ()
 
@@ -1036,12 +1036,14 @@ def _register_attachments() -> None:
     import dash
     from dash import ALL, MATCH, Input, Output, State
 
+    from .callbacks import sifti_callback
+
     outputs = (
         Output({"type": CHAT_FILES, "input": MATCH}, "data"),
         Output({"type": CHAT_TRAY, "input": MATCH}, "children"),
     )
 
-    @dash.callback(
+    @sifti_callback(
         *outputs,
         Input({"type": CHAT_UPLOAD, "input": MATCH}, "contents"),
         Input({"type": CHAT_FILE_REMOVE, "input": MATCH, "name": ALL}, "n_clicks"),

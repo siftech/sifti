@@ -19,3 +19,9 @@ except PackageNotFoundError:  # running from a source tree that isn't installed
 # for chat histories (autoscroll) and chat inputs (Ctrl+Enter).
 _css_dist = [{"relative_package_path": "sifti.css", "namespace": "sifti"}]
 _js_dist = [{"relative_package_path": "sifti.js", "namespace": "sifti"}]
+
+# sifti's own callbacks (chat attachments, sheets) for an app made without
+# mount_dash, which installs them itself: sifti.install(app).
+from .callbacks import install  # noqa: E402
+
+__all__ = ["__version__", "install"]

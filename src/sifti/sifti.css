@@ -281,3 +281,214 @@
   color: var(--sifti-muted-text, inherit);
   font-style: italic;
 }
+
+/* App shells (sifti.shell). The bar's colors come from its tone, as CSS
+   variables on the bar (and on its menus, which open in portals): AppBar
+   sets them from a theme's app style (bar_variables). */
+
+/* AppPage: the bar on top, the content filling the rest of the window. */
+.sifti-page {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+.sifti-page-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* The bar: one row, in its tone whatever the page's. */
+.sifti-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 44px;
+  padding: 6px 16px;
+  background: var(--sifti-bar-bg);
+  color: var(--sifti-bar-text);
+  font-family: var(--sifti-bar-font);
+  border-bottom: 1px solid var(--sifti-bar-border);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+.sifti-bar-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  color: inherit;
+  text-decoration: none;
+}
+.sifti-bar-brand-logo {
+  height: 26px;
+  width: auto;
+}
+.sifti-bar-brand-name {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--sifti-bar-heading);
+}
+.sifti-bar-start,
+.sifti-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.sifti-bar-end {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* Mantine's controls on the bar, in its colors. (Mantine sets a button's
+   colors in its own style attribute: only !important reaches past that.) */
+.sifti-bar .mantine-SegmentedControl-root {
+  background: var(--sifti-bar-control);
+}
+.sifti-bar .mantine-SegmentedControl-label {
+  color: var(--sifti-bar-muted);
+}
+.sifti-bar .mantine-SegmentedControl-label[data-active] {
+  color: var(--sifti-bar-text);
+}
+.sifti-bar .mantine-SegmentedControl-indicator {
+  background: var(--sifti-bar-hover);
+}
+.sifti-bar .mantine-Select-input,
+.sifti-bar .mantine-TextInput-input {
+  background: var(--sifti-bar-control);
+  border-color: var(--sifti-bar-border);
+  color: var(--sifti-bar-text);
+}
+.sifti-bar .mantine-TextInput-input::placeholder,
+.sifti-bar .mantine-Select-input::placeholder {
+  color: var(--sifti-bar-muted);
+}
+.sifti-bar .mantine-Select-section {
+  color: var(--sifti-bar-muted);  /* the chevron */
+}
+
+/* A menu's name on the bar (BarMenu): a step larger and bolder than the
+   buttons' labels beside it, at their height. */
+.sifti-bar .sifti-bar-menu-trigger {
+  --button-color: var(--sifti-bar-text) !important;
+  --button-hover: var(--sifti-bar-hover) !important;
+  font-size: var(--mantine-font-size-sm);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* The bar's menus (BarMenu, menu_group, UserMenu(tone=...)), in portals. */
+.sifti-bar-menu {
+  background: var(--sifti-bar-bg);
+  border-color: var(--sifti-bar-border);
+  color: var(--sifti-bar-text);
+}
+.sifti-bar-menu-item {
+  color: var(--sifti-bar-text);
+}
+.sifti-bar-menu-item:hover,
+.sifti-bar-menu-item[data-hovered] {
+  background: var(--sifti-bar-hover);
+}
+.sifti-bar-menu-item .mantine-Menu-itemSection {
+  color: var(--sifti-bar-muted);  /* the icons */
+}
+.sifti-bar-menu-label {
+  color: var(--sifti-bar-muted);
+}
+/* A long submenu scrolls (the menu itself doesn't, so it never clips a
+   submenu opening beside it). */
+.sifti-bar-submenu-scrolls {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+/* Page links (BarLinks): side by side, the current page marked. */
+.sifti-bar-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.sifti-bar .sifti-bar-link {
+  width: auto;
+  padding: 4px 10px;
+  border-radius: var(--mantine-radius-sm);
+  color: var(--sifti-bar-muted);
+  --nl-bg: var(--sifti-bar-control) !important;
+  --nl-hover: var(--sifti-bar-hover) !important;
+  --nl-color: var(--sifti-bar-text) !important;
+}
+.sifti-bar .sifti-bar-link:hover {
+  background: var(--sifti-bar-hover);
+}
+
+/* Sheets (Sheets.around): docks beside the view; hidden, a dock leaves the
+   row and the view takes its width. */
+.sifti-sheets {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.sifti-sheets-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.sifti-dock {
+  flex: none;
+  box-sizing: border-box;
+  overflow-y: auto;
+  padding: 8px 12px 12px;
+}
+.sifti-dock-left {
+  border-right: 1px solid var(--mantine-color-default-border, #d0d4d9);
+}
+.sifti-dock-right {
+  border-left: 1px solid var(--mantine-color-default-border, #d0d4d9);
+}
+/* Drag the corner to widen it (wide content: equations, tables). */
+.sifti-dock-resizable {
+  min-width: 320px;
+  max-width: 70vw;
+  resize: horizontal;
+}
+.sifti-dock[hidden],
+.sifti-sheet-pane[hidden] {
+  display: none;
+}
+
+/* Floating windows: a header to drag by, the body scrolling under it. */
+/* Its display (flex, or none) is set on it by sifti.shell. */
+.sifti-window {
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+  cursor: default;
+}
+.sifti-window-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--mantine-color-default-border, #d0d4d9);
+  cursor: move;
+  user-select: none;
+}
+.sifti-window-title {
+  flex: 1;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sifti-window-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px 12px;
+}

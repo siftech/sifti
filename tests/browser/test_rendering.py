@@ -253,3 +253,143 @@ def test_a_grids_search_box_filters_its_rows_as_you_type(serve, page):
     assert all("anctions" in text for text in shown)
     assert page.locator(".ag-floating-filter").count() >= 2  # the filter row
     assert page.locator(".ag-selection-checkbox").count() >= 2  # boxes, per row
+
+
+def shell_page(sheets, *, extra=()):
+    """A page with sifti's bar, `sheets`' buttons on it, and the sheets
+    around a plain view."""
+    from sifti.shell import AppBar, AppPage
+
+    return AppPage(
+        AppBar("SIFTI", right=[sheets.buttons()]),
+        sheets.around(html.Div(["The view", *extra], id="view")),
+    )
+
+
+def test_the_bar_is_dark_on_a_light_page_and_its_menus_too(serve, page):
+    from sifti.shell import AppBar, AppPage, BarMenu, menu_group
+    from sifti.theme import DARK
+
+    bar = AppBar(
+        "SIFTI",
+        left=[
+            BarMenu(
+                "File",
+                [
+                    dmc.MenuItem("New"),
+                    *menu_group("Examples", [dmc.MenuItem("Sanctions")]),
+                ],
+            ),
+        ],
+    )
+    page.goto(serve(AppPage(bar, html.Div("The view"))))
+    page.locator(".sifti-bar").wait_for()
+
+    def background(selector):
+        return page.locator(selector).first.evaluate(
+            "element => getComputedStyle(element).backgroundColor",
+        )
+
+    red, green, blue = (int(DARK.surface[index : index + 2], 16) for index in (1, 3, 5))
+    assert background(".sifti-bar") == f"rgb({red}, {green}, {blue})"
+    page.locator(".sifti-bar-menu-trigger").click()
+    page.locator(".sifti-bar-menu").first.wait_for()
+    assert background(".sifti-bar-menu") == f"rgb({red}, {green}, {blue})"
+    # The group: a submenu, or (older Mantine Components) a labeled group.
+    shown = page.locator(".sifti-bar-menu").first.inner_text()
+    assert "New" in shown and "Examples" in shown
+
+
+def test_a_dock_shows_and_hides_from_its_button(serve, page):
+    from sifti.shell import Sheet, Sheets
+
+    sheets = Sheets(
+        [
+            Sheet("chat", "Chat", html.P("The chat"), kind="dock", side="left"),
+            Sheet("tools", "Tools", html.P("The tools"), kind="dock", side="left"),
+        ],
+    )
+    page.goto(serve(shell_page(sheets)))
+    page.locator("#view").wait_for()
+    chat, tools = page.get_by_text("The chat"), page.get_by_text("The tools")
+    assert not chat.is_visible() and not tools.is_visible()
+    page.get_by_role("button", name="Chat").click()
+    chat.wait_for(state="visible", timeout=5000)
+    view_width = page.locator("#view").bounding_box()["width"]
+    page.get_by_role("button", name="Tools").click()  # replaces the chat
+    tools.wait_for(state="visible", timeout=5000)
+    assert not chat.is_visible()
+    page.get_by_role("button", name="Tools").click()  # showing: closes the dock
+    tools.wait_for(state="hidden", timeout=5000)
+    # The view takes the dock's width back.
+    assert page.locator("#view").bounding_box()["width"] > view_width
+
+
+def test_a_drawer_closed_by_its_own_button_opens_again_with_one_click(serve, page):
+    from sifti.shell import Sheet, Sheets
+
+    sheets = Sheets([Sheet("lexicon", "Lexicon", html.P("The lexicon"))])
+    page.goto(serve(shell_page(sheets)))
+    page.locator("#view").wait_for()
+    lexicon = page.get_by_text("The lexicon")
+    page.get_by_role("button", name="Lexicon").click()
+    lexicon.wait_for(state="visible", timeout=5000)
+    page.locator(".mantine-Drawer-close").click()
+    lexicon.wait_for(state="hidden", timeout=5000)
+    # The store heard it close: one click opens it again, not two.
+    page.get_by_role("button", name="Lexicon").click()
+    lexicon.wait_for(state="visible", timeout=5000)
+
+
+def test_a_callback_opens_a_sheet_and_what_was_typed_in_it_survives(serve, page):
+    from sifti.shell import Sheet, Sheets, open_sheet
+
+    sheets = Sheets(
+        [
+            Sheet(
+                "theme",
+                "Theme",
+                dmc.TextInput(id="theme-name", placeholder="A name"),
+                kind="modal",
+            ),
+        ],
+    )
+    asker = html.Button("Pick a theme", id="ask", n_clicks=0)
+
+    def callbacks(app):
+        @app.callback(
+            Output("asked", "children"),
+            Input("ask", "n_clicks"),
+            prevent_initial_call=True,
+        )
+        def ask(clicks):
+            open_sheet("theme")
+            return f"asked {clicks}"
+
+    layout = shell_page(sheets, extra=[asker, html.Span(id="asked")])
+    page.goto(serve(layout, callbacks))
+    page.locator("#ask").click()
+    name = page.locator("#theme-name")
+    name.wait_for(state="visible", timeout=5000)
+    name.fill("Dusk")
+    page.locator(".mantine-Modal-close").click()
+    name.wait_for(state="hidden", timeout=5000)
+    page.locator("#ask").click()  # asked again: opens again
+    name.wait_for(state="visible", timeout=5000)
+    assert name.input_value() == "Dusk"  # kept mounted while closed
+
+
+def test_a_window_floats_and_closes_from_its_header(serve, page):
+    from sifti.shell import Sheet, Sheets, windows_available
+
+    if not windows_available():
+        pytest.skip("floating windows need dash-mantine-components 3.1 or later")
+    sheets = Sheets([Sheet("notes", "Notes", html.P("The notes"), kind="window")])
+    page.goto(serve(shell_page(sheets)))
+    page.locator("#view").wait_for()
+    notes = page.get_by_text("The notes")
+    assert not notes.is_visible()
+    page.get_by_role("button", name="Notes").click()
+    notes.wait_for(state="visible", timeout=5000)
+    page.locator(".sifti-window-header button").click()
+    notes.wait_for(state="hidden", timeout=5000)

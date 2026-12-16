@@ -41,6 +41,8 @@ What each release changed: [CHANGELOG.md](https://github.com/siftech/sifti/blob/
 | `sifti.theme`, `sifti.presets`, `sifti.colors`, `sifti.style`, `sifti.template` | themes, color assignment, chart styling | base |
 | `sifti.server` | a web server: FastAPI hosting Dash, set up for sifti, run by uvicorn ([guide](https://github.com/siftech/sifti/blob/main/docs/SERVER.md)) | `sifti[server]` |
 | `sifti.geo` | choropleth maps in layers (`ChoroplethMap`, `MapLayer`), on [Natural Earth](https://www.naturalearthdata.com)'s countries (shipped, public domain) or registered boundaries (`register_geojson`) | `sifti[charts]` |
+| `sifti.shell` | an app's bar (`AppPage`, `AppBar`, `BarMenu`, `menu_group`, `BarLinks`) and sheets opening from it or anywhere: docks, drawers, modals, and floating windows (`Sheets`, `Sheet`, `open_sheet`) | `sifti[mantine]` |
+| `sifti.callbacks` | sifti's own callbacks, installed into every app (`sifti.install(app)`; `mount_dash` does it) | base |
 | `sifti.grid` | tables to sort, search, filter, and select rows in, themed like the rest (`Grid`, `text_column`, `number_column`, `label_column`), on Dash AG Grid | `sifti[grid]` |
 | `sifti.status` | status lists: rows marked ✓, ✗, ·, or an app's own status, with `names` as code (`StatusList`, `StatusItem`, `register_status`) | `sifti[dash]` |
 | `sifti.notifications` | brief messages from any callback: success, info, warning, error, and progress, customizable app-wide (`NotificationCenter`, `notify`) | `sifti[mantine]` |

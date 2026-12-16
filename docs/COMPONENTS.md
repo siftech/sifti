@@ -561,6 +561,134 @@ value's band name, for use elsewhere (with `CONFIDENCE_BANDS` by default).
   space, so steps look even, and midway between red and green is a clean
   yellow rather than plain RGB mixing's olive.
 
+## App shells
+
+A bar across the top of the page, and sheets that open from it, or from
+anywhere (`sifti.shell`):
+
+```python
+import dash_mantine_components as dmc
+from sifti.i18n import tr
+from sifti.mantine import UserMenu
+from sifti.shell import AppBar, AppPage, BarLinks, BarMenu, Sheet, Sheets, menu_group
+
+sheets = Sheets(
+    [
+        Sheet("chat", tr("Chat"), chat_view(), kind="dock", side="left"),
+        Sheet("lexicon", tr("Lexicon"), lexicon_editor(), kind="drawer"),
+        Sheet("theme", tr("Theme"), theme_picker(), kind="modal"),
+        Sheet("notes", tr("Notes"), notes_view(), kind="window"),
+    ],
+    opened=["chat"],
+)
+
+
+def layout():  # a layout function: each page load gets its own user
+    file_menu = BarMenu(
+        tr("File"),
+        [
+            dmc.MenuItem(tr("New"), id="new", n_clicks=0),
+            *menu_group(tr("Examples"), example_items(), icon="tabler:bulb"),
+        ],
+    )
+    return AppPage(
+        AppBar(
+            "MY APP",
+            left=[file_menu, BarLinks([(tr("Corpus"), "/"), (tr("Claims"), "/claims")])],
+            right=[sheets.buttons(), UserMenu(tone="dark")],
+        ),
+        sheets.around(main_view()),
+    )
+```
+
+### The bar
+
+- **`AppPage(bar, content)`** puts the bar on top and the content in the
+  rest of the window, in the theme's background, text, and font. Mantine's
+  `AppShell` isn't needed (an app using it can put the bar in its header).
+- **`AppBar(brand, left, right)`** draws the brand at the left (text, or a
+  component; `logo=` an image's address before it; linking to `href=`,
+  default `/`, or `None`), then `left`, then `right` at the far end.
+- **Its tone:** `tone="dark"` (the default) draws it in sifti's dark theme
+  on any page; `tone="theme"` follows the page's theme; any registered
+  theme's name draws it in that theme (`register_theme`). Mantine's
+  segmented controls, text inputs, and selects on the bar take its colors,
+  so a view toggle is a plain `dmc.SegmentedControl`.
+- **`BarMenu(label, items)`** is a named menu (File, View): its name as a
+  button, its items in a dropdown in the bar's colors. `id=` names the
+  button.
+- **`menu_group(label, items)`** nests items: a submenu, or, on a Mantine
+  Components without submenus, a labeled group. It returns a list, to splice
+  into a menu (`*menu_group(...)`); `scrolls=True` for a long one.
+- **`BarLinks(links)`** links to the app's pages, `(label, href)` or
+  `{"label", "href", "icon", "match"}`; the page showing is marked from the
+  browser's address, with no callback (`match="partial"` marks it on the
+  pages under it too).
+- **`UserMenu(tone="dark")`** styles the user's menu as the bar's.
+- **The bar's colors** are CSS variables (`--sifti-bar-bg`, `-text`,
+  `-heading`, `-muted`, `-border`, `-control`, `-hover`) set on the bar and
+  its menus: `bar_variables(tone)` gives them for anything else, and
+  `bar_menu_props(tone)` styles any `dmc.Menu` as the bar's.
+
+### Sheets
+
+A **sheet** is a place something opens, of one of four kinds:
+
+| Kind | Where | Open at once |
+|---|---|---|
+| `"dock"` | beside the view `around()` wraps, `side="left"` or `"right"`, making room | one per side |
+| `"drawer"` | sliding in from a side (`"left"`, `"right"`, `"top"`, `"bottom"`) | one drawer or modal |
+| `"modal"` | over the page | one drawer or modal |
+| `"window"` | floating; dragged by its header, resized by its corner | any number |
+
+Windows need Mantine Components 3.1 or later (`windows_available()`);
+`Sheets` says so if they're asked for on an older one.
+
+- **A group** (`Sheets(sheets, group="sheets")`) keeps what's open in one
+  store. `opened=` says what's open when the page opens. A page can hold
+  several groups, each named: the app's, and a smaller one around a chart.
+- **Opening from anywhere:** `sheets.buttons()` (a button group, for the
+  bar) or `sheets.button(name, look="page")` one at a time toggle a sheet;
+  `sheets.opener(name, component)` makes any component open one; and any
+  callback opens one with `open_sheet(name)` (or `close_sheet`, or
+  `open_sheet(name, action="toggle")`), alongside its own outputs.
+- **Placing:** `sheets.around(view)` goes on the page once: its docks
+  beside `view` (any component, not only the main view), its drawers,
+  modals, and windows, which float over the page wherever they're
+  declared, and its store.
+- **A click toggles:** a dock's button shows its sheet in its dock
+  (replacing the other there), or, already showing, closes the dock. An
+  open sheet's button is filled in `open_color=` (default SIFT purple); a
+  closed one is filled dark on the bar, or Mantine's default button on a
+  page (`look=`).
+- **Only a real click opens one:** a button re-rendered still showing an
+  old click count doesn't.
+- **Closed, a sheet stays mounted:** what's in it, typed text and
+  callbacks included, survives closing.
+- **Reading what's open:** `Input(sheets_store("sheets"), "data")` in a
+  callback, with `is_open(data, name)` and `open_sheets(data)`.
+- **Sizes:** `size=` a drawer's or modal's size (Mantine's), a window's
+  width; `left_width=` and `right_width=` the docks' (the left one widens
+  by dragging its corner; `resizable_left=False` stops it). `options=` on a
+  `Sheet` reaches its `dmc.Drawer`, `dmc.Modal`, or `dmc.FloatingWindow`.
+
+### sifti's own callbacks
+
+Sheets and chat attachments work through callbacks of sifti's own, which
+`mount_dash` installs into every app it makes. An app made with `dash.Dash`
+installs them once:
+
+```python
+import sifti
+
+app = dash.Dash(__name__)
+sifti.install(app)
+```
+
+(Dash moves callbacks registered with `dash.callback` into the first app
+that starts in a process, so a second app never got them; sifti keeps its
+own list, and each app installs it.)
+
 ## The user's menu
 
 The app's menu in its header, opened from the user's avatar

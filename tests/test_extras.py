@@ -98,10 +98,13 @@ PROMISES = {
         from sifti.dash import CodeView, Markdown, Panel, PropVals
         from sifti.mantine import ChatEntry, ChatInput, ConfidenceRing
         from sifti.notifications import NotificationCenter, success
+        from sifti.shell import AppBar, AppPage, BarMenu, Sheet, Sheets
 
         ChatEntry("Hello, $x$.", math=True, thinking="Hmm.")
         ConfidenceRing(0.7), Panel("x"), PropVals({"a": 1}), CodeView("x = 1")
         Markdown("$5"), NotificationCenter(), success("Saved.")
+        sheets = Sheets([Sheet("lexicon", "Lexicon", "x")])
+        AppPage(AppBar("app", [BarMenu("File", [])], [sheets.buttons()]), sheets.around())
     """,
 }
 

@@ -142,8 +142,10 @@ def test_effect_axes_are_symmetric_around_their_lines():
     figure = plane(x_line_label="leans like the rest")
     vertical, horizontal = figure.layout.shapes
     assert vertical.x0 == 0
-    assert vertical["annotation"]["text"] == "leans like the rest"
-    assert "annotation" not in horizontal  # no label: no annotation
+    # Plotly draws a line's label as a layout annotation of its own, not as
+    # part of the shape; the unlabeled horizontal line adds none.
+    (label,) = figure.layout.annotations
+    assert label.text == "leans like the rest"
 
 
 def test_shares_are_percentages_with_lines_where_the_caller_puts_them():

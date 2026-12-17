@@ -14,6 +14,10 @@ JSON: dicts, lists, strings, numbers), handed back by click_payload:
     RegardPolar(summary, by="subset", click_payload={"RT": {"corpus": "rt-24"}})
     payload = click_payload(click_data)  # {"corpus": "rt-24"} for an RT bar
 
+A flow canvas's clicks (sifti.flows: clickedNode, clickedEdge, clickedPort)
+read the same way: click_payload gives the clicked item's `data`, the app's
+own, as given to the graph's builder.
+
 Plain Python: no Dash needed to read what Dash sends.
 """
 
@@ -130,7 +134,14 @@ def click_values(click_data: Mapping[str, Any] | None) -> list[Any] | None:
 
 def click_payload(click_data: Mapping[str, Any] | None) -> Any:
     """The clicked category's click_payload, as given to the chart; None if
-    there's no click, or the chart was given none for that category."""
+    there's no click, or the chart was given none for that category.
+
+    For a flow canvas's click (a node's, an edge's, or a port's: siftflo's
+    events carry a `time` and no `points`), the clicked item's `data`, the
+    app's own (a port's, its node's), or None.
+    """
+    if _is_flow_event(click_data):
+        return click_data.get("data")
     values = _customdata(click_data)
     if values and _is_payload(values[-1]):
         return values[-1][PAYLOAD_KEY]
@@ -143,6 +154,11 @@ def _customdata(click_data: Mapping[str, Any] | None) -> list[Any] | None:
         return None
     values = point["customdata"]
     return list(values) if isinstance(values, (list, tuple)) else [values]
+
+
+def _is_flow_event(value: Any) -> bool:
+    """A flow canvas's click event (siftflo's), not a chart's clickData."""
+    return isinstance(value, Mapping) and "time" in value and "points" not in value
 
 
 def _is_payload(value: Any) -> bool:

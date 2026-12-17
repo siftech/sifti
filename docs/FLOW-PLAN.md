@@ -1,9 +1,10 @@
 # sifti-flow: a plan for a React Flow component
 
-**Status: planned; step 1 done.** sifti's browser tests run in CI
-(`poe test-browser`); nothing of the component itself has been built. This
-records what was decided (November 2026), why, and how to proceed, so the work
-can be picked up later, by anyone, without the conversations that produced it.
+**Status: superseded (December 2026).** The component was built as its
+own library, [siftflo](https://github.com/siftech/siftflo), on React Flow 13,
+and `sifti.flows` themes it for sifti apps. This plan is kept for its
+reasoning; siftflo's README and CHANGELOG describe what was built. It
+recorded what was decided (November 2026), why, and how to proceed.
 
 ## Context
 

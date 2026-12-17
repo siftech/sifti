@@ -44,6 +44,7 @@ What each release changed: [CHANGELOG.md](https://github.com/siftech/sifti/blob/
 | `sifti.shell` | an app's bar (`AppPage`, `AppBar`, `BarMenu`, `menu_group`, `BarLinks`) and sheets opening from it or anywhere: docks, drawers, modals, and floating windows (`Sheets`, `Sheet`, `open_sheet`) | `sifti[mantine]` |
 | `sifti.callbacks` | sifti's own callbacks, installed into every app (`sifti.install(app)`; `mount_dash` does it) | base |
 | `sifti.grid` | tables to sort, search, filter, and select rows in, themed like the rest (`Grid`, `text_column`, `number_column`, `label_column`), on Dash AG Grid | `sifti[grid]` |
+| `sifti.flows` | siftflo's flow canvas for workflow and provenance graphs, themed like the rest, in the reader's language (`Flow`, `confidence_color`, `concept_color`; siftflo's graph classes and builders re-exported) | `sifti[flows]` |
 | `sifti.status` | status lists: rows marked ✓, ✗, ·, or an app's own status, with `names` as code (`StatusList`, `StatusItem`, `register_status`) | `sifti[dash]` |
 | `sifti.notifications` | brief messages from any callback: success, info, warning, error, and progress, customizable app-wide (`NotificationCenter`, `notify`) | `sifti[mantine]` |
 | `sifti.progress` | a long task's steps, durations, and fraction done (`ProgressLog`); shown by `sifti.mantine.ProgressPanel` | base |
@@ -239,11 +240,11 @@ tag. Both refuse to run with uncommitted changes (`poe require-clean`), since
 the checks read the working files while the tag marks the last commit: a
 clean tree makes them describe the same thing. Packages depending on sifti pin these tags.
 
-## Plans
+## Flows
 
-A React Flow component for workflow and provenance graphs, as a separate
-package (`sifti-flow`, a working name): sifti's browser tests, its first
-step, are done; the component isn't started. The plan, and why:
+The flow canvas is its own library, [siftflo](https://github.com/siftech/siftflo),
+usable without sifti; `sifti.flows` themes it for sifti apps. Its earlier
+plan, written when it was to be part of sifti:
 [docs/FLOW-PLAN.md](https://github.com/siftech/sifti/blob/main/docs/FLOW-PLAN.md).
 
 ## Issues and security

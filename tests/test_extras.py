@@ -89,6 +89,13 @@ PROMISES = {
         register_status("warning", mark="!", color="orange")
         StatusList([StatusItem("`x` checked", "passed")], empty="None.")
     """,
+    "flows": """
+        from sifti.flows import Flow, ProvenanceGraph, confidence_color
+
+        graph = ProvenanceGraph()
+        graph.add_glyph("rate", kind="value", color=confidence_color(0.7))
+        Flow(graph, id="flow")
+    """,
     "grid": """
         from sifti.grid import Grid, number_column, text_column
 

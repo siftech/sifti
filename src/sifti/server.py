@@ -28,6 +28,7 @@ mounting Dash at "/" (or mount Dash under a path, like "/app").
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 import os
 import platform
@@ -245,7 +246,11 @@ def mount_dash(
     from . import dash as sifti_dash  # noqa: F401  (serves sifti.css, sifti.js)
 
     base = Path(root) if root else Path.cwd()
-    react = resolve_react_version(dmc, react_version)
+    react = resolve_react_version(
+        dmc,
+        react_version,
+        flows=importlib.util.find_spec("siftflo") is not None,
+    )
     if react:
         set_react_version(dash, react)
     assets_dir = find_dir(assets, base)
@@ -813,10 +818,18 @@ def resolve_react_version(
     dmc: Any,
     requested: str | None = "auto",
     environ: Mapping[str, str] | None = None,
+    *,
+    flows: bool = False,
 ) -> str | None:
     """The React version to ask Dash for: None (Dash's default), the one
     requested, or for "auto", 19.2.4 when Mantine Components 3+ is installed
-    and REACT_VERSION isn't already set (Dash reads that variable itself)."""
+    and REACT_VERSION isn't already set (Dash reads that variable itself).
+
+    flows: siftflo is installed (sifti.flows), which needs React 19 as
+    Mantine Components 3 does. With Mantine Components 2 (React 18), the
+    two can't share a page: a warning says to upgrade Mantine Components,
+    and React stays 18, so Mantine's controls work and the canvas says what
+    it needs."""
     if requested != "auto":
         return requested
     if (os.environ if environ is None else environ).get("REACT_VERSION"):
@@ -826,6 +839,13 @@ def resolve_react_version(
         major = int(version.split(".")[0])
     except ValueError:
         return None
+    if flows and major < 3:
+        logger.warning(
+            "siftflo (sifti.flows) needs React 19, which Mantine Components %s "
+            "can't run on: upgrade Mantine Components to 3.1 or later "
+            "(pip install 'sifti[flows]' does)",
+            version,
+        )
     return MANTINE_3_REACT if major >= 3 else None
 
 

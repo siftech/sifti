@@ -8,6 +8,23 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.25.0 (2026-12-17)
+
+### Added
+
+- `sifti.flows` (`sifti[flows]`): siftflo's flow canvas in sifti's theme
+  (`Flow`): its colors and font from the theme, light or dark as the
+  theme's page is, its few words in the reader's language (shipped
+  catalogs have them as drafts awaiting review); every other prop passed
+  through to `siftflo.Flow`. `confidence_color` (sifti's confidence
+  scale, with a strength fading toward the canvas's plain edge color) and
+  `concept_color` (the screen's concept colors) for nodes and edges.
+  siftflo's graph classes and builders are re-exported.
+- `click_payload` reads a flow canvas's click events too: the clicked
+  item's `data`.
+- `mount_dash` warns when siftflo is installed beside Mantine Components 2:
+  siftflo needs React 19, which Mantine Components 2 can't run on.
+
 ## 0.24.0 (2026-12-16)
 
 ### Added

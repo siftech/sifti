@@ -564,6 +564,18 @@ def test_react_19_is_chosen_for_mantine_3_unless_said_otherwise():
     assert choose(types.SimpleNamespace(), "auto", quiet) is None  # no version known
 
 
+def test_siftflo_with_mantine_2_says_to_upgrade(caplog):
+    """siftflo (sifti.flows) needs React 19; Mantine Components 2 needs 18."""
+    choose = server.resolve_react_version
+    mantine_3 = types.SimpleNamespace(__version__="3.1.0")
+    mantine_2 = types.SimpleNamespace(__version__="2.8.1")
+    with caplog.at_level("WARNING"):
+        assert choose(mantine_3, "auto", {}, flows=True) == "19.2.4"
+        assert not caplog.records
+        assert choose(mantine_2, "auto", {}, flows=True) is None  # Mantine's 18
+    assert "upgrade Mantine Components" in caplog.text
+
+
 def test_create_server_sets_features_before_dash_is_mounted():
     pytest.importorskip("fastapi")
     server._set_enabled_features(None)

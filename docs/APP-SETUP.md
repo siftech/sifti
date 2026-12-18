@@ -51,7 +51,9 @@ needn't:
 - **Profiles:** each person's preferences kept between visits
   (`sifti.profile`), a signed-in user's or, with nobody signed in, the
   browser's own; in the SQLite file the settings' `profile_path` names (set
-  it: without one they're in memory, lost on restart).
+  it: without one they're in memory, lost on restart), found in `data_dir`
+  when relative (a folder outside the source tree, say; else the app's
+  root).
 - **Notifications:** its default layout includes the notification center, with
   the id `notify` sends to. A layout of your own needs `NotificationCenter()`.
 - **Mantine's React version,** chosen to match the installed Mantine

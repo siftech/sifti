@@ -170,6 +170,7 @@ def mount_dash(
     stylesheets: Sequence[str | dict[str, Any]] = (),
     background: Any = True,
     cache_dir: Any = FROM_SETTINGS,
+    data_dir: Any = FROM_SETTINGS,
     secret_key: Any = FROM_SETTINGS,
     debug: Any = FROM_SETTINGS,
     react_version: str | None = "auto",
@@ -231,14 +232,17 @@ def mount_dash(
     user. logout_url: where UserMenu's Sign out goes (none without it).
     profiles: keep each person's profile (sifti.profile: preferences, the
     theme and language they chose), in profile_store (a ProfileStore), else
-    the SQLite file the settings' profile_path names (found from root when
-    relative), else in memory, with a warning. A browser with nobody signed
+    the SQLite file the settings' profile_path names (in data_dir when
+    relative), else in memory, with a warning. data_dir: where the app
+    keeps its data (relative: from root; default, root itself), from the
+    settings unless given. A browser with nobody signed
     in gets a profile of its own unless the settings' session_profiles is
     false. profile_space: where pins and recent work belong (a function of
     the request, such as the app's workspace or corpus, or a name); none
     for one space.
     Other keyword arguments go to dash.Dash. title, assets, pages,
-    cache_dir, secret_key, and debug come from `settings=` unless given.
+    cache_dir, data_dir, secret_key, and debug come from `settings=` unless
+    given.
     """
     dash = require("dash", extra="server")
     dmc = require("dash_mantine_components", extra="server")
@@ -323,7 +327,13 @@ def mount_dash(
     install_user(app.server, resolver)
     configure_users(logout_url=chosen(logout_url, settings, "logout_url", None))
     if profiles:
-        _install_profiles(app.server, profile_store, settings, base, profile_space)
+        _install_profiles(
+            app.server,
+            profile_store,
+            settings,
+            data_path("", settings=settings, root=base, data_dir=data_dir),
+            profile_space,
+        )
     if locale:
         from .i18n import install_locale
 
@@ -348,6 +358,29 @@ def mount_dash(
     return app
 
 
+def data_path(
+    name: str | Path = "",
+    *,
+    settings: Any = None,
+    root: str | Path | None = None,
+    data_dir: Any = FROM_SETTINGS,
+) -> Path:
+    """Where the app keeps `name` among its data: as given when absolute (or
+    starting with ~), else in data_dir (given, else the settings'), itself
+    found from `root` (default, the working directory) when relative; with
+    no data_dir, in root. data_path() alone is the folder. Created by
+    whoever writes there (the profiles' store makes its own folder)."""
+    located = Path(name).expanduser()
+    if located.is_absolute():
+        return located
+    base = Path(root).expanduser() if root else Path.cwd()
+    folder = chosen(data_dir, settings, "data_dir", None)
+    if folder:
+        folder = Path(folder).expanduser()
+        base = folder if folder.is_absolute() else base / folder
+    return base / located  # pathlib drops a "." (name ""): the folder itself
+
+
 def _install_profiles(
     server: Any,
     store: Any,
@@ -356,8 +389,8 @@ def _install_profiles(
     space: Any = None,
 ) -> None:
     """Profiles for mount_dash: in `store` if given, else in the SQLite file
-    the settings' profile_path names (relative to the app's root), else in
-    memory (install_profile warns)."""
+    the settings' profile_path names (relative to `base`, the app's data
+    folder), else in memory (install_profile warns)."""
     from .profile import (
         SESSION_PROFILE_DAYS,
         SqliteProfileStore,
@@ -561,11 +594,18 @@ def _make_settings_class() -> Any:
             default=None,
             description="Where Sign out goes (a proxy's sign-out address).",
         )
+        data_dir: str | None = pydantic.Field(
+            default=None,
+            description=(
+                "Where the app keeps its data (relative: from the app's root); "
+                "none: the app's root."
+            ),
+        )
         profile_path: str | None = pydantic.Field(
             default=None,
             description=(
                 "The profiles' SQLite file (preferences, pins, recent work), "
-                "beside the app's data; none: in memory, lost on restart."
+                "in data_dir when relative; none: in memory, lost on restart."
             ),
         )
         session_profiles: bool = pydantic.Field(

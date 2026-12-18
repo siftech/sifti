@@ -182,3 +182,36 @@ def test_forgotten_choices_cookies_are_expired_with_set_cookie():
         response,
     )
     assert response.cookies == [("sifti_theme", "", 0), ("sifti_locale", "", 0)]
+
+
+def test_importing_the_panel_needs_no_ag_grid():
+    # An app's pages (and its tests) import the panel's module early; Dash
+    # AG Grid is needed only once a panel is built. Checked in a fresh
+    # process, with dash_ag_grid made unimportable.
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    source = Path(__file__).resolve().parents[1] / "src"
+    script = (
+        "import sys; sys.modules['dash_ag_grid'] = None\n"
+        "import sifti.profile_panel as panel\n"
+        "assert 'dash_ag_grid' not in [n for n, m in sys.modules.items() if m]\n"
+        "print(panel.ProfilePanel.__name__)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        env={
+            **os.environ,
+            # This checkout's sifti first, then wherever Dash is found now.
+            "PYTHONPATH": os.pathsep.join(
+                [str(source), *filter(None, [os.environ.get("PYTHONPATH")])],
+            ),
+        },
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "ProfilePanel"

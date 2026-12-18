@@ -147,8 +147,9 @@ set_preference("flows.edge_labels", "off")  # in a callback
 A value the app no longer allows, or a key it stopped registering, is
 ignored (the default is used), never an error. The theme and language a
 person chooses are kept here too, ahead of their cookies. Profiles live in
-a SQLite file, `profile_path` in the settings (relative to the app's root);
-without one, in memory, with a warning. `ProfilePanel()` (in
+a SQLite file, `profile_path` in the settings (relative to the settings'
+`data_dir`, else to the app's root); without one, in memory, with a
+warning. `ProfilePanel()` (in
 `sifti.profile_panel`) lists what a person has saved, to forget or reset.
 
 Pins say "I care about this": an item's kind and id (the app's own), in a
@@ -156,7 +157,8 @@ space the app names (`mount_dash(..., profile_space=...)`: its workspace or
 corpus), private to the person. A `PinToggle(kind, item, title=)` (in
 `sifti.pins`) pins or unpins at once, from any list or card; `pin_column`
 does the same in a grid; `Flow(graph, pins=kind)` offers a pin on every node
-of the flow canvas. `pins()`, `pinned_first(rows, kind=)`, and
+of the flow canvas. A click needs no callback; `PinEvents()` in the layout
+tells the app's callbacks of each pin saved. `pins()`, `pinned_first(rows, kind=)`, and
 `pinned_only(rows, kind=)` let the app put them to use. Recent work is a
 list of links to work the person opened: the app calls `note_recent(kind,
 ref, title=, href=)`, and the work itself stays with the app's data.

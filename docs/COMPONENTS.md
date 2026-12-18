@@ -771,7 +771,7 @@ links to the work they opened lately. Each piece here is built in a layout
 function or a callback, so each person sees their own.
 
 ```python
-from sifti.pins import PinToggle, pin_column, pin_rows
+from sifti.pins import PIN_EVENTS, PinEvents, PinToggle, pin_column, pin_rows
 from sifti.profile_panel import ProfilePanel
 
 
@@ -804,6 +804,12 @@ def profile_page():  # where UserMenu's profile_href goes
 - **`pin_column(kind, item_field=, title_field=)`:** the same, in a grid's
   first column; `pin_rows` marks the rows already pinned. An unpinned row's
   pin shows while the row is hovered.
+- **`PinEvents()`:** to act on a click (redraw a list of pins, say), put
+  one in the layout and take its `data` as a callback's Input
+  (`Input(PIN_EVENTS, "data")`): once the server has saved a pin, from a
+  `PinToggle` or a grid's pin column, it holds `{kind, item, title, on,
+  time}`. A pin the server refused writes nothing. `PinEvents(id=...)`
+  takes another id, pattern-matching ones too.
 - **On the flow canvas:** `sifti.flows.Flow(graph, pins="claim")` offers a
   pin on every node (in a card's title row, at a glyph's lower right);
   save what the person flips in a callback:

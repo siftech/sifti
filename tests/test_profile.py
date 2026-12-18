@@ -348,6 +348,55 @@ def test_the_profile_s_theme_and_language_win_over_their_cookies(monkeypatch):
     assert client.get("/drawn").get_data(as_text=True) == "light/ja"
 
 
+def test_data_path_finds_the_app_s_data(tmp_path, monkeypatch):
+    from sifti.server import data_path
+
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    root = tmp_path / "app"
+    # No data_dir: the root.
+    assert data_path("profiles.sqlite", root=root) == root / "profiles.sqlite"
+    assert data_path(root=root) == root
+    # A relative data_dir, from the root; an absolute one, as given; ~ too.
+    relative = types.SimpleNamespace(data_dir="../data")
+    assert data_path("p.sqlite", settings=relative, root=root) == (
+        root / ".." / "data" / "p.sqlite"
+    )
+    outside = types.SimpleNamespace(data_dir=str(tmp_path / "var"))
+    assert data_path("p.sqlite", settings=outside, root=root) == (
+        tmp_path / "var" / "p.sqlite"
+    )
+    assert data_path("p.sqlite", root=root, data_dir="~/state") == (
+        tmp_path / "home" / "state" / "p.sqlite"
+    )
+    # Given wins over the settings, None included.
+    assert data_path("p.sqlite", settings=outside, root=root, data_dir=None) == (
+        root / "p.sqlite"
+    )
+    # An absolute name ignores both.
+    assert data_path(tmp_path / "x.sqlite", settings=outside, root=root) == (
+        tmp_path / "x.sqlite"
+    )
+
+
+def test_a_relative_profile_path_is_found_in_data_dir(tmp_path):
+    pytest.importorskip("flask")
+    import flask
+
+    from sifti import server as sifti_server
+
+    app = flask.Flask("profile-data-dir-test")
+    settings = types.SimpleNamespace(
+        data_dir=str(tmp_path / "state"),
+        profile_path="profiles.sqlite",
+        session_profiles=False,
+    )
+    folder = sifti_server.data_path(settings=settings, root=tmp_path / "app")
+    sifti_server._install_profiles(app, None, settings, folder)
+    # Outside the app's tree, its folder made for it.
+    assert (tmp_path / "state" / "profiles.sqlite").exists()
+    assert not (tmp_path / "app").exists()
+
+
 def test_mount_dash_s_profiles_come_from_settings(tmp_path):
     pytest.importorskip("flask")
     import flask

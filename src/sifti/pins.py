@@ -21,6 +21,17 @@ pins_without_profile says whether the controls are hidden or disabled.
 What's on the page is drawn from the store when the page (or the part of it
 holding the pins) is drawn: a list an app draws again after pins change
 shows them as they are.
+
+A click never reaches a Dash callback by itself. To act on one (redraw a
+list of pins, say), put PinEvents() in the layout: once the server has
+saved a pin, sifti.js writes it there, as {kind, item, title, on, time},
+for the app's callbacks to take as an Input:
+
+    PinEvents()  # once, in the layout
+
+    @callback(Output("pinned-list", "children"), Input(PIN_EVENTS, "data"))
+    def show_pins(event):
+        ...  # event["on"]: pinned, else unpinned
 """
 
 from __future__ import annotations
@@ -35,6 +46,29 @@ from .i18n import tr
 PIN_CLASS = "sifti-pin"
 # The grid renderer sifti.js registers with Dash AG Grid.
 PIN_RENDERER = "SiftiPin"
+# PinEvents' store's id, unless given another.
+PIN_EVENTS = "sifti-pin-events"
+# The attribute by which sifti.js finds each PinEvents store (its id, as
+# JSON, so a pattern-matching id works too).
+PIN_EVENTS_ATTRIBUTE = "data-sifti-pin-events"
+
+
+def PinEvents(id: Any = PIN_EVENTS) -> Any:  # noqa: N802, A002  (Dash's names)
+    """A store (dcc.Store, `id`) that sifti.js writes each pin change to,
+    once the server has saved it, from a PinToggle or a grid's pin column:
+    {"kind", "item", "title", "on", "time"} (time in milliseconds, so each
+    change is new even when it repeats an earlier one). Put one in the
+    layout (or one per page) and take its "data" as a callback's Input. A
+    change the server refused (no profile, say) writes nothing."""
+    import json
+
+    dash = require("dash", extra="mantine")
+    return dash.html.Div(
+        dash.dcc.Store(id=id),
+        hidden=True,
+        className="sifti-pin-events",
+        **{PIN_EVENTS_ATTRIBUTE: json.dumps(id, sort_keys=True)},
+    )
 
 
 def PinToggle(  # noqa: N802  (a component, named as Dash's are)

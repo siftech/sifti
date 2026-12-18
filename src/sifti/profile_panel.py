@@ -16,8 +16,10 @@ their defaults), or reset them all. Its Pins tab lists what they've pinned
 link that opens it (select to remove, or clear them all). A session
 profile's panel says it lasts until the browser closes.
 
-Needs sifti[mantine] and sifti[grid], profiles installed (mount_dash does),
-and sifti's own callbacks (mount_dash, or sifti.install(app)).
+Needs sifti[mantine], profiles installed (mount_dash does), and sifti's own
+callbacks (mount_dash, or sifti.install(app)); and sifti[grid] once a panel
+is built (its tables), not to import this module, so an app's tests can
+import pages that use it without Dash AG Grid.
 """
 
 from __future__ import annotations
@@ -27,13 +29,12 @@ from typing import Any
 
 from ._optional import require
 
-dash = require("dash", extra="grid")
+dash = require("dash", extra="mantine")
 dmc = require("dash_mantine_components", extra="mantine")
 
 from dash import dcc, html  # noqa: E402  (must follow the require() checks above)
 
 from . import profile as profiles  # noqa: E402
-from .grid import Grid, label_column, text_column  # noqa: E402
 from .i18n import tr  # noqa: E402
 
 # Pattern-matching id types, by the panel's name (a page could hold two).
@@ -144,6 +145,10 @@ def ProfilePanel(*, name: str = "profile") -> Any:
             c="dimmed",
             size="sm",
         )
+    # Only now: Dash AG Grid is needed to draw the panel's tables, not to
+    # import the module (an app's pages, and its tests, import it early).
+    from .grid import Grid, label_column, text_column
+
     preferences = dmc.Stack(
         [
             Grid(

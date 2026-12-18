@@ -88,8 +88,11 @@ first writes the settings it was given into the environment under their prefix
 extend (pydantic-settings): `host`, `port`, `debug`, `log_level`, `title`,
 `version`, `secret_key`, `assets`, `pages`, `cache_dir`, `features`, and
 the user's: `user_name`, `user_id`, `user_header`, and `logout_url` (see
-**Users**, below); and profiles': `profile_path` (the SQLite file profiles
-are kept in, relative to the app's root; none: in memory, lost on restart),
+**Users**, below); `data_dir` (where the app keeps its data: a relative
+`profile_path` is found there, and `data_path(name, settings=, root=)` finds
+the app's own files there too; relative to the app's root, which it is by
+default); and profiles': `profile_path` (the SQLite file profiles are kept
+in, in `data_dir`; none: in memory, lost on restart),
 `session_profiles` (a profile for each browser when nobody is signed in,
 default true), `session_profile_days` (how long an idle one is kept,
 default 7), and `pins_without_profile` (pin controls with no profile to pin

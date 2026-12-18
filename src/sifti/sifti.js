@@ -252,7 +252,35 @@
       if (!response.ok) {
         throw new Error("not pinned: " + response.status);
       }
-      return response.json();
+      return response.json().then(function (saved) {
+        tellPinEvents({
+          kind: kind,
+          item: item,
+          title: title || null,
+          on: saved && typeof saved.on === "boolean" ? saved.on : on,
+          time: Date.now(),
+        });
+        return saved;
+      });
+    });
+  }
+
+  // PinEvents (sifti.pins): each pin the server saved is written to every
+  // PinEvents store on the page, so the app's callbacks hear of it. Only
+  // after the server agrees: a refused pin is put back, and never told.
+  function tellPinEvents(event) {
+    var setProps = window.dash_clientside && window.dash_clientside.set_props;
+    if (!setProps) {
+      return;  // an older Dash, without set_props: nothing to write to
+    }
+    document.querySelectorAll("[data-sifti-pin-events]").forEach(function (holder) {
+      try {
+        setProps(JSON.parse(holder.getAttribute("data-sifti-pin-events")), {
+          data: event,
+        });
+      } catch (error) {
+        // A store gone from the page since: the next one still hears.
+      }
     });
   }
 

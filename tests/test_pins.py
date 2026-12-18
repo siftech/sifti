@@ -9,7 +9,15 @@ import pytest
 pytest.importorskip("dash")
 
 from sifti import profile as profiles  # noqa: E402
-from sifti.pins import PIN_RENDERER, PinToggle, pin_column, pin_rows  # noqa: E402
+from sifti.pins import (  # noqa: E402
+    PIN_EVENTS,
+    PIN_EVENTS_ATTRIBUTE,
+    PIN_RENDERER,
+    PinEvents,
+    PinToggle,
+    pin_column,
+    pin_rows,
+)
 from sifti.profile import (  # noqa: E402
     MemoryProfileStore,
     Owner,
@@ -82,3 +90,17 @@ class _StandInServer:
 
     def after_request(self, function):
         return function
+
+
+def test_pin_events_is_a_store_sifti_js_can_find():
+    # sifti.js finds each by its attribute, which holds the store's id as
+    # JSON, so a pattern-matching id is written to as Dash knows it.
+    holder = PinEvents().to_plotly_json()
+    assert holder["props"]["hidden"] is True
+    assert json.loads(holder["props"][PIN_EVENTS_ATTRIBUTE]) == PIN_EVENTS
+    store = holder["props"]["children"].to_plotly_json()
+    assert store["type"] == "Store" and store["props"]["id"] == PIN_EVENTS
+    matched = {"type": "pins", "name": "side"}
+    other = PinEvents(id=matched).to_plotly_json()["props"]
+    assert json.loads(other[PIN_EVENTS_ATTRIBUTE]) == matched
+    assert other["children"].to_plotly_json()["props"]["id"] == matched

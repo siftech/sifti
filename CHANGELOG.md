@@ -8,6 +8,26 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.31.0 (2026-12-18)
+
+### Added
+
+- A `data_dir` setting (and `mount_dash(data_dir=)`): where the app keeps
+  its data, relative to the app's root unless absolute (or `~`). A relative
+  `profile_path` is found there, so profiles can live outside the source
+  tree. `sifti.server.data_path(name, settings=, root=)` finds the app's
+  own files there the same way. Without one, the app's root, as before.
+- `sifti.pins.PinEvents(id=)`: a store that sifti.js writes each pin
+  change to once the server has saved it (`{kind, item, title, on,
+  time}`), from a `PinToggle` or a grid's pin column, so an app's callbacks
+  can act on a click (`Input(PIN_EVENTS, "data")`). A refused pin writes
+  nothing. Pattern-matching ids work.
+
+### Changed
+
+- `sifti.profile_panel` imports Dash AG Grid only when a panel is built, so
+  an app's pages (and its tests) can import it without `sifti[grid]`.
+
 ## 0.30.0 (2026-12-18)
 
 ### Added

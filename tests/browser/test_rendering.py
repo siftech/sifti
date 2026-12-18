@@ -569,6 +569,84 @@ def test_pins_flip_at_once_and_are_kept(serve, page):
         profiles._reset()
 
 
+def test_pin_events_tell_the_app_s_callbacks_once_saved(serve, page):
+    # PinEvents in the layout: a toggle's click and a grid pin's each reach
+    # a callback of the app's, after the server saved them; a second store
+    # with a pattern-matching id hears the same.
+    pytest.importorskip("dash_ag_grid")
+    import json
+
+    from dash import Input, Output
+
+    from sifti import profile as profiles
+    from sifti.grid import Grid, text_column
+    from sifti.pins import PIN_EVENTS, PinEvents, PinToggle, pin_column, pin_rows
+    from sifti.profile import MemoryProfileStore, install_profile
+
+    store = MemoryProfileStore()
+    rows = [{"id": "s-1", "text": "One"}]
+    matched = {"type": "pins-heard", "name": "side"}
+
+    def layout():
+        return html.Div(
+            [
+                PinEvents(),
+                PinEvents(id=matched),
+                html.Div(PinToggle("statement", "s-9", title="Nine"), id="toggle"),
+                Grid(
+                    pin_rows(rows, kind="statement"),
+                    [pin_column("statement", title_field="text"), text_column("text")],
+                    id="grid",
+                    row_id="id",
+                ),
+                html.Pre(id="heard"),
+                html.Pre(id="heard-too"),
+            ],
+        )
+
+    def callbacks(app):
+        install_profile(app.server, store=store)
+
+        @app.callback(
+            Output("heard", "children"),
+            Input(PIN_EVENTS, "data"),
+            prevent_initial_call=True,
+        )
+        def hear(event):
+            return json.dumps([event["kind"], event["item"], event["on"]])
+
+        @app.callback(
+            Output("heard-too", "children"),
+            Input(matched, "data"),
+            prevent_initial_call=True,
+        )
+        def hear_too(event):
+            return event["item"]
+
+    def heard(text):
+        page.wait_for_function(
+            "([text]) => document.querySelector('#heard').textContent === text",
+            arg=[text],
+            timeout=5000,
+        )
+
+    try:
+        page.goto(serve(layout, callbacks))
+        toggle = page.locator("#toggle .sifti-pin")
+        toggle.wait_for()
+        toggle.click()
+        heard('["statement", "s-9", true]')
+        assert page.locator("#heard-too").text_content() == "s-9"
+        toggle.click()
+        heard('["statement", "s-9", false]')
+        row = page.locator('.ag-row[row-id="s-1"]')
+        row.hover()
+        row.locator(".sifti-pin").click()
+        heard('["statement", "s-1", true]')
+    finally:
+        profiles._reset()
+
+
 def test_remembered_docks_open_as_left_and_as_wide(serve, page):
     # A group with remember=True: the dock a person opens, and the width
     # they drag it to, come back when the page is drawn again.

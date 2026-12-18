@@ -432,7 +432,8 @@ def test_choosing_a_theme_draws_the_page_again_in_it(serve, page):
 def test_a_theme_kept_in_a_session_profile_is_forgotten_from_the_panel(serve, page):
     # Nobody signed in: the browser's own session profile keeps the theme
     # chosen; the profile panel lists it, and forgetting it draws the page
-    # again in the app's default.
+    # again in the app's default. Each step says which failed: the panel's
+    # callback's answers and the page's errors are kept for the message.
     pytest.importorskip("dash_ag_grid")
     from sifti import profile as profiles
     from sifti.mantine import ThemeChooser
@@ -445,10 +446,30 @@ def test_a_theme_kept_in_a_session_profile_is_forgotten_from_the_panel(serve, pa
     def callbacks(app):
         install_profile(app.server, store=MemoryProfileStore())
 
+    answers, errors = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on(
+        "response",
+        lambda response: (
+            answers.append(
+                (response.status, response.headers.get("set-cookie", "")),
+            )
+            if "_dash-update-component" in response.url
+            else None
+        ),
+    )
+
     def scheme():
         return page.evaluate(
             "document.documentElement.getAttribute('data-mantine-color-scheme')",
         )
+
+    def theme_cookie():
+        return [
+            cookie["value"]
+            for cookie in page.context.cookies()
+            if cookie["name"] == "sifti_theme"
+        ]
 
     try:
         page.goto(serve(layout, callbacks))
@@ -463,13 +484,26 @@ def test_a_theme_kept_in_a_session_profile_is_forgotten_from_the_panel(serve, pa
         row = page.locator(".ag-row", has_text="Theme")
         row.wait_for()
         row.locator(".ag-checkbox-input").check()
+        # The grid has taken the selection (and told Dash) before the click.
+        page.locator(".ag-row.ag-row-selected", has_text="Theme").wait_for()
+        page.wait_for_timeout(200)
+        answers.clear()
         page.get_by_role("button", name="Forget selected").click()
-        page.wait_for_function(
-            "document.documentElement.getAttribute('data-mantine-color-scheme') "
-            "=== 'light'",
-            timeout=5000,
-        )
+        try:
+            page.wait_for_function(
+                "document.documentElement.getAttribute("
+                "'data-mantine-color-scheme') === 'light'",
+                timeout=5000,
+            )
+        except Exception:
+            pytest.fail(
+                "still dark after Forget selected: "
+                f"the panel's callback answered {answers}, "
+                f"the theme cookie is {theme_cookie()}, "
+                f"the page's errors: {errors}",
+            )
         assert scheme() == "light"
+        assert theme_cookie() == []  # cleared, or it would bring dark back
     finally:
         profiles._reset()
 

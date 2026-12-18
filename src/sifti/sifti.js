@@ -320,6 +320,65 @@
     );
   };
 
+  // Remembered docks (sifti.shell's Sheets(remember=True)): when the person
+  // lets go of a dock's corner, its group's docks' widths are saved in their
+  // profile, through the preference route. Only shown docks count, and only
+  // a width that changed is sent.
+  var REMEMBERED_DOCK = ".sifti-dock[data-sifti-widths]";
+
+  function saveDockWidths() {
+    var groups = {};
+    document.querySelectorAll(REMEMBERED_DOCK).forEach(function (dock) {
+      if (dock.hidden || !dock.offsetWidth) {
+        return;
+      }
+      var key = dock.getAttribute("data-sifti-widths");
+      var width = Math.round(dock.offsetWidth);
+      var group = (groups[key] = groups[key] || { widths: {}, changed: false });
+      group.widths[dock.getAttribute("data-sifti-side")] = width;
+      if (String(width) !== dock.getAttribute("data-sifti-sent")) {
+        group.changed = true;
+        dock.setAttribute("data-sifti-sent", String(width));
+      }
+    });
+    Object.keys(groups).forEach(function (key) {
+      if (!groups[key].changed) {
+        return;
+      }
+      fetch(dashPrefix().replace(/\/$/, "") + "/_sifti/preference", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", "X-Sifti-Preference": "1" },
+        body: JSON.stringify({ key: key, value: groups[key].widths }),
+      }).catch(function () {
+        // not saved: the width holds until the page is drawn again
+      });
+    });
+  }
+
+  // A dock's corner is let go of with a pointer up (anywhere: the pointer
+  // may leave the dock while dragging). Measured once the layout settles.
+  var dockTimer = null;
+  function dockLetGo() {
+    if (!document.querySelector(REMEMBERED_DOCK)) {
+      return;
+    }
+    clearTimeout(dockTimer);
+    dockTimer = setTimeout(saveDockWidths, 150);
+  }
+  document.addEventListener("pointerup", dockLetGo, true);
+  document.addEventListener("mouseup", dockLetGo, true);
+  // Widths a page opens with are already saved (or the group's own).
+  function noteDockWidths() {
+    document.querySelectorAll(REMEMBERED_DOCK).forEach(function (dock) {
+      if (!dock.hasAttribute("data-sifti-sent") && dock.offsetWidth) {
+        dock.setAttribute("data-sifti-sent", String(Math.round(dock.offsetWidth)));
+      }
+    });
+  }
+  document.addEventListener("pointerdown", noteDockWidths, true);
+  document.addEventListener("mousedown", noteDockWidths, true);
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start);
   } else {

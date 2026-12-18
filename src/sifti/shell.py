@@ -30,6 +30,11 @@ any callback (open_sheet). Drawers, modals, and windows float over the page,
 wherever they're declared; docks sit beside whatever sheets.around() wraps.
 A page can hold several groups, each named.
 
+With remember=True, a group keeps which docks a person left open, and how
+wide, in their profile (sifti.profile), and opens the page that way next
+time: build the page in a layout function, so each person sees their own.
+Drawers, modals, and windows always start closed.
+
 Only a real click opens a sheet: a button re-rendered still showing an old
 click count doesn't. Closed sheets stay mounted, so what's in them (and its
 callbacks) survives closing.
@@ -592,6 +597,129 @@ def sheet_outputs(state: Mapping[str, Any], outputs_list: Sequence[Any]) -> list
     ]
 
 
+# --------------------------------------------------- remembered docks
+#
+# A group made with remember=True keeps two preferences in the person's
+# profile: which sheet each dock holds (saved by the sheets' callback as the
+# person opens and closes them), and the docks' widths (saved by sifti.js
+# when they let go of a dock's corner, through the preference route). Each
+# is a preference of its own, registered when the group is made, so the
+# profile panel lists them and a reset forgets them.
+
+# A dock's remembered width, in px: within these, or ignored.
+DOCK_WIDTHS = (160, 4000)
+
+
+def open_docks_key(group: str) -> str:
+    """The preference keeping which sheet each of `group`'s docks holds."""
+    return f"sifti.sheets.{group}.docks"
+
+
+def dock_widths_key(group: str) -> str:
+    """The preference keeping `group`'s docks' widths, in px."""
+    return f"sifti.sheets.{group}.widths"
+
+
+def _docks_allowed(value: Any) -> bool:
+    return isinstance(value, Mapping) and all(
+        side in DOCK_SIDES and (name is None or isinstance(name, str))
+        for side, name in value.items()
+    )
+
+
+def _widths_allowed(value: Any) -> bool:
+    low, high = DOCK_WIDTHS
+    return isinstance(value, Mapping) and all(
+        side in DOCK_SIDES
+        and isinstance(width, int | float)
+        and not isinstance(width, bool)
+        and low <= width <= high
+        for side, width in value.items()
+    )
+
+
+def _show_docks(value: Mapping[str, Any]) -> str:
+    return ", ".join(f"{side}: {name or '-'}" for side, name in value.items())
+
+
+def _show_widths(value: Mapping[str, Any]) -> str:
+    return ", ".join(f"{side}: {round(width)} px" for side, width in value.items())
+
+
+def register_remembered(group: str) -> None:
+    """Register `group`'s two preferences (Sheets(remember=True) does)."""
+    from .profile import Preference, register_preferences
+
+    register_preferences(
+        {
+            open_docks_key(group): Preference(
+                None,
+                check=_docks_allowed,
+                label="Open docks",
+                group="Display",
+                show=_show_docks,
+            ),
+            dock_widths_key(group): Preference(
+                None,
+                check=_widths_allowed,
+                label="Dock widths",
+                group="Display",
+                show=_show_widths,
+                browser=True,  # sifti.js saves it, as the person lets go
+            ),
+        },
+    )
+
+
+def remembered_state(
+    state: Mapping[str, Any],
+    saved: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """`state` with the docks a person left open (`saved`: {side: name, or
+    None for closed}). A name no longer a dock on that side is passed over:
+    the group's own choice stands there."""
+    updated = _copy(state)
+    for side, name in (saved or {}).items():
+        if side not in DOCK_SIDES:
+            continue
+        if name is None:
+            updated["docks"][side] = None
+        elif name in updated["sheets"] and _kind_side(updated, name) == ("dock", side):
+            updated["docks"][side] = name
+    return updated
+
+
+def docks_to_remember(
+    before: Mapping[str, Any],
+    after: Mapping[str, Any],
+) -> dict[str, Any] | None:
+    """What to save after the sheets' callback: a remembering group's docks,
+    when they changed; else None."""
+    if not after.get("remember"):
+        return None
+    if dict(after.get("docks") or {}) == dict(before.get("docks") or {}):
+        return None
+    return dict(after["docks"])
+
+
+def save_remembered_docks(
+    before: Mapping[str, Any],
+    after: Mapping[str, Any],
+) -> bool:
+    """Save a remembering group's docks in the person's profile, when they
+    changed. True once saved; False otherwise (no change, no profile, or the
+    group's preference not registered in this process)."""
+    from .profile import set_preference
+
+    docks = docks_to_remember(before, after)
+    if docks is None:
+        return False
+    try:
+        return set_preference(open_docks_key(after["remember"]), docks)
+    except (KeyError, ValueError):  # not registered here, or not a group's
+        return False
+
+
 def sheets_store(group: str = "sheets") -> dict[str, str]:
     """The id of a group's store, for an app's callbacks to read what's
     open: Input(sheets_store("sheets"), "data"), with is_open."""
@@ -633,6 +761,9 @@ class Sheets:
     open_color: an open sheet's button (default SIFT purple).
     left_width, right_width: the docks' widths; the left dock can be
     widened by dragging its corner (resizable_left=False to stop it).
+    remember: keep which docks each person leaves open, and how wide, in
+    their profile (sifti.profile), and open their pages that way (build
+    the page in a layout function, so each person sees their own).
 
     Draw the group's buttons (buttons(), or button(name) one at a time),
     openers (opener(name, component)), and, once, the group itself:
@@ -649,6 +780,7 @@ class Sheets:
         left_width: int | str = 480,
         right_width: int | str = 480,
         resizable_left: bool = True,
+        remember: bool = False,
     ) -> None:
         names = [sheet.name for sheet in sheets]
         duplicated = sorted({name for name in names if names.count(name) > 1})
@@ -666,6 +798,30 @@ class Sheets:
         self.state = initial_state(self.sheets, opened, open_color=open_color)
         self.widths = {"left": left_width, "right": right_width}
         self.resizable_left = resizable_left
+        self.remember = remember
+        if remember:
+            register_remembered(group)
+            # In the store, so the sheets' callback knows to save the docks.
+            self.state["remember"] = group
+
+    def shown_state(self) -> dict[str, Any]:
+        """What's open for this request: the group's own choice, and, when it
+        remembers, the docks this person left open. Never changes the group
+        itself, which may be shared by every request."""
+        if not self.remember:
+            return self.state
+        from .profile import preference
+
+        return remembered_state(self.state, preference(open_docks_key(self.group)))
+
+    def shown_widths(self) -> dict[str, Any]:
+        """The docks' widths for this request: the group's, and when it
+        remembers, the widths this person left them at."""
+        if not self.remember:
+            return dict(self.widths)
+        from .profile import preference
+
+        return {**self.widths, **(preference(dock_widths_key(self.group)) or {})}
 
     def __getitem__(self, name: str) -> Sheet:
         for sheet in self.sheets:
@@ -696,7 +852,7 @@ class Sheets:
         sheet = self[name]
         variant, color = (
             ("filled", self.state["color"])
-            if is_open(self.state, name)
+            if is_open(self.shown_state(), name)
             else LOOKS[look]
         )
         icon = icon or sheet.icon
@@ -744,15 +900,17 @@ class Sheets:
         store. Place it once per page."""
         from dash import dcc, html
 
+        shown = self.shown_state()
         children: list[Any] = [
-            dcc.Store(id=self.store, data=self.state),
+            dcc.Store(id=self.store, data=shown),
             dcc.Store(id=sheets_request(self.group), data=None),
         ]
-        left = self._dock("left")
+        widths = self.shown_widths()
+        left = self._dock("left", shown, widths)
         if left is not None:
             children.append(left)
         children.append(html.Div(view, className=SHEETS_MAIN))
-        right = self._dock("right")
+        right = self._dock("right", shown, widths)
         if right is not None:
             children.append(right)
         for sheet in self.sheets:
@@ -762,7 +920,12 @@ class Sheets:
                 children.append(self._window(sheet))
         return html.Div(children, className=SHEETS_CLASS)
 
-    def _dock(self, side: str) -> Any:
+    def _dock(
+        self,
+        side: str,
+        shown: Mapping[str, Any],
+        widths: Mapping[str, Any],
+    ) -> Any:
         from dash import html
 
         docked = [
@@ -781,14 +944,23 @@ class Sheets:
                     sheet.content,
                     id={"type": SHEET_PANE, "group": self.group, "sheet": sheet.name},
                     className=PANE_CLASS,
-                    hidden=not is_open(self.state, sheet.name),
+                    hidden=not is_open(shown, sheet.name),
                 )
                 for sheet in docked
             ],
             id={"type": SHEET_DOCK, "group": self.group, "side": side},
             className=" ".join(classes),
-            hidden=not self.state["docks"][side],
-            style={"width": self.widths[side]},
+            hidden=not shown["docks"][side],
+            style={"width": widths[side]},
+            # For sifti.js: where to save its width once the person lets go.
+            **(
+                {
+                    "data-sifti-widths": dock_widths_key(self.group),
+                    "data-sifti-side": side,
+                }
+                if self.remember
+                else {}
+            ),
         )
 
     def _overlay(self, sheet: Sheet) -> Any:
@@ -798,7 +970,7 @@ class Sheets:
         extras = dict(sheet.options)
         identity = {"type": SHEET_OVERLAY, "group": self.group, "sheet": sheet.name}
         title = extras.pop("title", sheet.title)
-        opened = extras.pop("opened", is_open(self.state, sheet.name))
+        opened = extras.pop("opened", is_open(self.shown_state(), sheet.name))
         # Mantine's own default ("md") when none is given: Python's None
         # would reach React as null, which Mantine doesn't take as "unset".
         size = extras.pop("size", "md" if sheet.size is None else sheet.size)
@@ -862,7 +1034,7 @@ class Sheets:
             # Shown and hidden by its display, never removed: like a closed
             # drawer, what's in it survives. Shown as flex: a column, its
             # header above its scrolling body (sifti.css).
-            display="flex" if is_open(self.state, sheet.name) else "none",
+            display="flex" if is_open(self.shown_state(), sheet.name) else "none",
             initialPosition=extras.pop(
                 "initialPosition",
                 {"top": 72 + offset, "left": 96 + offset},
@@ -916,6 +1088,7 @@ def _register_sheets() -> None:
     )
     def _sheets_changed(buttons, openers, closers, overlays, request, state):
         updated = next_state(state or {}, dash.ctx.triggered_id, dash.ctx.inputs_list)
+        save_remembered_docks(state or {}, updated)
         return sheet_outputs(updated, dash.ctx.outputs_list)
 
 
@@ -982,14 +1155,20 @@ __all__ = [
     "bar_variables",
     "close_sheet",
     "closed_state",
+    "dock_widths_key",
+    "docks_to_remember",
     "initial_state",
     "is_open",
     "menu_group",
     "next_state",
+    "open_docks_key",
     "open_sheet",
     "open_sheets",
     "opened_state",
+    "register_remembered",
+    "remembered_state",
     "requested_state",
+    "save_remembered_docks",
     "sheet_outputs",
     "sheets_request",
     "sheets_store",

@@ -603,6 +603,7 @@ def install_profile(
     _cookie = cookie
     store.prune_sessions(session_profile_days * 86400)
     _serve_pins(server)
+    _serve_preferences(server)
     if not session_profiles:
         return store
 
@@ -869,6 +870,46 @@ def _serve_pins(server: Any) -> None:
     add_rule(PINS_ROUTE, "sifti_pins", pin_route, methods=["POST"])
 
 
+# The route the page saves a preference through, for preferences registered
+
+
+# with browser=True only (a dock's width, as the person lets go of it).
+PREFERENCE_ROUTE = "/_sifti/preference"
+PREFERENCE_HEADER = "X-Sifti-Preference"  # as PINS_HEADER: not from other sites
+
+
+def _serve_preferences(server: Any) -> None:
+    """The preference route: POST {key, value} as JSON, with
+    PREFERENCE_HEADER, for a preference registered with browser=True; answers
+    {saved: true}, 400 for anything else, or 403 with no profile."""
+    if "sifti_preference" in getattr(server, "view_functions", {}):
+        return
+    add_rule = getattr(server, "add_url_rule", None)
+    if add_rule is None:  # a stand-in server, in tests
+        return
+
+    def preference_route() -> Any:
+        import flask
+
+        request = flask.request
+        body = request.get_json(silent=True)
+        key = body.get("key") if isinstance(body, dict) else None
+        spec = _registered.get(key) if isinstance(key, str) else None
+        if (
+            not request.headers.get(PREFERENCE_HEADER)
+            or spec is None
+            or not spec.browser
+            or "value" not in body
+            or not spec.allows(body["value"])
+        ):
+            return flask.jsonify({"error": "not a preference the page may save"}), 400
+        if not set_preference(key, body["value"]):
+            return flask.jsonify({"error": "no profile to save to"}), 403
+        return flask.jsonify({"saved": True})
+
+    add_rule(PREFERENCE_ROUTE, "sifti_preference", preference_route, methods=["POST"])
+
+
 # ---------------------------------------------------------- recent work
 
 # Recent entries kept per profile and space; the oldest go.
@@ -927,7 +968,8 @@ class Preference:
     JSON value, with a default of None); `label`, its name as people read it
     (translated with tr() where shown); `group`, a heading it's listed
     under ("Display", "New sessions"); `show`, how its value reads (default:
-    the value as text)."""
+    the value as text); `browser`, whether the page may save it itself,
+    through the preference route (PREFERENCE_ROUTE)."""
 
     default: Any = None
     choices: Sequence[Any] | Callable[[], Sequence[Any]] | None = None
@@ -935,6 +977,9 @@ class Preference:
     label: str | None = None
     group: str | None = None
     show: Callable[[Any], str] | None = None
+    # Whether the page may save it itself, through the preference route
+    # (sifti.js does, for a dock's width as the person lets go of it).
+    browser: bool = False
 
     def allows(self, value: Any) -> bool:
         """Whether `value` may be saved: JSON can hold it, and it's among the

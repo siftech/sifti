@@ -567,3 +567,60 @@ def test_pins_flip_at_once_and_are_kept(serve, page):
         )
     finally:
         profiles._reset()
+
+
+def test_remembered_docks_open_as_left_and_as_wide(serve, page):
+    # A group with remember=True: the dock a person opens, and the width
+    # they drag it to, come back when the page is drawn again.
+    from sifti import profile as profiles
+    from sifti.profile import MemoryProfileStore, install_profile
+    from sifti.shell import Sheet, Sheets
+
+    def layout():  # drawn for each page load: each person's own docks
+        sheets = Sheets(
+            [
+                Sheet("chat", "Chat", html.Div("the chat"), kind="dock", side="left"),
+                Sheet(
+                    "tools", "Tools", html.Div("the tools"), kind="dock", side="left"
+                ),
+            ],
+            group="remembering",
+            opened=["chat"],
+            remember=True,
+        )
+        return html.Div(
+            [sheets.buttons(), sheets.around(html.Div("the view"))],
+            style={"height": "600px", "display": "flex", "flexDirection": "column"},
+        )
+
+    def callbacks(app):
+        install_profile(app.server, store=MemoryProfileStore())
+
+    try:
+        page.goto(serve(layout, callbacks))
+        page.get_by_text("the chat").wait_for()
+        page.get_by_role("button", name="Tools").click()
+        page.get_by_text("the tools").wait_for()
+        dock = page.locator(".sifti-dock-left")
+        # Drag its corner 100 px wider, then let go: the width is saved.
+        box = dock.bounding_box()
+        corner = (box["x"] + box["width"] - 3, box["y"] + box["height"] - 3)
+        page.mouse.move(*corner)
+        page.mouse.down()
+        page.mouse.move(corner[0] + 100, corner[1], steps=8)
+        page.mouse.up()
+        widened = round(dock.bounding_box()["width"])
+        assert widened > round(box["width"]) + 50
+        page.wait_for_timeout(600)  # the width's request lands
+        page.reload()
+        page.get_by_text("the tools").wait_for()
+        assert not page.get_by_text("the chat").is_visible()
+        assert (
+            abs(
+                round(page.locator(".sifti-dock-left").bounding_box()["width"])
+                - widened
+            )
+            <= 2
+        )
+    finally:
+        profiles._reset()

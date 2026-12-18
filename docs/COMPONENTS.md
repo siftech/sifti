@@ -671,6 +671,14 @@ Windows need Mantine Components 3.1 or later (`windows_available()`);
   width; `left_width=` and `right_width=` the docks' (the left one widens
   by dragging its corner; `resizable_left=False` stops it). `options=` on a
   `Sheet` reaches its `dmc.Drawer`, `dmc.Modal`, or `dmc.FloatingWindow`.
+- **Remembered:** `Sheets(..., remember=True)` keeps which docks each
+  person leaves open, and how wide they drag them, in their profile
+  (`sifti.profile`), and opens their pages that way next time. Build the
+  page in a layout function, so each person sees their own. Drawers,
+  modals, and windows always start closed. The two preferences
+  (`sifti.sheets.<group>.docks` and `.widths`) show in the profile panel,
+  and a reset forgets them. Widths are saved by `sifti.js` when the person
+  lets go of a dock's corner.
 
 ### Each user's theme
 

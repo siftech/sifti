@@ -8,6 +8,23 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.29.0 (2026-12-18)
+
+### Added
+
+- `Sheets(..., remember=True)`: each person's docks open as they left them,
+  and as wide. Which sheet each dock holds is saved in their profile as
+  they open and close them (the sheets' callback); a dock's width, when
+  they let go of its corner (`sifti.js`, through the new preference
+  route). Kept as two preferences of the group's, `sifti.sheets.<group>.docks`
+  and `sifti.sheets.<group>.widths`, listed in the profile panel. A name
+  no longer a dock on its side is passed over; drawers, modals, and windows
+  always start closed. The group itself is never changed: each request
+  draws its own person's docks (`Sheets.shown_state`, `shown_widths`).
+- `Preference(browser=True)`: a preference the page may save itself,
+  through `POST /_sifti/preference` (`{key, value}`, with a header another
+  site's page can't send); anything else is refused.
+
 ## 0.28.0 (2026-12-18)
 
 ### Added

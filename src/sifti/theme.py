@@ -516,7 +516,9 @@ def current_theme(theme: Theme | None = None) -> Theme:
     if active is not None:
         return active
     if _theme_cookie is not None:  # users choose themes in this app
-        chosen = _named_themes.get(_name_from_callback_cookie() or "")
+        chosen = _named_themes.get(
+            _profile_theme() or _name_from_callback_cookie() or ""
+        )
         if chosen is not None:
             return chosen
     return _default_theme
@@ -583,7 +585,7 @@ def user_theme_name() -> str | None:
     if name is not None:
         return name
     if _theme_cookie is not None:
-        name = _name_from_callback_cookie()
+        name = _profile_theme() or _name_from_callback_cookie()
         if name in _named_themes:
             return name
     return None
@@ -610,7 +612,9 @@ def install_theme(server: Any, *, cookie: str = THEME_COOKIE) -> None:
 
     @server.before_request
     def _set_theme() -> None:
-        name = flask.request.cookies.get(cookie)
+        # The person's profile first (sifti.profile: a signed-in user's, or
+        # this browser's), then the cookie: a first visit, or no profiles.
+        name = _profile_theme(in_requests=True) or flask.request.cookies.get(cookie)
         chosen = theme_from_request(name)
         # Set even when there's no choice: the request's end resets these,
         # undoing anything set_user_theme set in between.
@@ -634,14 +638,18 @@ def set_user_theme(
     cookie: str | None = None,
     max_age: int = 365 * 24 * 3600,
 ) -> Theme:
-    """In a callback: remember the user's theme (a cookie on this callback's
-    response, read by install_theme on later requests) and use it for the
-    rest of this request too. Returns the theme. Unknown names raise
-    KeyError naming the registered ones. What's already on the page keeps
-    its colors until drawn again (ThemeChooser reloads the page)."""
+    """In a callback: remember the user's theme (in their profile, when
+    there is one, sifti.profile; and a cookie on this callback's response,
+    read by install_theme on later requests) and use it for the rest of
+    this request too. Returns the theme. Unknown names raise KeyError naming
+    the registered ones. What's already on the page keeps its colors until
+    drawn again (ThemeChooser reloads the page)."""
     import dash
 
+    from .profile import THEME_PREFERENCE, set_preference
+
     chosen = theme_named(name)
+    set_preference(THEME_PREFERENCE, name)  # no profile: the cookie alone
     dash.callback_context.response.set_cookie(
         cookie or _theme_cookie or THEME_COOKIE,
         name,
@@ -652,6 +660,24 @@ def set_user_theme(
     _active_theme.set(chosen)
     _chosen_name.set(name)
     return chosen
+
+
+def _profile_theme(*, in_requests: bool = False) -> str | None:
+    """The theme the person's profile names (sifti.profile), if it's
+    registered; None without one. Inside a request only when asked
+    (install_theme's hook, which reads it once per request); elsewhere,
+    for a background callback, which has no request of its own."""
+    if not in_requests:
+        try:
+            import flask
+
+            if flask.has_request_context():
+                return None  # install_theme has set this request's theme
+        except ImportError:
+            pass
+    from .profile import THEME_PREFERENCE, saved_preference
+
+    return saved_preference(THEME_PREFERENCE)
 
 
 def _name_from_callback_cookie() -> str | None:

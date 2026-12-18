@@ -180,6 +180,8 @@ def mount_dash(
     attachment_max_size: int | None = None,
     user: Any = FROM_SETTINGS,
     logout_url: Any = FROM_SETTINGS,
+    profiles: bool = True,
+    profile_store: Any = None,
     **dash_options: Any,
 ) -> Any:
     """A Dash app, set up as sifti's components need, mounted in `server` at
@@ -226,6 +228,12 @@ def mount_dash(
     request), or None for no users. From settings unless given: user_header
     names a trusted proxy's header, else user_name (and user_id) a fixed
     user. logout_url: where UserMenu's Sign out goes (none without it).
+    profiles: keep each person's profile (sifti.profile: preferences, the
+    theme and language they chose), in profile_store (a ProfileStore), else
+    the SQLite file the settings' profile_path names (found from root when
+    relative), else in memory, with a warning. A browser with nobody signed
+    in gets a profile of its own unless the settings' session_profiles is
+    false.
     Other keyword arguments go to dash.Dash. title, assets, pages,
     cache_dir, secret_key, and debug come from `settings=` unless given.
     """
@@ -297,14 +305,8 @@ def mount_dash(
     app.server.config.update(JSON_SORT_KEYS=False)
     if debug:
         app.enable_dev_tools(debug=True)
-    if locale:
-        from .i18n import install_locale
-
-        install_locale(app.server)
-    if themes:
-        from .theme import install_theme
-
-        install_theme(app.server)
+    # In this order: each request's user, then their profile (which needs
+    # the user), then their language and theme (which read the profile).
     from .users import configure_users, install_user, resolver_from
 
     if user is FROM_SETTINGS:
@@ -317,6 +319,16 @@ def mount_dash(
         resolver = resolver_from(user=user)
     install_user(app.server, resolver)
     configure_users(logout_url=chosen(logout_url, settings, "logout_url", None))
+    if profiles:
+        _install_profiles(app.server, profile_store, settings, base)
+    if locale:
+        from .i18n import install_locale
+
+        install_locale(app.server)
+    if themes:
+        from .theme import install_theme
+
+        install_theme(app.server)
     if layout is None and not pages_dir:
         raise ValueError(
             "mount_dash needs a layout when there are no pages "
@@ -331,6 +343,40 @@ def mount_dash(
         add_favicon_route(server, favicon)
     server.mount(route.rstrip("/") or "/", middleware.WSGIMiddleware(app.server))
     return app
+
+
+def _install_profiles(server: Any, store: Any, settings: Any, base: Path) -> None:
+    """Profiles for mount_dash: in `store` if given, else in the SQLite file
+    the settings' profile_path names (relative to the app's root), else in
+    memory (install_profile warns)."""
+    from .profile import (
+        SESSION_PROFILE_DAYS,
+        SqliteProfileStore,
+        install_profile,
+    )
+
+    if store is None:
+        path = chosen(FROM_SETTINGS, settings, "profile_path", None)
+        if path:
+            located = Path(path).expanduser()
+            store = SqliteProfileStore(
+                located if located.is_absolute() else base / located
+            )
+    install_profile(
+        server,
+        store=store,
+        session_profiles=bool(
+            chosen(FROM_SETTINGS, settings, "session_profiles", True)
+        ),
+        session_profile_days=float(
+            chosen(
+                FROM_SETTINGS,
+                settings,
+                "session_profile_days",
+                SESSION_PROFILE_DAYS,
+            ),
+        ),
+    )
 
 
 def run(
@@ -498,6 +544,21 @@ def _make_settings_class() -> Any:
         logout_url: str | None = pydantic.Field(
             default=None,
             description="Where Sign out goes (a proxy's sign-out address).",
+        )
+        profile_path: str | None = pydantic.Field(
+            default=None,
+            description=(
+                "The profiles' SQLite file (preferences, pins, recent work), "
+                "beside the app's data; none: in memory, lost on restart."
+            ),
+        )
+        session_profiles: bool = pydantic.Field(
+            default=True,
+            description="A profile for each browser when nobody is signed in.",
+        )
+        session_profile_days: float = pydantic.Field(
+            default=7,
+            description="Session profiles idle this long are forgotten.",
         )
 
         @pydantic.field_validator("features", mode="before")

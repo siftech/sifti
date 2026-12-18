@@ -8,6 +8,49 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.27.0 (2026-12-18)
+
+### Added
+
+- `sifti.profile`: each person's profile, kept between visits. A signed-in
+  user's is keyed by their `User.id`; with nobody signed in, each browser
+  gets a session profile of its own (a random token in an HttpOnly cookie,
+  lasting until the browser closes; the store keeps only its hash), made
+  just in time and pruned after `session_profile_days` idle. Background
+  callbacks find the same profile.
+- Preferences: an app registers what it offers
+  (`register_preferences({key: Preference(default, choices=, check=,
+  label=, group=, show=)})`) and reads a person's choice with
+  `preference(key)` (their saved value if still allowed, else the
+  default); `set_preference`, `forget_preference`, `reset_preferences`,
+  `saved_preferences`. A saved value the app no longer allows, or a key it
+  stopped registering, is ignored, never an error, and kept until reset.
+- The store: `SqliteProfileStore(path)`, one file per deployment, shared
+  by every process (WAL mode, a short transaction per change), its schema
+  versioned and migrated in order on open; `MemoryProfileStore()` for tests
+  and development; the `ProfileStore` protocol for others.
+- Settings: `profile_path` (the SQLite file, relative to the app's root;
+  none: in memory, with a warning), `session_profiles` (default true),
+  `session_profile_days` (default 7). `mount_dash` installs profiles
+  (`profiles=False` to not; `profile_store=` for a store of your own);
+  `install_profile(app.server, store=...)` for an app made another way,
+  after `install_user`.
+- `sifti.profile_panel.ProfilePanel()`: a person's saved preferences in a
+  grid, to forget selected ones or reset them all (the page drawn again
+  when the theme or language goes back to its default). Its words are in
+  the catalogs as drafts.
+
+### Changed
+
+- The theme and language a person chooses are kept in their profile too
+  (`sifti.theme` and `sifti.language`), and read from it ahead of their
+  cookies, which remain for a first visit and apps without profiles.
+  `set_user_theme` and `set_user_locale` save to both.
+- `mount_dash` installs users before languages and themes (which now read
+  the person's profile); an app installing them itself does the same:
+  `install_user`, then `install_profile`, then `install_locale` and
+  `install_theme`.
+
 ## 0.26.0 (2026-12-17)
 
 ### Added

@@ -295,9 +295,13 @@ def install_locale(server: Any, *, cookie: str = DEFAULT_COOKIE) -> None:
 
     @server.before_request
     def _set_locale() -> None:
+        from .profile import LANGUAGE_PREFERENCE, saved_preference
+
         request = flask.request
         accepted = [code for code, _ in request.accept_languages]
-        locale = locale_from_request(request.cookies.get(cookie), accepted)
+        # The person's profile first (sifti.profile), then the cookie.
+        chosen = saved_preference(LANGUAGE_PREFERENCE) or request.cookies.get(cookie)
+        locale = locale_from_request(chosen, accepted)
         flask.g.sifti_locale_token = _current.set(locale)
 
     @server.teardown_request
@@ -313,13 +317,17 @@ def set_user_locale(
     cookie: str = DEFAULT_COOKIE,
     max_age: int = 365 * 24 * 3600,
 ) -> str:
-    """In a callback: remember the user's language (a cookie on this
-    callback's response, read by install_locale on later requests) and use
-    it for the rest of this request too. Returns the locale, normalized.
-    Text already on the page keeps its language until redrawn."""
+    """In a callback: remember the user's language (in their profile, when
+    there is one, sifti.profile; and a cookie on this callback's response,
+    read by install_locale on later requests) and use it for the rest of
+    this request too. Returns the locale, normalized. Text already on the
+    page keeps its language until redrawn."""
     import dash
 
+    from .profile import LANGUAGE_PREFERENCE, set_preference
+
     locale = normalize_locale(code)
+    set_preference(LANGUAGE_PREFERENCE, locale)  # no profile: the cookie alone
     dash.callback_context.response.set_cookie(
         cookie,
         locale,

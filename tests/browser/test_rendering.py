@@ -427,3 +427,48 @@ def test_choosing_a_theme_draws_the_page_again_in_it(serve, page):
     )
     assert color == f"rgb({red}, {green}, {blue})"  # the panel's text: amber
     assert page.get_by_label("Dark").is_checked()
+
+
+def test_a_theme_kept_in_a_session_profile_is_forgotten_from_the_panel(serve, page):
+    # Nobody signed in: the browser's own session profile keeps the theme
+    # chosen; the profile panel lists it, and forgetting it draws the page
+    # again in the app's default.
+    pytest.importorskip("dash_ag_grid")
+    from sifti import profile as profiles
+    from sifti.mantine import ThemeChooser
+    from sifti.profile import MemoryProfileStore, install_profile
+    from sifti.profile_panel import ProfilePanel
+
+    def layout():
+        return html.Div([ThemeChooser(["light", "dark"]), ProfilePanel()])
+
+    def callbacks(app):
+        install_profile(app.server, store=MemoryProfileStore())
+
+    def scheme():
+        return page.evaluate(
+            "document.documentElement.getAttribute('data-mantine-color-scheme')",
+        )
+
+    try:
+        page.goto(serve(layout, callbacks))
+        page.get_by_text("this profile lasts until you close").wait_for()
+        page.get_by_label("Dark").check()
+        page.wait_for_function(
+            "document.documentElement.getAttribute('data-mantine-color-scheme') "
+            "=== 'dark'",
+            timeout=5000,
+        )
+        # The panel lists the theme, kept in this browser's profile.
+        row = page.locator(".ag-row", has_text="Theme")
+        row.wait_for()
+        row.locator(".ag-checkbox-input").check()
+        page.get_by_role("button", name="Forget selected").click()
+        page.wait_for_function(
+            "document.documentElement.getAttribute('data-mantine-color-scheme') "
+            "=== 'light'",
+            timeout=5000,
+        )
+        assert scheme() == "light"
+    finally:
+        profiles._reset()

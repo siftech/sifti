@@ -48,6 +48,10 @@ needn't:
 - **Users:** each request gets its user (`sifti.users.current_user()`), from
   the settings' `user_name` (one user) or `user_header` (behind a trusted
   proxy); `logout_url` gives `UserMenu` its Sign out item.
+- **Profiles:** each person's preferences kept between visits
+  (`sifti.profile`), a signed-in user's or, with nobody signed in, the
+  browser's own; in the SQLite file the settings' `profile_path` names (set
+  it: without one they're in memory, lost on restart).
 - **Notifications:** its default layout includes the notification center, with
   the id `notify` sends to. A layout of your own needs `NotificationCenter()`.
 - **Mantine's React version,** chosen to match the installed Mantine
@@ -57,6 +61,8 @@ Apps not using `sifti.server` set these themselves: `install_locale(app.server)`
 `install_theme(app.server)` (and `forceColorScheme` on their own
 `MantineProvider`), `sifti.install(app)` for sifti's own callbacks,
 `install_user(app.server, resolver)` and `configure_users(logout_url=...)`,
+`install_profile(app.server, store=...)` (after `install_user`, before
+`install_locale` and `install_theme`),
 `configure_attachments(store=..., secret_key=...)`, and a `NotificationCenter()`
 in the layout.
 

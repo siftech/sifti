@@ -120,6 +120,37 @@ user's id is their name as a slug (`rosa-siftie`) unless `user_id` is set. The
 header resolver trusts the header it's given, so it belongs only behind a
 proxy that sets it.
 
+## Profiles
+
+Each person's preferences are kept between visits (`sifti.profile`): a
+signed-in user's by their `id`, and with nobody signed in, a session profile
+of the browser's own, until it closes. The app registers what it offers, and
+reads a person's choice anywhere in a request (or background callback):
+
+```python
+from sifti.profile import Preference, preference, register_preferences, set_preference
+
+register_preferences(
+    {
+        "flows.edge_labels": Preference(
+            "hover",
+            choices=("always", "hover", "off"),
+            label="Edge labels",
+            group="Display",
+        ),
+    },
+)
+preference("flows.edge_labels")  # their choice, else "hover"
+set_preference("flows.edge_labels", "off")  # in a callback
+```
+
+A value the app no longer allows, or a key it stopped registering, is
+ignored (the default is used), never an error. The theme and language a
+person chooses are kept here too, ahead of their cookies. Profiles live in
+a SQLite file, `profile_path` in the settings (relative to the app's root);
+without one, in memory, with a warning. `ProfilePanel()` (in
+`sifti.profile_panel`) lists what a person has saved, to forget or reset.
+
 ## Translations
 
 sifti ships Spanish, Simplified and Traditional Chinese, and Japanese catalogs

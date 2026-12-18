@@ -2485,15 +2485,15 @@ type = ["importlib_metadata (>=7.0.2) ; python_version < \"3.10\"", "jaraco.deve
 
 [[package]]
 name = "siftflo"
-version = "0.3.0"
+version = "0.13.0"
 description = "SIFT's flow canvas for Dash: cards, glyphs, and the edges between their ports, on React Flow."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "extra == \"flows\" or extra == \"all\""
 files = [
-    {file = "siftflo-0.3.0-py3-none-any.whl", hash = "sha256:48a647d9a21f82c4740f9bfcae4a7bcf7e74335c0e625e9af367345e487ef51b"},
-    {file = "siftflo-0.3.0.tar.gz", hash = "sha256:f41c012df4f8df0bd83334f2e8a6815455b657711d7e042713ac45145f20f6c8"},
+    {file = "siftflo-0.13.0-py3-none-any.whl", hash = "sha256:1392be3d8a1ce615cc1d598260bdff43df70829672dafba986ff101862ff8919"},
+    {file = "siftflo-0.13.0.tar.gz", hash = "sha256:1d9e651dd9bf71d6cf3c4ff36acffaf5cf4d7df424a17a0d116bb7b606eed6ec"},
 ]
 
 [package.dependencies]
@@ -2716,4 +2716,4 @@ stats = ["scipy"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11"
-content-hash = "0407da25c18170e63f962aac8aab1f9d40b785d30d42091b00de8aaeea4d2cb0"
+content-hash = "5009f52d8e1079d54f7e971cf0e351c0210ecc3a3a89ff7f5fbba6ee2b2a03bc"

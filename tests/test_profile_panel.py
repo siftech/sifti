@@ -162,3 +162,23 @@ def test_the_recent_tab_lists_links_to_remove_or_clear():
         left = remove_or_clear([{"key": rows[0]["key"]}], None)
         assert [row["kind"] for row in left] == ["session"]
         assert remove_or_clear(None, PROFILE_CLEAR) == []
+
+
+def test_forgotten_choices_cookies_are_expired_with_set_cookie():
+    # A callback's response in Dash 4 sets cookies, and has no
+    # delete_cookie: expired with set_cookie, empty and at once.
+    from sifti.profile_panel import _clear_cookies
+
+    class Response:
+        def __init__(self):
+            self.cookies = []
+
+        def set_cookie(self, name, value, **options):
+            self.cookies.append((name, value, options["max_age"]))
+
+    response = Response()
+    _clear_cookies(
+        [THEME_PREFERENCE, profiles.LANGUAGE_PREFERENCE],
+        response,
+    )
+    assert response.cookies == [("sifti_theme", "", 0), ("sifti_locale", "", 0)]

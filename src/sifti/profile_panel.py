@@ -307,9 +307,12 @@ def remove_or_clear(
     return recent_rows()
 
 
-def _clear_cookies(redrawn: list[str]) -> None:
+def _clear_cookies(redrawn: list[str], response: Any = None) -> None:
     """Clear the cookies the theme and language fall back to, for those
-    forgotten: otherwise the cookie would bring the choice straight back."""
+    forgotten: otherwise the cookie would bring the choice straight back.
+    Expired with set_cookie (empty, max_age 0), which every Dash's callback
+    response has, as set_user_theme uses it; Dash 4's has no
+    delete_cookie."""
     from .i18n import DEFAULT_COOKIE
     from .theme import THEME_COOKIE, _theme_cookie
 
@@ -317,9 +320,10 @@ def _clear_cookies(redrawn: list[str]) -> None:
         profiles.THEME_PREFERENCE: _theme_cookie or THEME_COOKIE,
         profiles.LANGUAGE_PREFERENCE: DEFAULT_COOKIE,
     }
-    response = dash.callback_context.response
+    if response is None:
+        response = dash.callback_context.response
     for key in redrawn:
-        response.delete_cookie(names[key])
+        response.set_cookie(names[key], "", max_age=0, samesite="Lax")
 
 
 def _register_profile_panel() -> None:

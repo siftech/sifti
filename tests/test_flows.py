@@ -55,6 +55,9 @@ def test_the_canvas_takes_the_theme_s_colors_and_font():
     dark = flow_variables(Theme(app=DARK))
     assert dark["--sf-ink"] == DARK.text  # amber on black
     assert dark["--sf-selection"] == DARK.heading
+    # What the app points at: the theme's highlight, not siftflo's blue.
+    assert light["--sf-highlight"] == LIGHT.highlight
+    assert dark["--sf-highlight"] == DARK.highlight
     # Every value is a CSS variable siftflo reads.
     assert all(name.startswith("--sf-") for name in light)
 
@@ -83,6 +86,8 @@ def test_the_canvas_s_words_are_the_reader_s():
         flow = Flow(payback())
     assert flow.labels["compact"] == "Compacto"
     assert flow.labels["detail"] == "Detalle: {level}"  # siftflo fills it in
+    assert flow.labels["status"] == "Estado: {label}"
+    assert flow_labels()["status"] == "Status: {label}"
     # The app's own words win.
     assert Flow(payback(), labels={"glyph": "Dot"}).labels["glyph"] == "Dot"
 

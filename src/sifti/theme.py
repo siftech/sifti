@@ -241,6 +241,12 @@ class AppStyle:
     # How strongly the app's own text must stand out on colored fills it sits
     # on, such as label badges (see Theme.text_fill): lower is more vivid.
     fill_contrast: float = 7.0
+    # What the app points at from elsewhere on the screen (a flow canvas's
+    # highlighted nodes, while a list entry naming them is hovered): SIFT's
+    # purple by default (sifti.brand's highlight). Vivid where the concept
+    # colors are muted, and neither pole's red or blue, so it reads as
+    # "this one, now", never as a data color.
+    highlight: str = "#a000aa"
 
     def __post_init__(self) -> None:
         if self.fill_contrast < 1:
@@ -268,6 +274,7 @@ class AppStyle:
                 "border": self.border,
                 "grid": self.grid,
                 "marks": self.marks,
+                "highlight": self.highlight,
             },
         )
 
@@ -294,6 +301,7 @@ DARK = AppStyle(
     border="#3a3a3a",
     grid="#222222",
     marks="#c9a54a",  # muted amber, like the app chrome
+    highlight="#c864d7",  # SIFT's light purple: SIFT's purple is too dark on black
 )
 
 

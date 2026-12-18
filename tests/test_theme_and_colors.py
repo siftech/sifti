@@ -12,11 +12,13 @@ from sifti.colors import (
     current_concept_colors,
     use_concept_colors,
 )
+from sifti.presets import AMBER_ON_BLACK, NARROW_LIGHT
 from sifti.template import plotly_template
 from sifti.theme import (
     DARK,
     LIGHT,
     STANDARD_DATA,
+    AppStyle,
     DataStyle,
     Theme,
     contrast_ratio,
@@ -113,6 +115,36 @@ def test_poles_map_to_red_and_blue():
     finally:
         poles._axes.clear()
         poles._axes.update(saved)
+
+
+@pytest.mark.parametrize(
+    "app",
+    [LIGHT, DARK, AMBER_ON_BLACK.app, NARROW_LIGHT.app],
+    ids=["light", "dark", "amber", "narrow"],
+)
+def test_the_highlight_stands_out_and_is_no_data_color(app):
+    # A highlight is what the app points at, now: it must show on the page
+    # (3:1, as graphics need) and never pass for a pole or a concept.
+    assert contrast_ratio(app.highlight, app.background) >= 3
+    assert app.highlight.lower() not in {color.lower() for color in DATA_COLORS}
+
+
+def test_the_highlight_is_sift_s_purple_light_on_dark_pages():
+    assert LIGHT.highlight == "#a000aa"
+    assert DARK.highlight == "#c864d7"
+    with pytest.raises(ValueError, match="#rrggbb"):
+        AppStyle(
+            name="bad",
+            background="#ffffff",
+            surface="#ffffff",
+            text="#000000",
+            heading="#000000",
+            muted_text="#555555",
+            border="#cccccc",
+            grid="#eeeeee",
+            marks="#777777",
+            highlight="purple",
+        )
 
 
 def test_palette_may_not_reuse_meaningful_colors():

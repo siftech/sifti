@@ -8,6 +8,22 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.26.0 (2026-12-17)
+
+### Added
+
+- `AppStyle.highlight`: what the app points at from elsewhere on the screen
+  (a list entry hovered, its nodes lit on a flow canvas). SIFT's purple
+  (`#a000aa`, `sifti.brand`'s highlight) by default; SIFT's light purple
+  (`#c864d7`) in the dark and amber-on-black themes, where the purple is
+  too dark. Vivid where the concept colors are muted, and neither pole's
+  red nor blue. A theme of your own may set its own.
+- `sifti.flows`: the canvas's `--sf-highlight` is the theme's highlight
+  (siftflo 0.7.0's `highlighted`), in place of siftflo's placeholder blue,
+  which sat beside sifti's positive pole; and the canvas's spoken status
+  label (`"Status: {label}"`, siftflo 0.6.0) in the reader's language,
+  shipped as drafts in the catalogs awaiting review.
+
 ## 0.25.0 (2026-12-17)
 
 ### Added

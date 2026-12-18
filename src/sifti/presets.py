@@ -32,6 +32,7 @@ AMBER_ON_BLACK = Theme(
         border="#3d3422",
         grid="#1f1a11",
         marks="#e0a84a",  # single-series marks: amber, no data meaning
+        highlight="#c864d7",  # SIFT's light purple, as the dark theme's
         font_family='"Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
         heading_size=16,
         heading_weight=600,

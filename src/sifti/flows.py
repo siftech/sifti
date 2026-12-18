@@ -74,7 +74,7 @@ EDGE_BLEND = 0.5
 
 def flow_variables(theme: Theme | None = None) -> dict[str, str]:
     """siftflo's CSS variables from a sifti theme (the current one by
-    default): its text, muted text, borders, surfaces, and font. The rest
+    default): its text, muted text, borders, surfaces, highlight, and font. The rest
     (a picture's plate, shadows, a title row's tint) keep siftflo's own
     light or dark values, which Flow chooses as the theme's page is.
 
@@ -97,6 +97,10 @@ def flow_variables(theme: Theme | None = None) -> dict[str, str]:
         "--sf-glyph-ink": app.background,
         # Selection: an ink ring no data color can be mistaken for.
         "--sf-selection": app.heading,
+        # What the app points at from beside the canvas (siftflo's
+        # `highlighted`): the theme's highlight, not siftflo's placeholder
+        # blue, which sits beside sifti's positive pole.
+        "--sf-highlight": app.highlight,
     }
 
 
@@ -108,6 +112,7 @@ def flow_labels() -> dict[str, str]:
         "glyph": tr("Glyph"),
         "detail": tr("{level} detail"),
         "note": tr("Note: {text}"),
+        "status": tr("Status: {label}"),
     }
 
 

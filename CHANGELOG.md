@@ -8,6 +8,42 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.28.0 (2026-12-18)
+
+### Added
+
+- Pins (`sifti.profile`): `pin(kind, item, title=)`, `unpin`, `is_pinned`,
+  `pins(kind=)`, `pinned_items(kind)`, `pinned_first(rows, kind=, key=)`,
+  `pinned_only(rows, kind=, key=)`. A pin is an item's kind and id (the
+  app's own, opaque to sifti) with its title as pinned, in a space
+  (`install_profile(space=)`, or `mount_dash(profile_space=)`: a function of
+  the request, such as the app's workspace or corpus; one space by
+  default), private to the person.
+- Pin controls (`sifti.pins`): `PinToggle(kind, item, title=)`, outlined
+  until pinned and filled once it is, and `pin_column(kind, item_field=,
+  title_field=)` with `pin_rows(rows, kind=)` for a grid (an unpinned row's
+  pin shows on hover). A click pins at once, in the browser: sifti.js sends
+  it to the server's pins route (`/_sifti/pins`, which wants a header
+  another site's page can't send), with no Dash callback. With no profile
+  to pin to, the settings' `pins_without_profile` hides them (the default)
+  or disables them.
+- On the flow canvas (`sifti.flows`): `Flow(graph, pins=kind)` offers a pin
+  on every node, siftflo 0.13.0's toggle marks, the person's pins shown;
+  `save_toggled_pin(toggled, kind, title=)` saves what they flip, from the
+  app's callback on `toggledMark`; `with_pins` and `pin_vocabulary` for
+  graphs drawn otherwise.
+- Recent work: `note_recent(kind, ref, title=, href=)` (again: to the top),
+  `recent(kind=, limit=)`, `forget_recent(entries=)`; the latest 50 kept per
+  person and space. Only a reference and a link: the work stays with the
+  app's data.
+- `ProfilePanel` gains Pins (select to unpin) and Recent (links to the
+  work; select to remove, or clear) tabs. Their words, and the pin's, are
+  in the catalogs as drafts.
+
+### Changed
+
+- **Breaking:** `sifti[flows]` needs siftflo 0.13 or later (toggle marks).
+
 ## 0.27.0 (2026-12-18)
 
 ### Added

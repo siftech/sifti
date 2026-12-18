@@ -472,3 +472,64 @@ def test_a_theme_kept_in_a_session_profile_is_forgotten_from_the_panel(serve, pa
         assert scheme() == "light"
     finally:
         profiles._reset()
+
+
+def test_pins_flip_at_once_and_are_kept(serve, page):
+    # A pin toggle and a grid's pin column, clicked as a person would: each
+    # shows the pin at once and the person's profile keeps it.
+    pytest.importorskip("dash_ag_grid")
+    from sifti import profile as profiles
+    from sifti.grid import Grid, text_column
+    from sifti.pins import PinToggle, pin_column, pin_rows
+    from sifti.profile import MemoryProfileStore, install_profile
+
+    store = MemoryProfileStore()
+    rows = [{"id": "s-1", "text": "One"}, {"id": "s-2", "text": "Two"}]
+
+    def layout():
+        return html.Div(
+            [
+                html.Div(PinToggle("statement", "s-9", title="Nine"), id="toggle"),
+                Grid(
+                    pin_rows(rows, kind="statement"),
+                    [pin_column("statement", title_field="text"), text_column("text")],
+                    id="grid",
+                    row_id="id",
+                ),
+            ],
+        )
+
+    def callbacks(app):
+        install_profile(app.server, store=store)
+
+    def pinned():
+        return {pin.item for owner in owners() for pin in store.pins(owner, "", None)}
+
+    def owners():
+        rows = store._connection().execute("SELECT kind, id FROM owners").fetchall()
+        return [profiles.Owner(kind, owner) for kind, owner in rows]
+
+    try:
+        page.goto(serve(layout, callbacks))
+        toggle = page.locator("#toggle .sifti-pin")
+        toggle.wait_for()
+        assert toggle.get_attribute("aria-pressed") == "false"
+        toggle.click()
+        assert toggle.get_attribute("aria-pressed") == "true"  # at once
+        page.wait_for_timeout(300)  # the request lands
+        assert pinned() == {"s-9"}
+        # The grid: an unpinned row's pin shows on hover; a click pins it.
+        row = page.locator('.ag-row[row-id="s-2"]')
+        row.hover()
+        row.locator(".sifti-pin").click()
+        page.wait_for_timeout(300)
+        assert pinned() == {"s-9", "s-2"}
+        assert row.locator(".sifti-pin").get_attribute("aria-pressed") == "true"
+        # Drawn again: as kept.
+        page.reload()
+        page.locator('.ag-row[row-id="s-2"] .sifti-pin[aria-pressed="true"]').wait_for()
+        assert page.locator("#toggle .sifti-pin").get_attribute("aria-pressed") == (
+            "true"
+        )
+    finally:
+        profiles._reset()

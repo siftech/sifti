@@ -126,3 +126,57 @@ def test_concept_colors_are_the_screen_s():
         assert concept_color("nato") == colors.others_color  # no color of its own
     with pytest.raises(ValueError, match="assign_concept_colors"):
         concept_color("russia")  # no colors in use, none given
+
+
+# ------------------------------------------------------------------- pins
+
+
+def test_a_graph_with_pins_offers_the_pin_and_shows_the_person_s():
+    from sifti import profile as profiles
+    from sifti.flows import PINNED, pin_vocabulary, with_pins
+    from sifti.profile import MemoryProfileStore, Owner, use_owner
+
+    profiles._reset()
+    profiles._store = MemoryProfileStore()
+    try:
+        with use_owner(Owner("user", "rosa")):
+            profiles.pin("claim", "claim")
+            shaped = with_pins(payback(), "claim")
+        marks = shaped["vocabulary"]["marks"]
+        assert marks[PINNED] == pin_vocabulary()["marks"][PINNED]
+        assert marks[PINNED]["toggle"] is True
+        nodes = {node["id"]: node for node in shaped["nodes"]}
+        assert nodes["claim"]["marks"] == [PINNED]
+        assert not nodes["rate"]["marks"]
+        with use_locale("es"):
+            assert pin_vocabulary()["marks"][PINNED]["label"] == "Anclado"
+    finally:
+        profiles._reset()
+
+
+def test_a_pin_flipped_on_the_canvas_is_saved():
+    from sifti import profile as profiles
+    from sifti.flows import PINNED, save_toggled_pin
+    from sifti.profile import MemoryProfileStore, Owner, use_owner
+
+    profiles._reset()
+    profiles._store = MemoryProfileStore()
+    try:
+        with use_owner(Owner("user", "rosa")):
+            event = {"id": "claim", "mark": PINNED, "on": True, "data": {"rid": 7}}
+            assert save_toggled_pin(event, "claim", title="Payback ≤ 10 yr")
+            assert save_toggled_pin(
+                event,
+                "record",
+                item=lambda toggled: toggled["data"]["rid"],
+            )
+            assert [(pin.kind, pin.item) for pin in profiles.pins()] == [
+                ("record", "7"),
+                ("claim", "claim"),
+            ]
+            assert not save_toggled_pin({**event, "mark": "starred"}, "claim")
+            assert not save_toggled_pin(None, "claim")
+            assert save_toggled_pin({**event, "on": False}, "claim")
+            assert profiles.pinned_items("claim") == set()
+    finally:
+        profiles._reset()

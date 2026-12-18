@@ -29,7 +29,7 @@ Install with ``pip install 'sifti[flows]'``. siftflo needs React 19, which
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from ._optional import require
@@ -57,9 +57,13 @@ __all__ = [
     "concept_color",
     "confidence_color",
     "edge_id",
+    "PINNED",
     "flow_labels",
     "flow_variables",
+    "pin_vocabulary",
     "row",
+    "save_toggled_pin",
+    "with_pins",
 ]
 
 # How far the canvas's ground leans from the page toward its muted text:
@@ -116,6 +120,79 @@ def flow_labels() -> dict[str, str]:
     }
 
 
+# The canvas's pin (siftflo 0.13.0's toggle marks): a mark a person sets on a
+# node, saved in their profile (sifti.profile).
+PINNED = "pinned"
+
+
+def pin_vocabulary() -> dict[str, Any]:
+    """The pinned toggle mark, its words in the reader's language, as a
+    vocabulary to merge into a graph's."""
+    return {
+        "marks": {
+            PINNED: {
+                "label": tr("Pinned"),
+                "offer": tr("Pin"),
+                "icon": "pin",
+                "toggle": True,
+            },
+        },
+    }
+
+
+def with_pins(
+    graph: Any,
+    kind: str,
+    *,
+    item: Callable[[Mapping[str, Any]], Any] | None = None,
+) -> dict[str, Any]:
+    """`graph` (a FlowGraph, or a dict of its shape) as a dict, with the
+    pinned toggle mark in its vocabulary and on each node the person has
+    pinned as `kind`: a node's item is its id, or item(node) (its `data`'s
+    record id, say). Flow(graph, pins=kind) does this itself."""
+    from . import profile as profiles
+
+    shaped = graph.to_plotly_json() if hasattr(graph, "to_plotly_json") else graph
+    shaped = dict(shaped or {})
+    vocabulary = dict(shaped.get("vocabulary") or {})
+    marks = {**(vocabulary.get("marks") or {}), **pin_vocabulary()["marks"]}
+    vocabulary["marks"] = marks
+    shaped["vocabulary"] = vocabulary
+    pinned = profiles.pinned_items(kind)
+    item_of = item or (lambda node: node.get("id"))
+    nodes = []
+    for node in shaped.get("nodes") or []:
+        marked = [mark for mark in node.get("marks") or [] if mark != PINNED]
+        if str(item_of(node)) in pinned:
+            marked.append(PINNED)
+        nodes.append({**node, "marks": marked or None})
+    shaped["nodes"] = nodes
+    return shaped
+
+
+def save_toggled_pin(
+    toggled: Mapping[str, Any] | None,
+    kind: str,
+    *,
+    item: Callable[[Mapping[str, Any]], Any] | None = None,
+    title: str | Callable[[Mapping[str, Any]], str | None] | None = None,
+) -> bool:
+    """Save a pin a person flipped on the canvas (its `toggledMark` event)
+    in their profile, as `kind`: the item is the node's id, or item(event)
+    (from the event's `data`, say); the title kept with the pin is `title`
+    (or title(event)). Call it from the app's callback on toggledMark. True
+    once saved; False for another mark, no event, or no profile."""
+    from . import profile as profiles
+
+    if not toggled or toggled.get("mark") != PINNED:
+        return False
+    found = str(item(toggled) if item else toggled.get("id"))
+    if not toggled.get("on"):
+        return profiles.unpin(kind, found)
+    named = title(toggled) if callable(title) else title
+    return profiles.pin(kind, found, named)
+
+
 def Flow(  # noqa: N802  (a component, named as Dash's are)
     graph: Any = None,
     *,
@@ -123,15 +200,21 @@ def Flow(  # noqa: N802  (a component, named as Dash's are)
     labels: Mapping[str, str] | None = None,
     colorMode: str | None = None,  # noqa: N803  (siftflo's prop, by its name)
     style: Mapping[str, Any] | None = None,
+    pins: str | None = None,
     **props: Any,
 ) -> Any:
     """siftflo's canvas showing `graph` (a FlowGraph, or a dict of its
     shape), in sifti's theme: its colors and font (`style` adds to them, and
     wins), light or dark as the theme's page is (unless `colorMode` says),
-    and its words in the reader's language (`labels` adds to them). Every
-    other keyword is siftflo.Flow's: `id`, `measures`, `levelZoom`,
-    `calloutMode`, `fitView`, and the rest."""
+    and its words in the reader's language (`labels` adds to them). pins: a
+    kind, to offer a pin on every node and show the person's pins of that
+    kind (with_pins; nodes' ids are the items); save what they flip with
+    save_toggled_pin in a callback on toggledMark. Every other keyword is
+    siftflo.Flow's: `id`, `measures`, `levelZoom`, `calloutMode`,
+    `fitView`, and the rest."""
     active = current_theme(theme)
+    if pins is not None:
+        graph = with_pins(graph, pins)
     return siftflo.Flow(
         graph,
         style={**flow_variables(active), **(style or {})},

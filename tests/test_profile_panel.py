@@ -130,3 +130,35 @@ class _StandInServer:
 
     def after_request(self, function):
         return function
+
+
+def test_the_pins_tab_lists_pins_to_unpin():
+    from sifti.profile_panel import pin_rows, unpin_selected
+
+    with use_owner(ROSA):
+        profiles.pin("statement", "s-1", "The rebate pays")
+        profiles.pin("tool", "search")
+        rows = pin_rows()
+        assert [(row["kind"], row["title"]) for row in rows] == [
+            ("tool", "search"),  # no title kept: its id
+            ("statement", "The rebate pays"),
+        ]
+        assert rows[0]["pinned"].endswith("UTC")
+        left = unpin_selected([{"key": rows[0]["key"]}])
+    assert [row["item"] for row in left] == ["s-1"]
+
+
+def test_the_recent_tab_lists_links_to_remove_or_clear():
+    from sifti.profile_panel import PROFILE_CLEAR, recent_rows, remove_or_clear
+
+    with use_owner(ROSA):
+        profiles.note_recent("session", "a1", title="Payback [draft]", href="/s/a1")
+        profiles.note_recent("context", "c9", title="Ports")
+        rows = recent_rows()
+        assert [row["title"] for row in rows] == [
+            "Ports",  # no link: its words alone
+            "[Payback \\[draft\\]](</s/a1>)",
+        ]
+        left = remove_or_clear([{"key": rows[0]["key"]}], None)
+        assert [row["kind"] for row in left] == ["session"]
+        assert remove_or_clear(None, PROFILE_CLEAR) == []

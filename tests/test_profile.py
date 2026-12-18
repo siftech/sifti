@@ -383,3 +383,144 @@ class _StandInServer:
 
     def teardown_request(self, function):
         return function
+
+
+# ------------------------------------------------------------------ pins
+
+
+def test_pins_are_kept_by_space_latest_first(store, monkeypatch):
+    clock = iter(range(1000, 2000))
+    monkeypatch.setattr(profiles.time, "time", lambda: float(next(clock)))
+    space = {"name": "corpus-a"}
+    profiles._space = lambda: space["name"]
+    with use_owner(ROSA):
+        assert profiles.pin("statement", "s-1", "First") is True
+        profiles.pin("statement", "s-2", "Second")
+        profiles.pin("source", "d-9", "A report")
+        found = profiles.pins("statement")
+        assert [(pin.item, pin.title) for pin in found] == [
+            ("s-2", "Second"),
+            ("s-1", "First"),
+        ]
+        assert profiles.is_pinned("statement", "s-1")
+        assert profiles.pinned_items("source") == {"d-9"}
+        space["name"] = "corpus-b"  # another corpus: pins of its own
+        assert profiles.pins() == []
+        space["name"] = "corpus-a"
+        assert profiles.unpin("statement", "s-1") is True
+        assert not profiles.is_pinned("statement", "s-1")
+    with use_owner(PAT):  # private to each person
+        assert profiles.pins() == []
+
+
+def test_pinning_again_keeps_the_time_and_refreshes_the_title(store, monkeypatch):
+    clock = iter(range(10, 100, 10))  # each reading of the clock, later
+    monkeypatch.setattr(profiles.time, "time", lambda: float(next(clock)))
+    with use_owner(ROSA):
+        profiles.pin("statement", "s-1", "Old words")
+        (first,) = profiles.pins()
+        profiles.pin("statement", "s-1", "New words")
+        (again,) = profiles.pins()
+    assert (first.title, again.title) == ("Old words", "New words")
+    assert again.pinned == first.pinned  # when it was first pinned
+
+
+def test_pinned_rows_first_or_alone(store):
+    rows = [{"id": "a"}, {"id": "b"}, {"id": "c"}, {"id": "d"}]
+    with use_owner(ROSA):
+        profiles.pin("tool", "c")
+        profiles.pin("tool", "a")
+        assert [row["id"] for row in profiles.pinned_first(rows, kind="tool")] == [
+            "a",
+            "c",
+            "b",
+            "d",
+        ]
+        only = profiles.pinned_only(rows, kind="tool", key=lambda row: row["id"])
+        assert [row["id"] for row in only] == ["a", "c"]
+    with use_owner(None):  # no profile: nothing pinned, nothing saved
+        assert profiles.pinned_first(rows, kind="tool") == rows
+        assert profiles.pin("tool", "a") is False
+
+
+def test_the_pins_route_pins_for_the_requests_profile():
+    server, store = _app()
+    client = server.test_client()
+    signed_in = {"X-Forwarded-User": "u-1842", profiles.PINS_HEADER: "1"}
+    answer = client.post(
+        profiles.PINS_ROUTE,
+        json={"kind": "statement", "item": "s-1", "title": "Words", "on": True},
+        headers=signed_in,
+    )
+    assert answer.status_code == 200 and answer.get_json() == {"on": True}
+    (found,) = store.pins(Owner("user", "u-1842"), "", None)
+    assert (found.kind, found.item, found.title) == ("statement", "s-1", "Words")
+    client.post(
+        profiles.PINS_ROUTE,
+        json={"kind": "statement", "item": "s-1", "on": False},
+        headers=signed_in,
+    )
+    assert store.pins(Owner("user", "u-1842"), "", None) == []
+
+
+def test_the_pins_route_wants_its_header_and_a_pin():
+    server, store = _app()
+    client = server.test_client()
+    pin = {"kind": "statement", "item": "s-1", "on": True}
+    headers = {"X-Forwarded-User": "u-1842"}
+    # Without the header (a form on another site could send this): refused.
+    assert client.post(profiles.PINS_ROUTE, json=pin, headers=headers).status_code == (
+        400
+    )
+    headers[profiles.PINS_HEADER] = "1"
+    bad = client.post(profiles.PINS_ROUTE, json={"kind": 3}, headers=headers)
+    assert bad.status_code == 400
+    assert store.pins(Owner("user", "u-1842"), "", None) == []
+
+
+def test_the_pins_route_refuses_with_no_profile():
+    server, _store = _app(session_profiles=False)
+    answer = server.test_client().post(
+        profiles.PINS_ROUTE,
+        json={"kind": "statement", "item": "s-1", "on": True},
+        headers={profiles.PINS_HEADER: "1"},
+    )
+    assert answer.status_code == 403
+
+
+def test_pins_without_a_profile_are_hidden_or_disabled():
+    assert profiles.pins_without_profile() == "hide"
+    install_profile(
+        _StandInServer(),
+        store=MemoryProfileStore(),
+        pins_without_profile="disable",
+    )
+    assert profiles.pins_without_profile() == "disable"
+    with pytest.raises(ValueError, match="hide"):
+        install_profile(_StandInServer(), pins_without_profile="grey")
+
+
+# ----------------------------------------------------------- recent work
+
+
+def test_recent_work_moves_to_the_top_and_keeps_the_latest(store, monkeypatch):
+    clock = iter(range(1000, 2000))
+    monkeypatch.setattr(profiles.time, "time", lambda: float(next(clock)))
+    monkeypatch.setattr(profiles, "RECENT_KEEP", 3)
+    with use_owner(ROSA):
+        for ref in ("a", "b", "c"):
+            profiles.note_recent("session", ref, title=ref.upper(), href=f"/s/{ref}")
+        profiles.note_recent("session", "a")  # opened again: to the top
+        assert [entry.ref for entry in profiles.recent()] == ["a", "c", "b"]
+        (top,) = profiles.recent(limit=1)
+        assert (top.title, top.href) == ("A", "/s/a")  # kept when not given
+        profiles.note_recent("context", "d", title="D")  # a fourth: b goes
+        assert [entry.ref for entry in profiles.recent()] == ["d", "a", "c"]
+        assert [entry.ref for entry in profiles.recent("session")] == ["a", "c"]
+        assert profiles.forget_recent([("session", "a")]) is True
+        assert [entry.ref for entry in profiles.recent()] == ["d", "c"]
+        profiles.forget_recent()
+        assert profiles.recent() == []
+    with use_owner(None):
+        assert profiles.note_recent("session", "x") is False
+        assert profiles.recent() == []

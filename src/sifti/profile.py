@@ -1,10 +1,11 @@
 """Profiles: what belongs to a person using the app, kept between visits.
 
 A profile holds a person's preferences (registered by the app: a theme, a
-label mode, the defaults a new piece of work starts with), and from 0.28.0
-the things they've pinned and the work they've opened lately. It's small
-and personal: an app's own work (its sessions, its saved views) stays with
-the app's data, never here.
+label mode, the defaults a new piece of work starts with), the things
+they've pinned, and the work they've opened lately. It's small and
+personal: an app's own work (its sessions, its saved views) stays with the
+app's data, never here; recent work holds only a reference to it and a link
+that opens it.
 
 Whose profile:
 
@@ -41,6 +42,14 @@ used. It stays saved, hidden, until the person resets their preferences.
         },
     )
     preference("flows.edge_labels")  # the person's choice, else "hover"
+
+Pins say "I care about this", never a judgment: an item's kind and id (the
+app's own, opaque here), in a space (install_profile's space: the app's
+workspace or corpus), with its title as pinned. Private to the person.
+
+    pin("statement", "s-81", title="The rebate pays back in four years")
+    pinned_first(rows, kind="statement", key="id")  # pinned rows first
+    note_recent("session", "a1b2", title="Payback", href="/sessions/a1b2")
 
 mount_dash installs profiles from its settings (profile_path,
 session_profiles, session_profile_days); an app made another way calls
@@ -84,6 +93,31 @@ class Owner:
     id: str
 
 
+@dataclass(frozen=True)
+class Pin:
+    """An item pinned: its kind and id (the app's, opaque to sifti), its
+    title when pinned (so a list of pins needs no lookup), and when, in
+    seconds since the epoch."""
+
+    kind: str
+    item: str
+    title: str | None
+    pinned: float
+
+
+@dataclass(frozen=True)
+class Recent:
+    """Work opened lately: its kind and the app's reference to it (the work
+    itself stays with the app's data), its title, a link that opens it, and
+    when, in seconds since the epoch."""
+
+    kind: str
+    ref: str
+    title: str | None
+    href: str | None
+    opened: float
+
+
 # ---------------------------------------------------------------- stores
 
 
@@ -101,6 +135,50 @@ class ProfileStore(Protocol):
 
     def forget_preferences(self, owner: Owner, keys: Iterable[str] | None) -> None:
         """Forget some of the owner's preferences, or (keys None) all."""
+        ...
+
+    def pins(self, owner: Owner, space: str, kind: str | None) -> list[Pin]:
+        """The owner's pins in a space (of one kind, or all), latest first."""
+        ...
+
+    def save_pin(
+        self,
+        owner: Owner,
+        space: str,
+        kind: str,
+        item: str,
+        title: str | None,
+    ) -> None:
+        """Pin an item (again: its title refreshed, its time kept)."""
+        ...
+
+    def delete_pin(self, owner: Owner, space: str, kind: str, item: str) -> None:
+        """Unpin an item (nothing if it wasn't)."""
+        ...
+
+    def recent(
+        self,
+        owner: Owner,
+        space: str,
+        kind: str | None,
+        limit: int | None,
+    ) -> list[Recent]:
+        """The owner's recent work in a space (of one kind, or all), latest
+        first, at most `limit` entries."""
+        ...
+
+    def save_recent(self, owner: Owner, space: str, entry: Recent, keep: int) -> None:
+        """Note work opened (an entry already there moves to the top),
+        keeping the owner's latest `keep` entries in the space."""
+        ...
+
+    def forget_recent(
+        self,
+        owner: Owner,
+        space: str,
+        entries: Iterable[tuple[str, str]] | None,
+    ) -> None:
+        """Forget some recent entries ((kind, ref) pairs), or (None) all."""
         ...
 
     def prune_sessions(self, idle_seconds: float) -> int:
@@ -295,6 +373,126 @@ class SqliteProfileStore:
                 [(owner.kind, owner.id, key) for key in keys],
             )
 
+    # ----------------------------------------------------------------- pins
+
+    def pins(self, owner: Owner, space: str, kind: str | None) -> list[Pin]:
+        query = (
+            "SELECT kind, item, title, pinned FROM pins "
+            "WHERE owner_kind = ? AND owner_id = ? AND space = ?"
+        )
+        values: list[Any] = [owner.kind, owner.id, space]
+        if kind is not None:
+            query += " AND kind = ?"
+            values.append(kind)
+        with self._lock:
+            rows = self._connection().execute(
+                query + " ORDER BY pinned DESC, item",
+                values,
+            )
+            return [Pin(*row) for row in rows.fetchall()]
+
+    def save_pin(
+        self,
+        owner: Owner,
+        space: str,
+        kind: str,
+        item: str,
+        title: str | None,
+    ) -> None:
+        with self._transaction() as connection:
+            self._seen(connection, owner)
+            connection.execute(
+                "INSERT INTO pins "
+                "(owner_kind, owner_id, space, kind, item, title, pinned) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT (owner_kind, owner_id, space, kind, item) "
+                "DO UPDATE SET title = coalesce(excluded.title, title)",
+                (owner.kind, owner.id, space, kind, item, title, time.time()),
+            )
+
+    def delete_pin(self, owner: Owner, space: str, kind: str, item: str) -> None:
+        with self._transaction() as connection:
+            connection.execute(
+                "DELETE FROM pins WHERE owner_kind = ? AND owner_id = ? "
+                "AND space = ? AND kind = ? AND item = ?",
+                (owner.kind, owner.id, space, kind, item),
+            )
+
+    # ---------------------------------------------------------- recent work
+
+    def recent(
+        self,
+        owner: Owner,
+        space: str,
+        kind: str | None,
+        limit: int | None,
+    ) -> list[Recent]:
+        query = (
+            "SELECT kind, ref, title, href, opened FROM recent "
+            "WHERE owner_kind = ? AND owner_id = ? AND space = ?"
+        )
+        values: list[Any] = [owner.kind, owner.id, space]
+        if kind is not None:
+            query += " AND kind = ?"
+            values.append(kind)
+        query += " ORDER BY opened DESC, ref"
+        if limit is not None:
+            query += " LIMIT ?"
+            values.append(int(limit))
+        with self._lock:
+            rows = self._connection().execute(query, values).fetchall()
+        return [Recent(*row) for row in rows]
+
+    def save_recent(self, owner: Owner, space: str, entry: Recent, keep: int) -> None:
+        with self._transaction() as connection:
+            self._seen(connection, owner)
+            connection.execute(
+                "INSERT INTO recent "
+                "(owner_kind, owner_id, space, kind, ref, title, href, opened) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT (owner_kind, owner_id, space, kind, ref) "
+                "DO UPDATE SET title = coalesce(excluded.title, title), "
+                "href = coalesce(excluded.href, href), opened = excluded.opened",
+                (
+                    owner.kind,
+                    owner.id,
+                    space,
+                    entry.kind,
+                    entry.ref,
+                    entry.title,
+                    entry.href,
+                    entry.opened,
+                ),
+            )
+            # The latest `keep` stay; older ones go.
+            connection.execute(
+                "DELETE FROM recent WHERE owner_kind = ? AND owner_id = ? "
+                "AND space = ? AND rowid NOT IN ("
+                "SELECT rowid FROM recent WHERE owner_kind = ? AND owner_id = ? "
+                "AND space = ? ORDER BY opened DESC LIMIT ?)",
+                (owner.kind, owner.id, space) * 2 + (keep,),
+            )
+
+    def forget_recent(
+        self,
+        owner: Owner,
+        space: str,
+        entries: Iterable[tuple[str, str]] | None,
+    ) -> None:
+        with self._transaction() as connection:
+            if entries is None:
+                connection.execute(
+                    "DELETE FROM recent WHERE owner_kind = ? AND owner_id = ? "
+                    "AND space = ?",
+                    (owner.kind, owner.id, space),
+                )
+                return
+            connection.executemany(
+                "DELETE FROM recent WHERE owner_kind = ? AND owner_id = ? "
+                "AND space = ? AND kind = ? AND ref = ?",
+                [(owner.kind, owner.id, space, kind, ref) for kind, ref in entries],
+            )
+
     # -------------------------------------------------------------- pruning
 
     def prune_sessions(self, idle_seconds: float) -> int:
@@ -350,6 +548,11 @@ _store: SqliteProfileStore | ProfileStore | None = None
 _session_profiles = True
 _session_days = SESSION_PROFILE_DAYS
 _cookie = SESSION_COOKIE
+# Where pins and recent work belong (a function of the request, or one
+# name): the app's workspace, corpus, or project; "" for one space.
+_space: Callable[[], str] | str | None = None
+# Pin controls with no profile to pin to: "hide" or "disable".
+_pins_without_profile = "hide"
 # use_owner's: _UNSET when nothing set it.
 _UNSET: Any = object()
 _owner_var: contextvars.ContextVar[Any] = contextvars.ContextVar(
@@ -365,6 +568,8 @@ def install_profile(
     session_profiles: bool = True,
     session_profile_days: float = SESSION_PROFILE_DAYS,
     cookie: str = SESSION_COOKIE,
+    space: Callable[[], str] | str | None = None,
+    pins_without_profile: str = "hide",
 ) -> ProfileStore:
     """Keep profiles for a Dash app's server (app.server) in `store` (none:
     in memory, with a warning: set a path for profiles that outlast the
@@ -372,9 +577,20 @@ def install_profile(
     of their own, until their browser closes (a cookie); without, they have
     none (preferences fall back to their defaults, and to the theme's and
     language's cookies). Idle session profiles are pruned after
-    session_profile_days. Install after install_user (mount_dash does both,
-    in order), so each request's user is known. Returns the store."""
+    session_profile_days. space: where pins and recent work belong, a
+    function of the request (the app's workspace or corpus, say) or a name;
+    none for one space. pins_without_profile: pin controls when there's no
+    profile to pin to, "hide" or "disable". Install after install_user
+    (mount_dash does both, in order), so each request's user is known; it
+    also serves the pin controls' route. Returns the store."""
     global _store, _session_profiles, _session_days, _cookie
+    global _space, _pins_without_profile
+    if pins_without_profile not in ("hide", "disable"):
+        raise ValueError(
+            f'pins_without_profile is "hide" or "disable"; got {pins_without_profile!r}',
+        )
+    _space = space
+    _pins_without_profile = pins_without_profile
     if store is None:
         logger.warning(
             "profiles are kept in memory and lost when the app stops: set "
@@ -386,6 +602,7 @@ def install_profile(
     _session_days = session_profile_days
     _cookie = cookie
     store.prune_sessions(session_profile_days * 86400)
+    _serve_pins(server)
     if not session_profiles:
         return store
 
@@ -506,10 +723,196 @@ def _callback_cookie(name: str) -> str | None:
 def _reset() -> None:
     """Forget the installed store and settings (for tests)."""
     global _store, _session_profiles, _session_days, _cookie
+    global _space, _pins_without_profile
     _store = None
     _session_profiles = True
     _session_days = SESSION_PROFILE_DAYS
     _cookie = SESSION_COOKIE
+    _space = None
+    _pins_without_profile = "hide"
+
+
+# -------------------------------------------------------------- spaces
+
+
+def current_space() -> str:
+    """Where this request's pins and recent work belong: install_profile's
+    space (called, if it's a function), else "" (one space)."""
+    if _space is None:
+        return ""
+    found = _space() if callable(_space) else _space
+    return "" if found is None else str(found)
+
+
+def pins_without_profile() -> str:
+    """What pin controls do with no profile to pin to: "hide" or "disable"."""
+    return _pins_without_profile
+
+
+# ---------------------------------------------------------------- pins
+
+# The route pin controls send their clicks to (sifti.js), from the page:
+# no Dash callback, so a pin flips at once, in a grid's cells too.
+PINS_ROUTE = "/_sifti/pins"
+# A header the route requires: a page on another site can't send it without
+# the browser asking this server first (which it never allows), so another
+# site can't pin things for the person.
+PINS_HEADER = "X-Sifti-Pin"
+
+
+def pin(kind: str, item: str, title: str | None = None) -> bool:
+    """Pin an item (kind and id, the app's own) for the current profile, in
+    the current space, with its title as shown now. False with no profile."""
+    owner = current_owner()
+    if owner is None or _store is None:
+        return False
+    _store.save_pin(owner, current_space(), str(kind), str(item), title)
+    _prune_now_and_then()
+    return True
+
+
+def unpin(kind: str, item: str) -> bool:
+    """Unpin an item for the current profile. False with no profile."""
+    owner = current_owner()
+    if owner is None or _store is None:
+        return False
+    _store.delete_pin(owner, current_space(), str(kind), str(item))
+    return True
+
+
+def pins(kind: str | None = None) -> list[Pin]:
+    """The current profile's pins in the current space (of one kind, or
+    all), latest first; none with no profile. For an app's lists and, if it
+    chooses, a model's context: sifti itself sends nothing to a model."""
+    owner = current_owner()
+    if owner is None or _store is None:
+        return []
+    return _store.pins(owner, current_space(), kind)
+
+
+def pinned_items(kind: str) -> set[str]:
+    """The ids of the current profile's pinned items of one kind."""
+    return {found.item for found in pins(kind)}
+
+
+def is_pinned(kind: str, item: str) -> bool:
+    """Whether the current profile has pinned this item."""
+    return str(item) in pinned_items(kind)
+
+
+def _item_of(key: str | Callable[[Any], Any]) -> Callable[[Any], str]:
+    if callable(key):
+        return lambda row: str(key(row))
+    return lambda row: str(row[key])
+
+
+def pinned_first(
+    rows: Iterable[Any],
+    *,
+    kind: str,
+    key: str | Callable[[Any], Any] = "id",
+) -> list[Any]:
+    """`rows` with the current profile's pinned ones first, each part in its
+    own order. key: the field holding a row's id, or a function giving it."""
+    pinned = pinned_items(kind)
+    item_of = _item_of(key)
+    listed = list(rows)
+    return [row for row in listed if item_of(row) in pinned] + [
+        row for row in listed if item_of(row) not in pinned
+    ]
+
+
+def pinned_only(
+    rows: Iterable[Any],
+    *,
+    kind: str,
+    key: str | Callable[[Any], Any] = "id",
+) -> list[Any]:
+    """The rows the current profile has pinned, in their order."""
+    pinned = pinned_items(kind)
+    item_of = _item_of(key)
+    return [row for row in rows if item_of(row) in pinned]
+
+
+def _serve_pins(server: Any) -> None:
+    """The pin controls' route: POST {kind, item, title, on} as JSON, with
+    PINS_HEADER; answers {on}, or 403 with no profile to pin to."""
+    if "sifti_pins" in getattr(server, "view_functions", {}):
+        return
+    add_rule = getattr(server, "add_url_rule", None)
+    if add_rule is None:  # a stand-in server, in tests
+        return
+
+    def pin_route() -> Any:
+        import flask
+
+        request = flask.request
+        body = request.get_json(silent=True)
+        if (
+            not request.headers.get(PINS_HEADER)
+            or not isinstance(body, dict)
+            or not isinstance(body.get("kind"), str)
+            or not isinstance(body.get("item"), str | int)
+            or not isinstance(body.get("on"), bool)
+        ):
+            return flask.jsonify({"error": "not a pin"}), 400
+        title = body.get("title")
+        title = title if isinstance(title, str) and title else None
+        if body["on"]:
+            done = pin(body["kind"], str(body["item"]), title)
+        else:
+            done = unpin(body["kind"], str(body["item"]))
+        if not done:
+            return flask.jsonify({"error": "no profile to pin to"}), 403
+        return flask.jsonify({"on": body["on"]})
+
+    add_rule(PINS_ROUTE, "sifti_pins", pin_route, methods=["POST"])
+
+
+# ---------------------------------------------------------- recent work
+
+# Recent entries kept per profile and space; the oldest go.
+RECENT_KEEP = 50
+
+
+def note_recent(
+    kind: str,
+    ref: str,
+    *,
+    title: str | None = None,
+    href: str | None = None,
+) -> bool:
+    """Note work opened or saved (its kind and the app's reference to it,
+    its title, a link that opens it) at the top of the current profile's
+    recent work; again, it moves to the top. False with no profile."""
+    owner = current_owner()
+    if owner is None or _store is None:
+        return False
+    entry = Recent(str(kind), str(ref), title, href, time.time())
+    _store.save_recent(owner, current_space(), entry, RECENT_KEEP)
+    _prune_now_and_then()
+    return True
+
+
+def recent(kind: str | None = None, *, limit: int | None = None) -> list[Recent]:
+    """The current profile's recent work in the current space (of one kind,
+    or all), latest first."""
+    owner = current_owner()
+    if owner is None or _store is None:
+        return []
+    return _store.recent(owner, current_space(), kind, limit)
+
+
+def forget_recent(entries: Iterable[tuple[str, str]] | None = None) -> bool:
+    """Forget some of the current profile's recent work ((kind, ref) pairs),
+    or all of it in the current space. False with no profile."""
+    owner = current_owner()
+    if owner is None or _store is None:
+        return False
+    _store.forget_recent(
+        owner, current_space(), None if entries is None else list(entries)
+    )
+    return True
 
 
 # ----------------------------------------------------------- preferences

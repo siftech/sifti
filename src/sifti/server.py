@@ -182,6 +182,7 @@ def mount_dash(
     logout_url: Any = FROM_SETTINGS,
     profiles: bool = True,
     profile_store: Any = None,
+    profile_space: Any = None,
     **dash_options: Any,
 ) -> Any:
     """A Dash app, set up as sifti's components need, mounted in `server` at
@@ -233,7 +234,9 @@ def mount_dash(
     the SQLite file the settings' profile_path names (found from root when
     relative), else in memory, with a warning. A browser with nobody signed
     in gets a profile of its own unless the settings' session_profiles is
-    false.
+    false. profile_space: where pins and recent work belong (a function of
+    the request, such as the app's workspace or corpus, or a name); none
+    for one space.
     Other keyword arguments go to dash.Dash. title, assets, pages,
     cache_dir, secret_key, and debug come from `settings=` unless given.
     """
@@ -320,7 +323,7 @@ def mount_dash(
     install_user(app.server, resolver)
     configure_users(logout_url=chosen(logout_url, settings, "logout_url", None))
     if profiles:
-        _install_profiles(app.server, profile_store, settings, base)
+        _install_profiles(app.server, profile_store, settings, base, profile_space)
     if locale:
         from .i18n import install_locale
 
@@ -345,7 +348,13 @@ def mount_dash(
     return app
 
 
-def _install_profiles(server: Any, store: Any, settings: Any, base: Path) -> None:
+def _install_profiles(
+    server: Any,
+    store: Any,
+    settings: Any,
+    base: Path,
+    space: Any = None,
+) -> None:
     """Profiles for mount_dash: in `store` if given, else in the SQLite file
     the settings' profile_path names (relative to the app's root), else in
     memory (install_profile warns)."""
@@ -375,6 +384,13 @@ def _install_profiles(server: Any, store: Any, settings: Any, base: Path) -> Non
                 "session_profile_days",
                 SESSION_PROFILE_DAYS,
             ),
+        ),
+        space=space,
+        pins_without_profile=chosen(
+            FROM_SETTINGS,
+            settings,
+            "pins_without_profile",
+            "hide",
         ),
     )
 
@@ -559,6 +575,10 @@ def _make_settings_class() -> Any:
         session_profile_days: float = pydantic.Field(
             default=7,
             description="Session profiles idle this long are forgotten.",
+        )
+        pins_without_profile: str = pydantic.Field(
+            default="hide",
+            description='Pin controls with no profile to pin to: "hide" or "disable".',
         )
 
         @pydantic.field_validator("features", mode="before")

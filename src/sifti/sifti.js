@@ -225,6 +225,101 @@
     }
   });
 
+  // Pins (sifti.pins): a click on a pin control pins or unpins its item in
+  // the person's profile, through the server's pins route (sifti.profile),
+  // shown at once and put back if the server says no. No Dash callback, so
+  // it works the same in a grid's cells (SiftiPin, below). Caught on the way
+  // down, so a row or card holding the pin never takes its click.
+  var PIN = ".sifti-pin";
+
+  function dashPrefix() {
+    try {
+      var config = JSON.parse(document.getElementById("_dash-config").textContent);
+      return config.requests_pathname_prefix || "/";
+    } catch (error) {
+      return "/";
+    }
+  }
+
+  function sendPin(kind, item, title, on) {
+    return fetch(dashPrefix().replace(/\/$/, "") + "/_sifti/pins", {
+      method: "POST",
+      credentials: "same-origin",
+      // The header the route requires: another site's page can't send it.
+      headers: { "Content-Type": "application/json", "X-Sifti-Pin": "1" },
+      body: JSON.stringify({ kind: kind, item: item, title: title || null, on: on }),
+    }).then(function (response) {
+      if (!response.ok) {
+        throw new Error("not pinned: " + response.status);
+      }
+      return response.json();
+    });
+  }
+
+  function showPinned(button, on) {
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+    var word = button.getAttribute(on ? "data-sifti-pin-on" : "data-sifti-pin-off");
+    if (word) {
+      button.title = word;
+    }
+  }
+
+  document.addEventListener(
+    "click",
+    function (event) {
+      var button = event.target.closest && event.target.closest(PIN);
+      // A grid's pins handle their own clicks (they update the row too).
+      if (!button || button.disabled || button.hasAttribute("data-sifti-pin-grid")) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      var on = button.getAttribute("aria-pressed") !== "true";
+      showPinned(button, on);
+      sendPin(
+        button.getAttribute("data-sifti-pin-kind"),
+        button.getAttribute("data-sifti-pin-item"),
+        button.getAttribute("data-sifti-pin-title"),
+        on,
+      ).catch(function () {
+        showPinned(button, !on);
+      });
+    },
+    true,
+  );
+
+  // A grid's pin column (sifti.pins.pin_column): a cell renderer for Dash AG
+  // Grid, the cell's value saying whether the row's item is pinned.
+  var gridFunctions = (window.dashAgGridComponentFunctions =
+    window.dashAgGridComponentFunctions || {});
+  gridFunctions.SiftiPin = function (props) {
+    var React = window.React;
+    var on = Boolean(props.value);
+    var row = props.data || {};
+    var item = row[props.itemField || "id"];
+    var title = props.titleField ? row[props.titleField] : null;
+    return React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "sifti-pin",
+        "aria-pressed": on ? "true" : "false",
+        "aria-label": props.offWord || "Pin",
+        title: on ? props.onWord || "Pinned" : props.offWord || "Pin",
+        "data-sifti-pin-grid": "",
+        onClick: function (event) {
+          event.stopPropagation();
+          var field = props.colDef.field;
+          props.node.setDataValue(field, !on);
+          sendPin(props.kind, String(item), title, !on).catch(function () {
+            props.node.setDataValue(field, on);
+          });
+        },
+      },
+      React.createElement("span", { className: "sifti-pin-icon", "aria-hidden": "true" }),
+    );
+  };
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start);
   } else {

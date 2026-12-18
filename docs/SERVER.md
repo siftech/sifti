@@ -91,8 +91,9 @@ the user's: `user_name`, `user_id`, `user_header`, and `logout_url` (see
 **Users**, below); and profiles': `profile_path` (the SQLite file profiles
 are kept in, relative to the app's root; none: in memory, lost on restart),
 `session_profiles` (a profile for each browser when nobody is signed in,
-default true), and `session_profile_days` (how long an idle one is kept,
-default 7).
+default true), `session_profile_days` (how long an idle one is kept,
+default 7), and `pins_without_profile` (pin controls with no profile to pin
+to: `"hide"`, the default, or `"disable"`).
 
 `version` is the app's, shown in `/status` and the API docs (`create_server`
 also takes `version=` directly). Set it from the app's own `pyproject.toml`,
@@ -142,11 +143,15 @@ them deliberately with `status=` if they're needed.
   per process (`fixed_user`), else nobody. `logout_url` (a proxy's sign-out
   address) gives `UserMenu` its Sign out item. See **Users**, below.
 - **Profiles** (`sifti.profile`): each person's preferences (the theme and
-  language they chose among them), in `profile_store=`, else the SQLite file
-  `profile_path` names, else in memory with a warning; a session profile for
-  each browser when nobody is signed in, unless `session_profiles` is false.
-  `profiles=False` for none. Users are installed first, then profiles, then
-  languages and themes, which read the profile ahead of their cookies.
+  language they chose among them), pins, and recent work, in
+  `profile_store=`, else the SQLite file `profile_path` names, else in
+  memory with a warning; a session profile for each browser when nobody is
+  signed in, unless `session_profiles` is false. `profile_space=` says
+  where pins and recent work belong (a function of the request: the app's
+  workspace or corpus); the pin controls send their clicks to
+  `/_sifti/pins`. `profiles=False` for none. Users are installed first,
+  then profiles, then languages and themes, which read the profile ahead of
+  their cookies.
 - **Chat attachments** kept in `cache_dir/attachments`, with records signed by
   the secret key (`attachment_store=` for a store of the app's own,
   `attachment_max_size=` for the limit per file, default 25 MB). See the

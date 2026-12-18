@@ -151,6 +151,16 @@ a SQLite file, `profile_path` in the settings (relative to the app's root);
 without one, in memory, with a warning. `ProfilePanel()` (in
 `sifti.profile_panel`) lists what a person has saved, to forget or reset.
 
+Pins say "I care about this": an item's kind and id (the app's own), in a
+space the app names (`mount_dash(..., profile_space=...)`: its workspace or
+corpus), private to the person. A `PinToggle(kind, item, title=)` (in
+`sifti.pins`) pins or unpins at once, from any list or card; `pin_column`
+does the same in a grid; `Flow(graph, pins=kind)` offers a pin on every node
+of the flow canvas. `pins()`, `pinned_first(rows, kind=)`, and
+`pinned_only(rows, kind=)` let the app put them to use. Recent work is a
+list of links to work the person opened: the app calls `note_recent(kind,
+ref, title=, href=)`, and the work itself stays with the app's data.
+
 ## Translations
 
 sifti ships Spanish, Simplified and Traditional Chinese, and Japanese catalogs

@@ -755,6 +755,54 @@ def header():  # in a layout function: each page load sees its own user
 - **Per user:** build it in a layout function or a callback. A layout built
   once, at startup, sees only a fixed user.
 
+## Profiles and pins
+
+What a person keeps between visits (`sifti.profile`; the server guide's
+"What `mount_dash` sets up" says where): their preferences, their pins, and
+links to the work they opened lately. Each piece here is built in a layout
+function or a callback, so each person sees their own.
+
+```python
+from sifti.pins import PinToggle, pin_column, pin_rows
+from sifti.profile_panel import ProfilePanel
+
+
+def statement_card(statement):  # a pin beside a statement's text
+    return dmc.Group(
+        [
+            dmc.Text(statement["text"]),
+            PinToggle("statement", statement["id"], title=statement["text"]),
+        ],
+    )
+
+
+def statements(rows):  # a grid with a pin column
+    return Grid(
+        pin_rows(rows, kind="statement"),
+        [pin_column("statement", title_field="text"), text_column("text")],
+        row_id="id",
+    )
+
+
+def profile_page():  # where UserMenu's profile_href goes
+    return ProfilePanel()
+```
+
+- **`PinToggle(kind, item, title=)`:** outlined until pinned, filled once it
+  is; a click pins or unpins at once, in the browser, with no callback of
+  the app's. `title` is kept with the pin, so the person's list of pins
+  reads without a lookup. With no profile to pin to, it's hidden (or
+  disabled: the settings' `pins_without_profile`).
+- **`pin_column(kind, item_field=, title_field=)`:** the same, in a grid's
+  first column; `pin_rows` marks the rows already pinned. An unpinned row's
+  pin shows while the row is hovered.
+- **On the flow canvas:** `sifti.flows.Flow(graph, pins="claim")` offers a
+  pin on every node (in a card's title row, at a glyph's lower right);
+  save what the person flips in a callback:
+  `save_toggled_pin(toggled, "claim", title=...)` on `toggledMark`.
+- **`ProfilePanel()`:** tabs of the person's saved preferences (forget some,
+  or reset), pins (unpin), and recent work (links; remove, or clear).
+
 ## Notifications
 
 Brief messages in a corner of the page (`sifti.notifications`), sent from any

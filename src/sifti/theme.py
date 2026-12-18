@@ -211,6 +211,34 @@ def _check_colors(style_name: str, colors: Mapping[str, str]) -> None:
         raise ValueError(f"{style_name}: colors must be '#rrggbb'; got {malformed}")
 
 
+# Who's looking at what (a flow canvas's attention: rings, and faces with
+# initials), beside the person's own highlight. The assistant: SIFT's teal.
+# Teammates: six colors, each person keeping theirs (teammate_color, from
+# their id), chosen by measure (round 16 on the canvas, “farthest”): each
+# at least 16 (CIEDE2000) from every pole, concept, confidence, brand, and
+# theme color, with white initials at 4.6:1 or more. Dark pages take lighter
+# versions of the same hues (as purple lightens), at 4.5:1 or more against
+# the dark panels, with dark initials.
+ASSISTANT_LIGHT = "#46a0a0"  # SIFT teal
+ASSISTANT_DARK = "#6db8b8"  # its lighter step, for black pages
+TEAMMATES_LIGHT = (
+    "#0a46a2",  # deep blue
+    "#753b07",  # brown
+    "#505114",  # olive
+    "#7c2b50",  # wine
+    "#037ac0",  # sky
+    "#da1d69",  # raspberry
+)
+TEAMMATES_DARK = (
+    "#24a1fe",  # azure
+    "#c26201",  # copper
+    "#8d7a00",  # mustard
+    "#f30075",  # hot pink
+    "#9ebee0",  # pale blue
+    "#dfacad",  # pale pink
+)
+
+
 @dataclass(frozen=True)
 class AppStyle:
     """The host app's look. Collaborators can define their own."""
@@ -247,6 +275,11 @@ class AppStyle:
     # colors are muted, and neither pole's red or blue, so it reads as
     # "this one, now", never as a data color.
     highlight: str = "#a000aa"
+    # The assistant's attention (an AI pointing at nodes), and teammates':
+    # see ASSISTANT_LIGHT and TEAMMATES_LIGHT above. Dark themes take the
+    # lighter versions.
+    assistant: str = ASSISTANT_LIGHT
+    teammates: tuple[str, ...] = TEAMMATES_LIGHT
 
     def __post_init__(self) -> None:
         if self.fill_contrast < 1:
@@ -275,8 +308,15 @@ class AppStyle:
                 "grid": self.grid,
                 "marks": self.marks,
                 "highlight": self.highlight,
+                "assistant": self.assistant,
+                **{
+                    f"teammates[{index}]": color
+                    for index, color in enumerate(self.teammates)
+                },
             },
         )
+        if not self.teammates:
+            raise ValueError(f"{self.name}: teammates needs at least one color")
 
 
 LIGHT = AppStyle(
@@ -302,6 +342,8 @@ DARK = AppStyle(
     grid="#222222",
     marks="#c9a54a",  # muted amber, like the app chrome
     highlight="#c864d7",  # SIFT's light purple: SIFT's purple is too dark on black
+    assistant=ASSISTANT_DARK,
+    teammates=TEAMMATES_DARK,
 )
 
 
@@ -522,6 +564,17 @@ def current_theme(theme: Theme | None = None) -> Theme:
         if chosen is not None:
             return chosen
     return _default_theme
+
+
+def teammate_color(person_id: str, theme: Theme | None = None) -> str:
+    """A teammate's color in `theme` (the current one by default): one of its
+    teammates' colors, chosen by their id, so a person keeps the same color
+    in every session (and its lighter version on dark pages)."""
+    import hashlib
+
+    colors = current_theme(theme).app.teammates
+    digest = hashlib.sha256(str(person_id).encode("utf-8")).hexdigest()
+    return colors[int(digest[:8], 16) % len(colors)]
 
 
 # ----------------------------------------------------- themes by name

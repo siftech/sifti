@@ -8,6 +8,24 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.30.0 (2026-12-18)
+
+### Added
+
+- The assistant's color and teammates', in every theme: `AppStyle.assistant`
+  (SIFT teal `#46a0a0`; `#6db8b8` on the dark and amber-on-black themes) and
+  `AppStyle.teammates`, six colors chosen to stay apart from every pole,
+  concept, confidence, brand, and theme color (deep blue, brown, olive,
+  wine, sky, raspberry, with white initials at 4.6:1 or more; lighter
+  versions of the same hues on dark pages, with dark initials). Constants
+  `ASSISTANT_LIGHT`, `ASSISTANT_DARK`, `TEAMMATES_LIGHT`, `TEAMMATES_DARK`.
+- `sifti.theme.teammate_color(person_id, theme=None)`: a teammate's color,
+  chosen by their id, so a person keeps theirs in every session.
+- `sifti.flows`: `your_attention(ids)`, `assistant_attention(ids, label=)`,
+  and `teammate_attention(user, ids)`, siftflo's attention groups in the
+  theme's colors (the person's has no face; the assistant's face is a
+  spark; a teammate's, their initials), for the canvas's `highlighted`.
+
 ## 0.29.0 (2026-12-18)
 
 ### Added

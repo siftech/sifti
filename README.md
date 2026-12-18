@@ -284,7 +284,12 @@ clean tree makes them describe the same thing. Packages depending on sifti pin t
 ## Flows
 
 The flow canvas is its own library, [siftflo](https://github.com/siftech/siftflo),
-usable without sifti; `sifti.flows` themes it for sifti apps. Its earlier
+usable without sifti; `sifti.flows` themes it for sifti apps. Who's looking
+where takes the theme's colors: `your_attention(ids)` (the theme's purple),
+`assistant_attention(ids)` (SIFT teal, a spark for its face), and
+`teammate_attention(user, ids)` (one of the theme's six teammate colors,
+kept by the person's id, `sifti.theme.teammate_color`), for the canvas's
+`highlighted`. Dark themes take lighter versions of each. Its earlier
 plan, written when it was to be part of sifti:
 [docs/FLOW-PLAN.md](https://github.com/siftech/sifti/blob/main/docs/FLOW-PLAN.md).
 

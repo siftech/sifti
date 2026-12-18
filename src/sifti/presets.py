@@ -16,7 +16,14 @@ in every theme; only the surroundings change.
 
 from dataclasses import replace
 
-from .theme import LIGHT, AppStyle, Theme, register_theme
+from .theme import (
+    ASSISTANT_DARK,
+    LIGHT,
+    TEAMMATES_DARK,
+    AppStyle,
+    Theme,
+    register_theme,
+)
 
 # A black page with yellow text and orange headings. Text is 14.5:1 against
 # the black (headings 10.2:1, secondary text about 6:1), comfortably above the
@@ -33,6 +40,8 @@ AMBER_ON_BLACK = Theme(
         grid="#1f1a11",
         marks="#e0a84a",  # single-series marks: amber, no data meaning
         highlight="#c864d7",  # SIFT's light purple, as the dark theme's
+        assistant=ASSISTANT_DARK,  # the lighter teal and teammates, as dark's
+        teammates=TEAMMATES_DARK,
         font_family='"Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
         heading_size=16,
         heading_weight=600,

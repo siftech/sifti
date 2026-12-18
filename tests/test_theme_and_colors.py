@@ -437,3 +437,41 @@ def test_padding_passed_to_a_chart_points_to_graph():
 
     with pytest.raises(TypeError, match="graph="):
         check_style_keywords({"p": "md"})
+
+
+def test_the_assistant_and_teammates_have_colors_of_their_own():
+    from sifti.presets import AMBER_ON_BLACK
+    from sifti.theme import (
+        ASSISTANT_DARK,
+        ASSISTANT_LIGHT,
+        STANDARD_DATA,
+        TEAMMATES_DARK,
+        TEAMMATES_LIGHT,
+        teammate_color,
+    )
+
+    assert LIGHT.assistant == ASSISTANT_LIGHT == "#46a0a0"  # SIFT teal
+    assert DARK.assistant == AMBER_ON_BLACK.app.assistant == ASSISTANT_DARK
+    assert LIGHT.teammates == TEAMMATES_LIGHT and len(TEAMMATES_LIGHT) == 6
+    assert DARK.teammates == AMBER_ON_BLACK.app.teammates == TEAMMATES_DARK
+    # No teammate shares a color with a pole, a concept, purple, or teal.
+    taken = {
+        STANDARD_DATA.negative,
+        STANDARD_DATA.positive,
+        *STANDARD_DATA.categorical,
+        LIGHT.highlight,
+        DARK.highlight,
+        ASSISTANT_LIGHT,
+        ASSISTANT_DARK,
+    }
+    assert not taken & {*TEAMMATES_LIGHT, *TEAMMATES_DARK}
+    # Initials read on them: white on the light ones, dark on the dark ones.
+    for color in TEAMMATES_LIGHT:
+        assert contrast_ratio(color, "#ffffff") >= 4.5, color
+    for color in TEAMMATES_DARK:
+        assert contrast_ratio(color, DARK.surface) >= 4.5, color
+    # A person keeps their color, whatever the session.
+    assert teammate_color("rosa-siftie") == teammate_color("rosa-siftie")
+    assert teammate_color("rosa-siftie") in TEAMMATES_LIGHT
+    with pytest.raises(ValueError, match="#rrggbb"):
+        AppStyle(**{**LIGHT.__dict__, "teammates": ("teal",)})

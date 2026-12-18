@@ -58,12 +58,15 @@ __all__ = [
     "confidence_color",
     "edge_id",
     "PINNED",
+    "assistant_attention",
     "flow_labels",
     "flow_variables",
     "pin_vocabulary",
     "row",
     "save_toggled_pin",
+    "teammate_attention",
     "with_pins",
+    "your_attention",
 ]
 
 # How far the canvas's ground leans from the page toward its muted text:
@@ -118,6 +121,62 @@ def flow_labels() -> dict[str, str]:
         "note": tr("Note: {text}"),
         "status": tr("Status: {label}"),
     }
+
+
+# Who's looking where (siftflo's `highlighted` groups: the latest's ring and
+# glow, everyone's faces), in the theme's colors: the person in its
+# highlight (no face: it's them), the assistant in its teal with a spark,
+# each teammate in their own color, kept by their id.
+
+
+def your_attention(ids: Any, theme: Theme | None = None) -> dict[str, Any]:
+    """The person's own pointing (hovering a list entry, say): a ring and
+    glow in the theme's highlight, and no face."""
+    return siftflo.attention(
+        ids,
+        color=current_theme(theme).app.highlight,
+        label=tr("You"),
+        face=False,
+    )
+
+
+def assistant_attention(
+    ids: Any,
+    *,
+    label: str | None = None,
+    theme: Theme | None = None,
+) -> dict[str, Any]:
+    """The assistant's attention (an AI talking about nodes): the theme's
+    assistant teal, its face a spark, its label on hover (default
+    "Assistant", translated)."""
+    return siftflo.attention(
+        ids,
+        color=current_theme(theme).app.assistant,
+        label=label or tr("Assistant"),
+        icon="work",
+    )
+
+
+def teammate_attention(
+    user: Any,
+    ids: Any,
+    theme: Theme | None = None,
+) -> dict[str, Any]:
+    """A teammate's attention: their color (teammate_color, from their id,
+    so it's theirs in every session), their initials on their face, their
+    name on hover. `user` is a sifti.users.User, or anything with an `id`
+    and a `name`."""
+    from .theme import teammate_color
+
+    name = str(getattr(user, "name", "") or user.id)
+    words = name.split()
+    initials = "".join(word[0] for word in words[:2]).upper() or name[:1].upper()
+    return siftflo.attention(
+        ids,
+        color=teammate_color(user.id, theme),
+        label=name,
+        initials=initials,
+    )
 
 
 # The canvas's pin (siftflo 0.13.0's toggle marks): a mark a person sets on a

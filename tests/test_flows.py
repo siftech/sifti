@@ -180,3 +180,32 @@ def test_a_pin_flipped_on_the_canvas_is_saved():
             assert profiles.pinned_items("claim") == set()
     finally:
         profiles._reset()
+
+
+# ------------------------------------------------------------- attention
+
+
+def test_whos_looking_is_drawn_in_the_themes_colors():
+    from sifti.flows import assistant_attention, teammate_attention, your_attention
+    from sifti.theme import ASSISTANT_DARK, TEAMMATES_DARK, teammate_color
+    from sifti.users import User
+
+    light, dark = Theme(app=LIGHT), Theme(app=DARK)
+    yours = your_attention(["read"], theme=light)
+    assert yours == {
+        "ids": ["read"],
+        "color": LIGHT.highlight,
+        "label": "You",
+        "face": False,
+    }
+    assistant = assistant_attention(["search"], theme=dark)
+    assert assistant["color"] == ASSISTANT_DARK and assistant["icon"] == "work"
+    assert assistant["label"] == "Assistant"
+    rosa = User(id="rosa-siftie", name="Rosa Siftie")
+    hers = teammate_attention(rosa, ["cite"], theme=light)
+    assert hers["initials"] == "RS" and hers["label"] == "Rosa Siftie"
+    assert hers["color"] == teammate_color("rosa-siftie", light)
+    # The same person, the same place in the palette, on a dark page.
+    on_dark = teammate_attention(rosa, ["cite"], theme=dark)["color"]
+    index = LIGHT.teammates.index(hers["color"])
+    assert on_dark == TEAMMATES_DARK[index]

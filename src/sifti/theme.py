@@ -1,7 +1,7 @@
 """Themes: the collaborator's app style plus the standard data style.
 
 * AppStyle belongs to the host app: background, text and heading colors, fonts,
-  borders, gridlines. Presets: LIGHT (white/black) and DARK (black/amber).
+  borders, gridlines. Presets: LIGHT (white/black) and DARK (charcoal).
 * DataStyle (STANDARD_DATA) stays the same in every app: red for negative regard
   poles, blue for positive ones, a categorical palette for comparing concepts that
   avoids those hues (and the dark app's orange/yellow), and an "others" gray.
@@ -218,9 +218,10 @@ def _check_colors(style_name: str, colors: Mapping[str, str]) -> None:
 # at least 16 (CIEDE2000) from every pole, concept, confidence, brand, and
 # theme color, with white initials at 4.6:1 or more. Dark pages take lighter
 # versions of the same hues (as purple lightens), at 4.5:1 or more against
-# the dark panels, with dark initials.
+# the dark panels (charcoal's, since 0.33.0: three lightened a step, each
+# within 4.2 of its earlier self), with dark initials.
 ASSISTANT_LIGHT = "#46a0a0"  # SIFT teal
-ASSISTANT_DARK = "#6db8b8"  # its lighter step, for black pages
+ASSISTANT_DARK = "#6db8b8"  # its lighter step, for dark pages
 TEAMMATES_LIGHT = (
     "#0a46a2",  # deep blue
     "#753b07",  # brown
@@ -231,9 +232,9 @@ TEAMMATES_LIGHT = (
 )
 TEAMMATES_DARK = (
     "#24a1fe",  # azure
-    "#c26201",  # copper
-    "#8d7a00",  # mustard
-    "#f30075",  # hot pink
+    "#cd6c18",  # copper
+    "#988519",  # mustard
+    "#fe1e7d",  # hot pink
     "#9ebee0",  # pale blue
     "#dfacad",  # pale pink
 )
@@ -331,17 +332,21 @@ LIGHT = AppStyle(
     marks="#64707d",  # slate
 )
 
+# Charcoal, neutral: a near-black page (softer than pure black over long
+# sessions), panels a step lighter, near-white text, gray secondary text,
+# and slate single-series marks, so color is left to the data. (The amber
+# look this replaced lives on as the "amber on black" preset.)
 DARK = AppStyle(
     name="dark",
-    background="#000000",
-    surface="#0b0b0b",
-    text="#f2c14e",  # amber
-    heading="#ff9f1c",  # orange
-    muted_text="#b39b5e",
-    border="#3a3a3a",
-    grid="#222222",
-    marks="#c9a54a",  # muted amber, like the app chrome
-    highlight="#c864d7",  # SIFT's light purple: SIFT's purple is too dark on black
+    background="#121212",
+    surface="#1c1c1e",  # panels: a step lighter than the page
+    text="#e4e4e4",
+    heading="#fafafa",
+    muted_text="#a1a1a6",  # descriptions, axis titles
+    border="#3a3a3c",
+    grid="#2a2a2c",
+    marks="#8f9baa",  # slate, as the light theme's, a step lighter
+    highlight="#c864d7",  # SIFT's light purple: SIFT's purple is too dark here
     assistant=ASSISTANT_DARK,
     teammates=TEAMMATES_DARK,
 )

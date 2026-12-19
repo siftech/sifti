@@ -8,6 +8,19 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.33.0 (2026-12-18)
+
+### Changed
+
+- **The dark theme is neutral now:** charcoal (a `#121212` page, `#1c1c1e`
+  panels), near-white text, gray secondary text, slate marks, and white
+  headings, leaving color to the data. It was black and amber; that look
+  remains as the **amber on black** preset. A saved or cookie choice of
+  "dark" gets the new look; dark app bars (`AppBar(tone="dark")`) turn
+  charcoal too.
+- Three dark teammate colors (copper, mustard, hot pink) lightened a step,
+  so initials and rings keep 4.5:1 against charcoal panels.
+
 ## 0.32.0 (2026-12-18)
 
 ### Added

@@ -53,7 +53,7 @@ def test_the_canvas_takes_the_theme_s_colors_and_font():
     assert light["--sf-font"] == LIGHT.font_family
     assert light["--sf-glyph-ink"] == LIGHT.background
     dark = flow_variables(Theme(app=DARK))
-    assert dark["--sf-ink"] == DARK.text  # amber on black
+    assert dark["--sf-ink"] == DARK.text  # near-white on charcoal
     assert dark["--sf-selection"] == DARK.heading
     # What the app points at: the theme's highlight, not siftflo's blue.
     assert light["--sf-highlight"] == LIGHT.highlight

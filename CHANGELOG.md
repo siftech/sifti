@@ -8,6 +8,22 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.32.0 (2026-12-18)
+
+### Added
+
+- `sifti.drift.DriftChart`: how things drift between two sides over time.
+  Two poles (sets of documents) hang from the ceiling and rise from the
+  floor; a ribbon per thing that drifts sits at a height comparing its
+  rates on each side, (r_top − r_bottom) / (r_top + r_bottom), its
+  thickness its hits per 1,000 collected (or per day), smoothed over days
+  (numerators and denominators apart). Interactions instead of documents,
+  and an impact mode splitting each ribbon (documents below, interactions
+  above); faded ribbons and thin stretches; gaps in collection hatched; a
+  strip of what was collected; month stripes; events; right-edge labels
+  and keys at peaks. `drift_geometry` gives its geometry without drawing.
+  The catalogs gain its words, as drafts.
+
 ## 0.31.0 (2026-12-18)
 
 ### Added

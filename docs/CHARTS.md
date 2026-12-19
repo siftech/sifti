@@ -314,6 +314,56 @@ Click data: `[item, series]`. `sifti.stats.g_test(table)` is the omnibus
 test to go with it: do the categories (rows) split their counts (columns)
 differently at all?
 
+## Drift charts
+
+`DriftChart` (`sifti.drift`) shows how things drift between two sides over
+time: two **poles** (sets of documents: a stance, a category, everyone
+else), one hanging from the ceiling and one rising from the floor, and a
+**ribbon** for each thing that drifts between them (a claim, a topic), day
+by day.
+
+```python
+DriftChart(
+    days,                       # one row per day: what was collected
+    ribbons,                    # one row per ribbon and day: its hits
+    top_label="RU state media",
+    bottom_label="everyone else",
+    events=[{"date": "2026-05-30", "text": "Shelling reported"}],
+)
+```
+
+- **Height** compares rates, not counts: r = a pole's documents hitting
+  the ribbon / the pole's documents in its reach, and height = (r_top −
+  r_bottom) / (r_top + r_bottom), so the middle means as common on either
+  side, whatever the poles' sizes. Heights stay in a band between the
+  poles' flows.
+- **Thickness:** hits per 1,000 collected (`measure="proportion"`) or per
+  day (`"count"`); `weight="interactions"` counts interactions instead of
+  documents. `impact=True` splits each ribbon at its center, documents
+  below and interactions above (lightened, on the documents' scale), so a
+  claim drawing more than its share of attention shows a bigger top half.
+- **A pole's flow:** the share of its documents hitting any ribbon (or
+  their count).
+- **Smoothing:** a Gaussian kernel over days (`bandwidth`, 2 days;
+  heights `height_bandwidth`, 7), numerators and denominators apart, then
+  divided.
+- **Faded:** ribbons marked `faded` (a partial sample), and stretches
+  where either pole has fewer than `min_documents` (10) in the height
+  kernel's window. **Hatched:** gaps in collection (two or more days with
+  nothing), never drawn as a dip to zero. A strip under the floor shows
+  what was collected each day; every other month is shaded.
+- **Labels:** each ribbon has a key number and a legend entry; ribbons
+  reaching the right edge are labeled there (two lines, then "…", the
+  whole label on hover), the others at their peak by their key. Colors:
+  a ribbon's `color` column, else the screen's concept colors by label.
+
+The frames' columns are in the module's notes: `days` has `collected`,
+`top_total`, `top_engaged`, `bottom_total`, `bottom_engaged`; `ribbons` has
+`ribbon`, `label`, `top_hits`, `top_total`, `bottom_hits`, `bottom_total`,
+`hits`, `total`; interactions add the same ending `_interactions`.
+`drift_geometry(...)` gives the chart's geometry (centers, edges, gaps,
+label places) without drawing, for tests or other renderers.
+
 ## Point clouds and projections
 
 **`PointCloudChart`** draws points at coordinates it's given: real ones

@@ -290,6 +290,62 @@ python app.py --features communities,claim_extract   # command line
 
 Without `features=`, Dash imports the whole pages folder itself, as usual.
 
+## Resources: what pages and callbacks share
+
+An app builds some things once (a corpus's manager, clients for the services
+it calls, a model) that its pages and callbacks all use. Dash imports pages
+itself, so they can't be handed these as arguments. Give them to
+`mount_dash` as the app's resources, one object of the app's own:
+
+```python
+@dataclass
+class MyApp:
+    """What the pages and callbacks share."""
+
+    manager: CorpusManager
+    chat: ChatClient | None = None
+
+
+def create_app():
+    settings = current_settings()
+    resources = MyApp(manager=..., chat=...)
+    server = create_server(settings=settings)
+    mount_dash(server, settings=settings, root=APP_DIR, resources=resources)
+    return server
+```
+
+and ask for them where they're used:
+
+```python
+from sifti.server import app_resources
+
+
+def layout(**query):
+    app = app_resources(MyApp)  # typed: editors know app.manager
+    corpus = app.manager.current()
+    ...
+```
+
+- They're kept on the Dash app (`app.sifti_resources`: one name, clear of
+  Dash's own attributes), set **before the pages are imported**, so even a
+  page's import can use them. Prefer reading them when a page is drawn or a
+  callback runs, which keeps imports cheap.
+- `app_resources(MyApp)` checks they're a `MyApp`, and types them as one.
+  With none (before `mount_dash`, or none given), it's an error saying
+  where they come from.
+- **One per process:** each server process makes its own, in its app
+  factory. A background callback may run in another process (a worker that
+  never made the app), so give it what it needs through the callback itself
+  (a closure, its inputs) rather than reading resources there.
+- **In tests,** without a Dash app:
+
+  ```python
+  with use_app_resources(MyApp(manager=FakeManager())):
+      page = home.layout()
+  ```
+- Resources are things the app *built*. Settings stay settings: pass them
+  to what needs them as the app factory builds it.
+
 ## Errors from API routes
 
 Raise FastAPI's `HTTPException`; `error_responses` documents it in the API's
@@ -351,5 +407,6 @@ matches everything. So add API routes to the server *before* mounting Dash at
 | a boolean setting per feature (`communities_feature`, ...) | one setting, `features` (`MYAPP_FEATURES=communities,claim_extract`) |
 | `utils.ensure_feature(...)` in each page, `add_pages(...)` | pages in feature folders, imported by `mount_dash` |
 | `app.enabled_features` | `enabled_features()` |
+| `dash.get_app().manager = ...` (fields on the Dash app) | `mount_dash(resources=...)`, `app_resources(MyApp)` |
 | `prevent_update()` | `sifti.dash.prevent_update()` |
 | `get_trigger()` | `sifti.dash.ensure_action_trigger()` (also ignores components merely appearing) |

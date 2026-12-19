@@ -35,10 +35,11 @@ import platform
 import secrets
 import sys
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar, overload
 
 from ._optional import require
 
@@ -177,6 +178,7 @@ def mount_dash(
     locale: bool = True,
     themes: bool = True,
     features: Any = FROM_SETTINGS,
+    resources: Any = None,
     attachment_store: Any = None,
     attachment_max_size: int | None = None,
     user: Any = FROM_SETTINGS,
@@ -221,6 +223,10 @@ def mount_dash(
     be pages: those without a folder are logged at startup. enabled_features()
     tells the app which are on. None (the default, unless settings say
     otherwise): Dash imports the whole pages folder itself.
+    resources: what the app built once for its pages and callbacks to share
+    (a corpus's manager, service clients, ...: any object, typically a
+    dataclass of the app's), kept on the Dash app before its pages are
+    imported; app_resources() returns it.
     attachment_store: where chat attachments are kept (an AttachmentStore;
     default: a FolderStore in cache_dir/attachments, files expiring a day
     after last use), signed with the secret key. attachment_max_size: the
@@ -300,6 +306,8 @@ def mount_dash(
 
     install(app)  # sifti's own callbacks (chat attachments, sheets)
     _set_enabled_features(features)
+    # Before the pages are imported, so even a page's import can use them.
+    setattr(app, RESOURCES_ATTRIBUTE, resources)
     if pages_dir and features is not None:
         # After the app exists: pages' register_page calls need it.
         import_pages(pages_dir, features)
@@ -676,6 +684,82 @@ def enabled_features() -> frozenset[str]:
 def _set_enabled_features(features: Sequence[str] | None) -> None:
     global _enabled
     _enabled = frozenset(features or ())
+
+
+# ------------------------------------------------------------ resources
+
+# The Dash app's attribute holding mount_dash's resources: one name, sifti's,
+# clear of Dash's own (title, config, layout, server, ...).
+RESOURCES_ATTRIBUTE = "sifti_resources"
+
+ResourcesType = TypeVar("ResourcesType")
+
+# Resources given by use_app_resources, innermost last (for tests).
+_given_resources: list[Any] = []
+
+
+@overload
+def app_resources(expected_type: type[ResourcesType]) -> ResourcesType: ...
+
+
+@overload
+def app_resources(expected_type: None = None) -> Any: ...
+
+
+def app_resources(expected_type: type | None = None) -> Any:
+    """The app's resources, as mount_dash(resources=...) was given them:
+    what it built once (a corpus's manager, service clients, ...) for its
+    pages and callbacks to share, in this process.
+
+    With `expected_type` (the app's own class), they're checked to be one
+    and typed as one, so editors know their fields: app_resources(MyApp).
+    An error, saying why, when there are none (before mount_dash, or none
+    given) or they aren't the type expected.
+
+    Each server process has its own, made by its own app factory. A
+    background callback may run in another process (a worker that never
+    made the app): give those what they need through the callback itself
+    rather than reading it here.
+    """
+    if _given_resources:
+        resources = _given_resources[-1]
+    else:
+        resources = getattr(_current_dash_app(), RESOURCES_ATTRIBUTE, None)
+    if resources is None:
+        raise LookupError(
+            "the app has no resources: mount_dash(resources=...) sets them "
+            "(use_app_resources(...) in tests)",
+        )
+    if expected_type is not None and not isinstance(resources, expected_type):
+        raise TypeError(
+            f"the app's resources are a {type(resources).__name__}, "
+            f"not a {expected_type.__name__}",
+        )
+    return resources
+
+
+@contextmanager
+def use_app_resources(resources: Any) -> Iterator[Any]:
+    """app_resources() returns `resources` inside this block, with or
+    without a Dash app: for testing pages and callbacks. Not for serving:
+    it's one setting for the whole process, every thread alike."""
+    _given_resources.append(resources)
+    try:
+        yield resources
+    finally:
+        _given_resources.pop()
+
+
+def _current_dash_app() -> Any:
+    """The Dash app this process made, or None before there is one."""
+    try:
+        import dash
+    except ImportError:
+        return None
+    try:
+        return dash.get_app()
+    except Exception:  # Dash's "no app yet" (its class varies by version)
+        return None
 
 
 def feature_list(value: Any) -> list[str] | None:

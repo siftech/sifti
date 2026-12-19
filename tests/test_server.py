@@ -1,6 +1,7 @@
 """sifti.server: its decisions directly, and a whole server where FastAPI,
 a2wsgi, and real Dash are installed."""
 
+import dataclasses
 import logging
 import sys
 import types
@@ -584,6 +585,68 @@ def test_create_server_sets_features_before_dash_is_mounted():
     # Known before mount_dash, so routers can be gated in the natural order.
     assert "bulk_export" in server.enabled_features()
     server._set_enabled_features(None)
+
+
+# ------------------------------------------------------------ resources
+
+
+@dataclasses.dataclass
+class Shared:
+    """An app's resources, as an app would define them."""
+
+    manager: str = "a corpus manager"
+    chat: str = "an LLM client"
+
+
+def test_resources_given_are_returned_typed_and_nested():
+    with server.use_app_resources(Shared()) as given:
+        assert server.app_resources() is given
+        assert server.app_resources(Shared).chat == "an LLM client"
+        with server.use_app_resources(Shared(chat="another")):
+            assert server.app_resources(Shared).chat == "another"  # innermost
+        assert server.app_resources(Shared) is given  # the outer one again
+        with pytest.raises(TypeError, match="are a dict, not a Shared"):
+            with server.use_app_resources({"manager": "x"}):
+                server.app_resources(Shared)
+
+
+def test_no_resources_is_an_error_that_says_where_they_come_from():
+    with pytest.raises(LookupError, match=r"mount_dash\(resources=...\)"):
+        server.app_resources()
+
+
+def test_mount_dash_keeps_resources_before_pages_are_imported(tmp_path):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("a2wsgi")
+    pytest.importorskip("dash.development.base_component")  # a real Dash
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    # A page that uses them as it's imported: they're there already.
+    (pages / "uses_resources_d.py").write_text(
+        "import dash\n"
+        "from sifti.server import app_resources\n"
+        "dash.register_page(__name__, path='/')\n"
+        "CHAT = app_resources().chat\n"
+        "layout = dash.html.Div(CHAT)\n",
+    )
+    settings = types.SimpleNamespace(title="Example App", debug=False)
+    resources = Shared(chat="a page's LLM client")
+    try:
+        app = server.mount_dash(
+            server.create_server(settings=settings),
+            settings=settings,
+            root=tmp_path,
+            features=[],  # sifti imports the pages, after the resources
+            resources=resources,
+            background=False,
+            secret_key="test",
+        )
+        assert getattr(app, server.RESOURCES_ATTRIBUTE) is resources
+        assert server.app_resources(Shared) is resources
+        assert sys.modules["uses_resources_d"].CHAT == "a page's LLM client"
+    finally:
+        forget(("uses_resources_d",))
+        server._set_enabled_features(None)
 
 
 # ------------------------------------------------------- settings handoff

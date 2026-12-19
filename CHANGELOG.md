@@ -8,6 +8,17 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.34.0 (2026-12-19)
+
+### Added
+
+- An app's resources: what it built once (a corpus's manager, service
+  clients, ...) for its pages and callbacks to share.
+  `mount_dash(resources=...)` keeps them on the Dash app, before the pages
+  are imported; `app_resources(MyApp)` returns them, checked and typed as
+  the app's own class; `use_app_resources(...)` gives them to tests without
+  a Dash app. `SERVER.md`, "Resources".
+
 ## 0.33.0 (2026-12-18)
 
 ### Changed

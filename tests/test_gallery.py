@@ -91,8 +91,11 @@ def test_the_side_navigation_has_every_entry_under_its_category():
     assert linked == {entry.href for entry in CATALOG}
 
 
-def test_the_gallery_is_ready_for_sifti():
+def test_the_gallery_is_ready_for_sifti(monkeypatch):
     pytest.importorskip("flask")
+    # React 19, as mount_dash chooses for Mantine 3: the stand-in app below
+    # chooses none, and Dash's own is whatever an earlier test left.
+    monkeypatch.setenv("REACT_VERSION", "19.2.4")
     pytest.importorskip("pydantic_settings")
     import dash_mantine_components as dmc
 

@@ -53,9 +53,13 @@ def complete_layout(*children):
 
 
 @pytest.fixture(autouse=True)
-def no_named_colors(monkeypatch):
+def no_named_colors_and_react_19(monkeypatch):
+    """No named colors, and React 19, as mount_dash would choose for
+    Mantine 3: a stand-in app chooses none, and Dash's own choice is
+    whatever an earlier test in the process left (React 18 if none). The
+    React test sets its own."""
     monkeypatch.setattr(named_colors, "_COLORS", {})
-    monkeypatch.delenv("REACT_VERSION", raising=False)
+    monkeypatch.setenv("REACT_VERSION", "19.2.4")
 
 
 def test_a_bare_dash_app_hears_what_it_lacks_errors_first():

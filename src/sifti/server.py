@@ -1003,7 +1003,21 @@ def _load_page(path: Path, name: str) -> str:
     except BaseException:
         del sys.modules[name]  # a failed page leaves nothing half-loaded
         raise
+    _adopt_layout(name, module)
     return name
+
+
+def _adopt_layout(name: str, module: Any) -> None:
+    """What Dash does after importing a page itself: a page registers before
+    its file defines `layout` (register_page comes first), so its registry
+    entry gets the module's layout now, unless register_page was given one.
+    Without it, Dash refuses every request: "No layout in module ..."."""
+    registry = getattr(sys.modules.get("dash"), "page_registry", None)
+    page = registry.get(name) if registry is not None else None
+    if page is None or page.get("supplied_layout") is not None:
+        return
+    if hasattr(module, "layout"):
+        page["layout"] = module.layout
 
 
 def export_settings(

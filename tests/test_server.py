@@ -460,6 +460,39 @@ def test_features_without_folders_are_fine_and_logged(tmp_path, caplog):
         forget(("home_b", "about_b", "ok_b", "off_b"))
 
 
+def test_each_page_imported_gets_its_layout_as_dashs_own_import_gives_it(tmp_path):
+    dash = pytest.importorskip("dash")
+    import importlib.util
+
+    if importlib.util.find_spec("dash.dash"):  # a real Dash: pages need an app
+        dash.Dash(__name__, use_pages=True, pages_folder="")
+    pages = tmp_path / "pages"
+    pages.mkdir()
+    # register_page comes first, before the file defines its layout (Dash
+    # refuses every request with a page registered without one).
+    (pages / "laid_out_g.py").write_text(
+        "import dash\n"
+        "dash.register_page(__name__, path='/laid-out')\n"
+        "def layout(**query):\n"
+        "    return 'drawn'\n",
+    )
+    (pages / "given_g.py").write_text(
+        "import dash\n"
+        "dash.register_page(__name__, path='/given', layout='given')\n"
+        "layout = 'the file\\'s, not used'\n",
+    )
+    try:
+        server.import_pages(pages, [])
+        registry = dash.page_registry
+        assert registry["laid_out_g"]["layout"] is sys.modules["laid_out_g"].layout
+        if "supplied_layout" in registry["given_g"]:  # a real Dash says so
+            assert registry["given_g"]["layout"] == "given"  # register_page's
+    finally:
+        forget(("laid_out_g", "given_g"))
+        for name in ("laid_out_g", "given_g"):
+            dash.page_registry.pop(name, None)
+
+
 def test_pages_cannot_shadow_loaded_modules(tmp_path):
     pages = tmp_path / "pages"
     pages.mkdir()

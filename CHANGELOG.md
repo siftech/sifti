@@ -30,6 +30,13 @@ break things, so such entries start with **Breaking:** and say what to change.
 - `set_app_resources(app, resources, server=...)`, for apps made with
   `dash.Dash` directly.
 
+### Fixed
+
+- Pages sifti imports (with `features=`) get their layouts in Dash's page
+  registry, as Dash's own import gives them: a page registers before its
+  file defines `layout`, and Dash refused every request ("No layout in
+  module ...") with a page registered without one.
+
 ### Changed
 
 - sifti's own components' callbacks are one such set (`SIFTI_CALLBACKS`);

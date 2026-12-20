@@ -70,6 +70,9 @@ def create_app():
         server,
         settings=settings,
         root=APP_DIR,
+        # sifti imports the pages (a list, even empty: with None, Dash would,
+        # naming them after the running program, which isn't always a file).
+        features=settings.features or [],
         resources=resources,
         callbacks=[notes_view.callbacks],  # into this app, with its resources
         routers=[routes.router],  # the API, before the pages take "/"

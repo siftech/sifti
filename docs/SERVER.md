@@ -291,6 +291,11 @@ python app.py --features communities,claim_extract   # command line
   would take that module's place for the whole process, so it's an error.
 
 Without `features=`, Dash imports the whole pages folder itself, as usual.
+Dash names the page modules after the running program, so its import needs
+that program to be a file (`python app.py`): run another way (`python -c`,
+some process managers), it fails with "module '__main__' has no attribute
+'__file__'". With `features=` (a list, even empty), sifti imports them,
+by their own names, however the app is run.
 
 ## Resources: what pages and callbacks share
 

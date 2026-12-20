@@ -123,6 +123,12 @@ def ScoreRing(  # noqa: N802  (a component, named like one)
     tooltip: text on hover, or True for the name and value ("Score: 73%").
     name: what the value is, for that tooltip. Other keyword arguments (id,
     ...) reach Mantine's RingProgress.
+
+    Arguments: label: what's in the middle: "number", "band" (its band's name), "both",
+    or "full" (the name too); bands: the score's bands, (upper bound, name) in order
+    (default: sifti's); size: the ring's diameter, in pixels; thickness: the ring's
+    thickness, in pixels (default: a tenth of size); round_caps: rounds the filled arc's
+    ends.
     """
     from .i18n import tr
     from .theme import DEFAULT_SCALE, color_at

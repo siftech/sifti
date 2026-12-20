@@ -82,7 +82,12 @@ def PinToggle(  # noqa: N802  (a component, named as Dash's are)
     opaque to sifti) in the person's profile, its `title` kept with the pin
     (so their list of pins reads without a lookup). Build it in a layout
     function or a callback, so it shows each person's own. None with no
-    profile to pin to when pins_without_profile is "hide"."""
+    profile to pin to when pins_without_profile is "hide".
+
+    Arguments: kind: what kind of thing it pins (the app's own name for it); item: the
+    item's id (the app's own, opaque to sifti); title: the item's title, kept with the
+    pin.
+    """
     html = require("dash", extra="mantine").html
     has_profile = profiles.current_owner() is not None
     if not has_profile and profiles.pins_without_profile() == "hide":

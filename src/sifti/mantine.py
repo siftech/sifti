@@ -34,7 +34,10 @@ def Alert(
     id: str | dict[str, Any] | None = None,
     theme: Theme | None = None,
 ) -> Any:
-    """A Mantine alert. `c` is the alert's Mantine accent color ("red", "yellow")."""
+    """A Mantine alert. `c` is the alert's Mantine accent color ("red", "yellow").
+
+    Arguments: message: the alert's text, or components; title: its title, in bold.
+    """
     app = current_theme(theme).app
     alert_arguments: dict[str, Any] = {
         "title": title,
@@ -108,6 +111,13 @@ def Nuggets(
     checked: True or False for every checkbox, or the names to start
     checked. Colors default to the theme's. label, description, and other
     keyword arguments go to the surrounding Panel.
+
+    Arguments: name_key: the key of each item's name; info: an info icon on each chip;
+    checkbox: a checkbox on each chip; delete: a delete icon on each chip; shadow: the
+    chips' shadow (Mantine's sizes); label: the group's title; description: a muted line
+    under the title; sort: sorts the chips by name; check_color: the checkboxes' color
+    (default: the theme's marks); info_icon: the info icon (an Iconify name);
+    delete_icon: the delete icon (an Iconify name).
     """
     from .dash import Panel
     from .ids import id_values_safe
@@ -310,6 +320,10 @@ def ProgressPanel(
     Fill it from a background callback: progress=progress_outputs(name),
     running=progress_running(name) (clearing it as each run starts), and
     log = progress_log(set_progress) inside it.
+
+    Arguments: name: the panel's name, its ids' key (progress_outputs(name),
+    progress_running(name)); log_height: the steps' timeline's height before it scrolls;
+    bar_size: the progress bar's size (Mantine's).
     """
     from .dash import Panel
 

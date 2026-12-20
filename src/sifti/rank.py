@@ -184,6 +184,14 @@ def RankChart(
     Click data: [category, signed value, hover detail] (detail is None
     without hover_text); click_payload: the app's own data per category, handed back by
     click_payload(click_data).
+
+    Arguments: mode: "top" ranks the largest values, "both" ranks by size with the sign
+    as color; positive_threshold: keeps values at least this (with negative_threshold,
+    either); negative_threshold: keeps values at most this (with positive_threshold,
+    either); nonzero: leaves out zeros; scale: multiplies the values first (-1 flips a
+    scale, 100 makes percents); labels_inside: labels start inside their bars, saving
+    width in narrow layouts; outline: the bars' full-color outline (they're tinted so
+    labels stay readable); hover_text: a line of hover detail per category.
     """
     theme = current_theme(style.get("theme"))
     frame = ranking_frame(data, category=category, value=value)
@@ -470,6 +478,15 @@ def LogOddsChart(
     of the side it leans toward (its color), keyed by the names given here;
     click_payload(click_data) hands it back. One or the other with
     click_payload (per term), not both.
+
+    Arguments: category: the column naming each row's category; negative: the column of
+    the target's other counts (its rows without the category); reference_positive: the
+    column of the reference's counts of the category; reference_negative: the column of
+    the reference's other counts; alpha: keeps rows whose q-value (or p-value, with
+    significance="p") is at most this; correction: "haldane" adds 0.5 to every cell
+    (zero-count rows get finite, conservative estimates), "zeros" only to rows with a
+    zero cell, "none" leaves those rows without log odds; label_significance: marks
+    significant terms with sifti's significance dots.
     """
     single_payload(options.get("click_payload"), side_payload)
     clashing = sorted(_LOG_ODDS_SETS & set(options))

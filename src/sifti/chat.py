@@ -137,6 +137,11 @@ def ChatEntry(
     pending: a small loader where the message will appear (a reply on its
     way), hidden when its first text arrives.
     Other keyword arguments reach the card (dmc.Card).
+
+    Arguments: speaker: who's speaking (a ChatSpeaker: name, avatar, color, side);
+    thinking_seconds: how long the model thought, for its label ("Thought for 12 s");
+    thinking_open: the reasoning section starts open; markdown: content is Markdown
+    (False: shown as written); card_props: more props for the message's card.
     """
     from dash import html
 
@@ -561,7 +566,12 @@ def ChatHistory(
     autoscroll keeps the newest entry in view (sifti.js, served with
     sifti.css): True follows new entries while the reader is at the
     bottom, so scrolling up to reread isn't interrupted; "always" follows
-    regardless; False never scrolls by itself."""
+    regardless; False never scrolls by itself.
+
+    Arguments: entries: the conversation's ChatEntrys, oldest first; spacing: the space
+    between entries; autoscroll: keeps the newest entry in view while the reader is at
+    the bottom.
+    """
     if autoscroll not in (True, False, "always"):
         raise ValueError(f"autoscroll is True, False, or 'always'; got {autoscroll!r}")
     marks = {}
@@ -710,6 +720,12 @@ def ChatInput(
 
     Ids come from chat_input_ids(name); clicked_action(name) says which
     action fired.
+
+    Arguments: name: the input's name, its ids' key (chat_input_ids(name)); placeholder:
+    the box's hint while empty; value: the text it starts with; min_rows: the box's
+    height empty, in rows; max_rows: how tall it grows before scrolling, in rows; size:
+    Mantine's size for the box and buttons; action_width: with actions at the side,
+    their column's width.
     """
     from dash import dcc, html
 

@@ -175,6 +175,20 @@ def PolarChart(
     Click data: [series, theta] (click_values reads it);
     click_payload: the app's own data per category, handed back by
     click_payload(click_data), the series being the category.
+
+    Arguments: r: the column of values, the radius; theta: the column of categories, one
+    angle each; mode: "area" (a filled outline per series) or "bars" (grouped bars on
+    each angle); grid: "between" draws the angular grid lines between categories, one
+    wedge each, "on" through them; label_orientation: "tangent" sets the category labels
+    along the circle (less margin), "horizontal" level; label_gap: the distance between
+    the circle and its labels, in pixels (default: 1.5 times label_size); range_r: the
+    radius's range, (low, high) (default: 0 to the largest value, rounded up to the next
+    `snap`); theta_labels: names to show instead of the categories, by category;
+    theta_label_colors: the category labels' colors, by category; max_bar_width: the
+    widest a bar gets, in degrees; spacing_ratio: how much of each category's wedge its
+    bars fill; snap: the step the radius rounds up to (0.1, or "quarters" for 25, 50,
+    75, 100%); marks_compared_with: what significance marks compare against, named in
+    hover ("the rest", a baseline series).
     """
     theme = current_theme(style.get("theme"))
     style = adopt_graph_size(style)  # tangent labels are placed in pixels

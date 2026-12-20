@@ -285,6 +285,9 @@ def Grid(
     * grid_options: AG Grid options, added to (and overriding) the grid's
       own; other keywords (title, description, papered, ...) go to the
       Panel.
+
+    Arguments: search_placeholder: the search box's hint; pagination: pages of rows
+    (page_size each) instead of one scrolling list.
     """
     active = current_theme(theme)
     data = grid_rows(rows)

@@ -212,7 +212,10 @@ def AppBar(
     page's, or `theme`), or a registered theme's name. Mantine's segmented
     controls, text inputs, and selects on the bar take its colors; so do
     BarMenu, menu_group, BarLinks, and UserMenu(tone=...) given the same
-    tone."""
+    tone.
+
+    Arguments: href: where the brand links (None: no link).
+    """
     from dash import html
 
     options: dict[str, Any] = {}
@@ -260,7 +263,14 @@ def BarMenu(
     """A named menu on the bar (File, View, ...): its name as a button, its
     `items` (dmc.MenuItem, dmc.MenuDivider, menu_group(...)) in a dropdown
     in the bar's colors. `id` names the button (its n_clicks counts
-    openings). Other keyword arguments reach dmc.Menu."""
+    openings). Other keyword arguments reach dmc.Menu.
+
+    Arguments: label: the menu's name, on its button; items: dmc.MenuItems,
+    dmc.MenuDividers, and menu_group(...)s; icon: an icon before the name (an Iconify
+    name); tone: "dark" draws it in sifti's dark bar colors, "theme" follows the page;
+    position: where the dropdown opens (Mantine's); menu_props: more props for Mantine's
+    Menu.
+    """
     from .mantine import Icon
 
     named = {"id": id} if id is not None else {}
@@ -390,7 +400,11 @@ def SideNav(  # noqa: N802  (a component, named like one)
 
     It scrolls on its own, at `width`, beside the page's content: put both
     in a row (dmc.Group(..., align="stretch", wrap="nowrap"), or a flex
-    html.Div)."""
+    html.Div).
+
+    Arguments: sections: (heading, links) pairs, links as BarLinks takes them (None: no
+    heading).
+    """
     from dash import html
 
     items = []

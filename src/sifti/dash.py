@@ -344,6 +344,21 @@ def Panel(
     by a button pinned to a corner (Mantine's Affix and Popover; needs
     sifti[mantine]): see affixed for its options. Its contents stay
     mounted while closed, so callbacks and what's in it survive.
+
+    Arguments: children: what the panel holds; description: a muted line under the
+    title; collapsible: folds the panel under its title row, which toggles it;
+    collapsed_layout: folded, "compact" shows the title row, "full" the description too;
+    chevron_position: "left" (a disclosure triangle) or "right" (an accordion's);
+    papered: frames the panel (the theme's surface, a border, rounded corners);
+    scroll_h: caps the content's height, scrolling beyond it; scroll_w: caps the
+    content's width, scrolling beyond it; align: aligns the title and description;
+    content_align: places content narrower than the panel; arrange: "row" or "stack"
+    lays the children out as a flex row or column; spacing: with arrange, the gap
+    between the children; wrap: with arrange="row", lets the row wrap; align_items: with
+    arrange, the CSS flex alignment across; justify: with arrange, the CSS flex
+    alignment along; size: "xs" to "xl" scales the title and description together, as a
+    Mantine input's label; affix: floats the panel over the page, behind a button pinned
+    to a corner (True, or options).
     """
     app = current_theme(theme).app
     if size is not None and size not in PANEL_TEXT_SIZES:
@@ -609,6 +624,8 @@ def EmptyState(
     Padded inside its dashed border, and never shorter than EMPTY_MIN_HEIGHT:
     charts that size themselves by rows (rank, delta) would otherwise give it
     almost no height when there are no rows.
+
+    Arguments: message: what to say.
     """
     # Translated when shown, not at import: the default is an English
     # constant, and callers' messages translate here too (an already
@@ -831,6 +848,11 @@ def FindingsList(
       with its own link.
     * max_items caps the findings shown, strongest first.
     * With nothing to list, shows empty_message, or nothing if it's None.
+
+    Arguments: title: the list's title; group_by_chart: one collapsible group per chart
+    (else one flat list, strongest first); collapsed: the groups start closed;
+    max_items: shows at most this many findings, strongest first; empty_message: what to
+    say with nothing to list (None: nothing).
     """
     app = current_theme(theme).app
     shown = findings if max_items is None else findings[:max_items]
@@ -1094,7 +1116,11 @@ def Markdown(  # noqa: N802  (a component, named like one)
     inline, $$...$$ displayed) when math=True, and, with
     escape_currency=True, each "$" before a digit escaped first, so amounts
     of money stay money. None takes the app's default (configure_markdown).
-    Other keyword arguments (id, className, ...) reach dcc.Markdown."""
+    Other keyword arguments (id, className, ...) reach dcc.Markdown.
+
+    Arguments: text: the Markdown; math: renders $...$ and $$...$$ as math (MathJax);
+    escape_currency: escapes each "$" before a digit, so amounts of money stay money.
+    """
     shown = _escaped(text, escape_currency)
     return dcc.Markdown(shown, mathjax=markdown_default("math", math), **props)
 
@@ -1120,6 +1146,10 @@ def CodeView(
     never a rendering of it. The button stays in the corner as the code
     scrolls. Other keyword arguments (id, className, style) reach the outer
     box; to show other code, return a new CodeView into its container.
+
+    Arguments: code: the code, copied exactly as given; language: its language, for
+    highlighting ("json", "python", "xml", ...); max_height: where it starts scrolling
+    (pixels or CSS, None: never); copy: the Copy button.
     """
     app = current_theme(theme).app
     # Highlighting colors for the page: whichever of black or white text
@@ -1250,6 +1280,11 @@ def PropVals(
       (and labels against values in the stacked one): "center" by default.
     * style and other keyword arguments (id, className, ...) go to the
       outermost element, e.g. style={"marginTop": "12px"}.
+
+    Arguments: layout: "inline" (a wrapping row), "stacked" (two aligned columns), or
+    "list"; max_inline: how many of a list's values show before the rest are counted;
+    dividers: thin dividers between properties; before: components placed before the
+    properties (and `after`, after).
     """
     alignment = {"start": "flex-start", "center": "center", "end": "flex-end"}[align]
     active = current_theme(theme)

@@ -238,6 +238,12 @@ def BarChart(
     Click data: [x, color] (color omitted when there's no color column);
     click_payload: the app's own data per category, handed back by
     click_payload(click_data).
+
+    Arguments: orientation: "v" (upright bars) or "h" (sideways, for long labels);
+    barmode: how series share a category: "group" (side by side), "stack", "relative"
+    (stacked, negatives below zero), or "overlay"; bargap: the gap between categories,
+    as a fraction of a bar's width (Plotly's); bargroupgap: the gap between bars within
+    a group (Plotly's).
     """
     data = data.copy()
     if color is not None:
@@ -343,6 +349,11 @@ def ScatterChart(
 
     Click data: [x, y, color] (color omitted without a color column);
     click_payload: the app's own data per color series.
+
+    Arguments: trendline: True or "ols" for a least-squares line per drawn series, in
+    its color; mode: the points' traces' mode ("markers", "lines+markers"), never the
+    trendlines'; facet_col: a column splitting the points into side-by-side panels, one
+    per value.
     """
     frame = data.copy() if isinstance(data, pd.DataFrame) else pd.DataFrame(data)
     if color is not None:
@@ -458,6 +469,17 @@ def BoxChart(
     Click data: [x, color] (color omitted when there's no color column);
     click_payload: the app's own data per category, handed back by
     click_payload(click_data).
+
+    Arguments: order_by: "mean" or "median" sorts categories ascending by it (None:
+    first-seen order); others_below: pools categories with fewer rows than this into
+    "Others" (when at least two are that small); show_mean: "sd" marks the mean and one
+    standard deviation either side, "mean" the mean alone; show_points: "all" draws
+    every point beside its box, "outliers" only those (None: none); notched: notches
+    each box at its median's confidence interval; zeroline: draws the value axis's zero
+    line; y_range: the value axis's range, (low, high); width_per_box: without `w`, each
+    box's share of the width, in pixels; base_width: without `w`, the width before the
+    boxes, in pixels; measure: what the values measure, for the findings' sentences
+    (default: the y column's name).
     """
     theme = current_theme(style.get("theme"))
     prepared = data.copy()

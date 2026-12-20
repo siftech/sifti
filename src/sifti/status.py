@@ -134,7 +134,11 @@ def StatusList(  # noqa: N802  (a component, named as Dash components are)
 ) -> Any:
     """A list of status rows. With no rows: `empty` if given (text, or a
     component), else None, so nothing is drawn (inside a Panel too). Other
-    keyword arguments (id, style, ...) reach the list's outer Div."""
+    keyword arguments (id, style, ...) reach the list's outer Div.
+
+    Arguments: items: the rows, StatusItems; empty: what to show with no rows (default:
+    nothing).
+    """
     from dash import html
 
     classes = " ".join(part for part in ("sifti-status-list", className) if part)

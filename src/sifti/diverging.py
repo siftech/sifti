@@ -163,6 +163,13 @@ def DivergingChart(
     Click data: [category, segment label, count, percent];
     click_payload: the app's own data per category, handed back by
     click_payload(click_data).
+
+    Arguments: counts: one row per category, with columns n_negative, n_neutral, and
+    n_positive; segment_labels: the three segments' names, (negative, neutral,
+    positive); as_percent: bars as percentages of each category's total (else counts);
+    symmetric: centers zero by giving both sides the same range; bar_thickness: each
+    bar's thickness, as a fraction of its row; corner_radius: the bars' rounded corners,
+    in pixels.
     """
     theme = current_theme(style.get("theme"))
     if counts.empty:

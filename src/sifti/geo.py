@@ -241,7 +241,13 @@ def ChoroplethMap(  # noqa: N802  (a component, named like one)
 ) -> Any:
     """A choropleth map on a page: the layers' figure (choropleth_figure),
     in a WebGraph panel. Other keyword arguments (title, description, h, w,
-    papered, id, ...) reach WebGraph."""
+    papered, id, ...) reach WebGraph.
+
+    Arguments: layers: the MapLayers, drawn in order, the last on top; center: where the
+    map centers, {"lat": ..., "lon": ...} (default: Plotly's, the whole world); zoom:
+    the map's zoom (default: Plotly's, the whole world); map_style: Plotly's map style
+    ("carto-positron", ..., default: light or dark as the theme is).
+    """
     from .dash import WebGraph
 
     figure = choropleth_figure(

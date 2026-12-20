@@ -494,6 +494,12 @@ def TimelineHistogram(
 
     Click data: plotly's histogram click gives the bin's x and the trace name
     (the category); selectedData gives the selected time span.
+
+    Arguments: members: exactly these values of `color`, stacked in this order (first at
+    the bottom); barmode: "stack", "group", "overlay", or "relative": how categories
+    share a bin; stripe: a 100%-stacked stripe beneath, each category's share of the
+    whole period; stripe_height: the stripe's height, in pixels; stripe_gap: the space
+    between the date labels and the stripe, in pixels.
     """
     theme = current_theme(style.get("theme"))
     style = adopt_graph_size(style)  # the stripe row is laid out in pixels
@@ -748,6 +754,22 @@ def TimelineDensity(
       black or white, whichever reads better on the color scale's backdrop.
 
     Click data: none per point (it's a density).
+
+    Arguments: value: the column of values the map shows the density of; coverage: with
+    value_range="auto", the share of values the symmetric range fits; value_bins: how
+    many bins the value axis is counted in; contours: how many color bands; emphasis:
+    "linear", or "sqrt" or "log" to lift sparse regions toward the middle of the scale;
+    volume: a strip above the map of how many items were collected over time;
+    volume_height: the volume strip's share of the height; volume_gap: the space below
+    the volume strip, as a share of the height; trend: "mean" or "median" draws the
+    value's central tendency per time bin over the map; trend_min_count: time bins with
+    fewer values than this leave the trend a gap; show_contour_labels: labels on the
+    contours (with linear emphasis); zero_line: a faint line at zero when the value
+    range spans it; marginal_width: the marginal column's share of the width;
+    marginal_gap: the space between the map and the marginal, as a share of the width;
+    marginal_bounds: where the marginal's density is reflected, (low, high) (default:
+    the data's range); marginal_zero_line: a dotted line at zero in the marginal;
+    marginal_baseline: the marginal curve's own axis along its left edge.
     """
     theme = current_theme(style.get("theme"))
     dated, undated_count = dated_rows(data, time)

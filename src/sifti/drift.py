@@ -585,7 +585,12 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
     marked by a line and a note at the top. colors: the ribbons' (a
     ribbon's own `color` column wins), else the screen's concept colors,
     else assigned. unit: the word for what's counted (default "documents",
-    or "interactions")."""
+    or "interactions").
+
+    Arguments: days: each day's collection (date, collected, and each pole's total and
+    engaged), as the module's notes describe; ribbons: each ribbon's hits per day and
+    pole (date, ribbon, label, top_hits, bottom_hits, and their totals).
+    """
     theme = current_theme(style.get("theme"))
     from plotly.subplots import make_subplots  # sifti[charts]
 

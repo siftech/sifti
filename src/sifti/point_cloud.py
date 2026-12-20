@@ -109,6 +109,12 @@ def PointCloudChart(
     updates.
 
     Click data: [id, color value].
+
+    Arguments: z: a third coordinate's column, drawing a space; height: a column of
+    heights, drawing a terrain; continuous: whether `color`'s values are a scale
+    (default: when they're numbers); marker_size: every marker's size, without `size`;
+    stems: in a terrain, lines down to the floor: True for every point above the lowest,
+    a number for points at least that high, or ids.
     """
     import plotly.graph_objects as go
 

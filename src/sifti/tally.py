@@ -334,6 +334,12 @@ def TallyPie(
       which is cheaper when a page shows many small donuts.
 
     Defaults to 120 x 120 pixels with no margins. Click data: the slice label.
+
+    Arguments: tally: counts per category (a mapping or Series), instead of `data`;
+    value: with `data`, the column whose values are counted; min_share: slices smaller
+    than this share of the total fold into "Others"; min_categories: with fewer
+    categories than this, an empty figure (a single 100% slice says little); hole: the
+    donut's hole, as a fraction of its radius (0: a full pie).
     """
     theme = current_theme(style.get("theme"))
     style = {"h": 120, "w": 120, **style}
@@ -400,6 +406,13 @@ def TallyBar(
     when at least min_label_share, else nothing (hover always works).
 
     Defaults to 36 pixels tall with no margins, filling the available width.
+
+    Arguments: tally: counts per category (a mapping or Series), instead of `data`;
+    value: with `data`, the column whose values are counted; min_share: segments smaller
+    than this share of the total fold into "Others"; min_categories: with fewer
+    categories than this, an empty figure; min_label_share: a segment at least this wide
+    shows its percent; min_name_share: a segment at least this wide shows its name and
+    percent.
     """
     theme = current_theme(style.get("theme"))
     style = {"h": 36, **style}

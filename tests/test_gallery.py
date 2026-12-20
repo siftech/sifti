@@ -129,3 +129,15 @@ def test_examples_with_callbacks_bring_their_own_sets_for_the_gallery():
     # The progress example's callback runs in the background.
     progress = next(each for each in sets if each.name == "progress example")
     assert progress.background
+
+
+def test_every_argument_of_every_component_is_described():
+    """A component gaining an argument describes it ("name: what it is", in
+    its docstring's Arguments), or the gallery's props table has a hole."""
+    undescribed = [
+        f"{entry.target}.{prop.name}"
+        for entry in CATALOG
+        for prop in catalog.props(entry)
+        if not prop.description
+    ]
+    assert undescribed == []

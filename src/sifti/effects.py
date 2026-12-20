@@ -162,7 +162,11 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
     x_line, y_line: where the reference lines cross each axis (0, "like the
     rest", for effects; None for none), labeled x_line_label (at the top of
     the vertical line) and y_line_label (at the right of the horizontal
-    one). Rows missing x or y aren't drawn."""
+    one). Rows missing x or y aren't drawn.
+
+    Arguments: x_line_label: the label at the top of the vertical line (x at zero);
+    y_line_label: the label at the right of the horizontal line (y at zero).
+    """
     theme = current_theme(style.get("theme"))
     frame = data.dropna(subset=[x, y]).copy()
     if series is not None:

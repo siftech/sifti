@@ -223,7 +223,11 @@ def notify(
 ) -> None:
     """Show (or update) notifications, from inside any callback, background
     callbacks too. A plain string is an info notification. set_props: None
-    for Dash's (replaceable, for tests)."""
+    for Dash's (replaceable, for tests).
+
+    Arguments: notifications: what to show: success(...), info(...), warning(...),
+    error(...), or plain strings (info); container: the NotificationCenter's id.
+    """
     sent = [
         notification(item) if isinstance(item, str) else dict(item)
         for item in notifications

@@ -8,6 +8,17 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.41.0 (2026-12-20)
+
+### Changed
+
+- Every argument of every component in the gallery is described: each
+  docstring ends with an Arguments paragraph ("name: what it is") for those
+  its prose left out, and the gallery describes Mantine's spacing
+  shorthands and the arguments charts share once. The props tables are
+  complete (536 of 536), and your editor's tooltips say what each argument
+  does. A test keeps it so: an undescribed argument fails it, named.
+
 ## 0.40.0 (2026-12-20)
 
 ### Added

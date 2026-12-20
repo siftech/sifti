@@ -667,6 +667,26 @@ SHARED = {
     "theme": "the theme to draw in (default: the page's current one)",
     "id": "the component's id",
     "className": "more CSS classes",
+    "h": 'the height (pixels, or CSS: "50vh")',
+    "w": 'the width (pixels, or CSS: "100%")',
+    "bg": "the background color",
+    "display": "CSS display",
+    "hidden": "hidden, but kept in the layout (for callbacks to show)",
+    **{
+        name: f'Mantine\'s {kind}{side}: a size ("xs" to "xl") or pixels'
+        for prefix, kind in (("m", "margin"), ("p", "padding"))
+        for name, side in (
+            (prefix, ""),
+            (f"{prefix}x", ", left and right"),
+            (f"{prefix}y", ", top and bottom"),
+            (f"{prefix}t", ", top"),
+            (f"{prefix}b", ", bottom"),
+            (f"{prefix}l", ", left"),
+            (f"{prefix}r", ", right"),
+            (f"{prefix}s", ", at the start (left, in left-to-right text)"),
+            (f"{prefix}e", ", at the end (right, in left-to-right text)"),
+        )
+    },
     "options": "more keyword arguments, passed on to what draws it",
     "props": "more props, for the underlying Dash component",
     "panel_options": "the Panel's (title, description, h, papered, ...)",

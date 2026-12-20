@@ -133,6 +133,12 @@ def DeltaChart(
     back by click_payload(click_data). side_payload={name: ..., baseline_name:
     ...} instead gives the arrowheads one payload and the baseline dots the
     other, keyed by the names given here.
+
+    Arguments: value: the column of each category's value now (the arrowhead); nonzero:
+    leaves out categories that didn't change; label: "delta" writes the change beside
+    each arrow, "value" the new value, None nothing; direction_colors: the colors of
+    decreases and increases, (decrease, increase); ranking: a score per category
+    deciding which rows `top` keeps (higher first), instead of the largest changes.
     """
     # Each point's payload: per category, or per side (arrows / dots).
     single_payload(click_payload, side_payload)

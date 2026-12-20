@@ -323,10 +323,18 @@ def test_a_server_without_users_installed_gives_the_current_user():
     assert users.user_of()(asgi_request(nobody)) is None
 
 
-def test_each_routes_request_sets_its_user_and_none_leaks_after():
-    pytest.importorskip("starlette")
-    import anyio
+def run_to_end(coroutine):
+    """A coroutine that never waits, run to its end without an event loop:
+    anyio.run can't start one in a thread already running one (the
+    browser tests' Playwright leaves its loop running in pytest's)."""
+    try:
+        coroutine.send(None)
+    except StopIteration as finished:
+        return finished.value
+    raise AssertionError("the coroutine waited on something")
 
+
+def test_each_routes_request_sets_its_user_and_none_leaks_after():
     seen = []
 
     async def route(scope, receive, send):
@@ -334,13 +342,9 @@ def test_each_routes_request_sets_its_user_and_none_leaks_after():
         seen.append(current_user())
 
     middleware = users.RouteUsers(route, header_user())
-
-    async def requests():
-        for headers in ([(b"x-forwarded-user", b"rosa")], []):
-            scope = {"type": "http", "headers": headers, "path": "/mine"}
-            await middleware(scope, None, None)
-        await middleware({"type": "lifespan"}, None, None)  # passed straight on
-
-    anyio.run(requests)
+    for headers in ([(b"x-forwarded-user", b"rosa")], []):
+        scope = {"type": "http", "headers": headers, "path": "/mine"}
+        run_to_end(middleware(scope, None, None))
+        assert current_user() is None  # cleared after each
+    run_to_end(middleware({"type": "lifespan"}, None, None))  # passed straight on
     assert [user.id if user else None for user in seen] == ["rosa", None, None]
-    assert current_user() is None  # cleared after each

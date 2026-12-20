@@ -260,6 +260,9 @@ aren't built: check one with `check_app(app, layout=page.layout())`.
 
 ## Where next
 
+- **The gallery:** every component working, the code that drew it, and
+  what it takes. `pip install "sifti[gallery]"`, then
+  `python -m sifti.gallery` (http://localhost:8060).
 - [APP-SETUP.md](APP-SETUP.md): the app-wide choices (Markdown and math,
   translations, poles, named colors, notifications, themes), made once at
   startup.

@@ -1,0 +1,105 @@
+"""sifti's gallery: every entry's page draws, every example runs, and what
+each page shows (code, props) is what the component is."""
+
+import pytest
+
+pytest.importorskip("dash_mantine_components")
+pytest.importorskip("plotly")
+
+from sifti.gallery import catalog, pages  # noqa: E402
+from sifti.gallery.catalog import CATALOG, CATEGORIES  # noqa: E402
+
+
+def text_of(component):
+    """Every string in a component tree, joined (what a reader would see)."""
+    if isinstance(component, str):
+        return component
+    if isinstance(component, (list, tuple)):
+        return " ".join(text_of(each) for each in component)
+    if not hasattr(component, "to_plotly_json"):
+        return ""
+    props = component.to_plotly_json().get("props", {})
+    return " ".join(text_of(value) for value in props.values())
+
+
+def test_every_entry_is_in_a_category_and_imports():
+    slugs = [entry.slug for entry in CATALOG]
+    assert len(slugs) == len(set(slugs))  # one page each
+    for entry in CATALOG:
+        assert entry.category in CATEGORIES, entry.name
+        assert entry.component().__name__ == entry.name  # the target is real
+        assert entry.examples, f"{entry.name} has no example"
+
+
+@pytest.mark.parametrize(
+    "name",
+    sorted({name for entry in CATALOG for name in entry.examples}),
+)
+def test_every_example_runs_and_shows_its_own_code(name):
+    shown = catalog.example(name)
+    assert shown.caption and not shown.caption.startswith('"')
+    assert '"""' not in shown.code.split("\n")[0]  # the caption isn't repeated
+    assert "def example():" in shown.code
+    assert shown.draw() is not None  # what the demo draws
+
+
+@pytest.mark.parametrize("entry", CATALOG, ids=lambda entry: entry.slug)
+def test_every_entry_page_draws(entry):
+    page = pages.page_for(entry.href)
+    seen = text_of(page)
+    assert entry.name in seen and f"from {entry.module} import {entry.name}" in seen
+    assert "This example failed" not in seen
+
+
+def test_props_come_from_the_signature_and_what_the_docstring_says():
+    drift = next(entry for entry in CATALOG if entry.name == "DriftChart")
+    found = {prop.name: prop for prop in catalog.props(drift)}
+    assert found["days"].default == "required"
+    assert found["measure"].default == "'proportion'"
+    assert found["top_label"].description.startswith("the poles' names")
+    assert "**style" in found  # the rest, as the signature has it
+
+
+def test_the_docstring_reader_finds_shared_and_single_clauses():
+    docstring = (
+        "Draws a thing. top, bottom: the ends; color: its ink. "
+        "width: how wide it is."
+    )
+    assert catalog._described("bottom", docstring) == "the ends"
+    assert catalog._described("color", docstring) == "its ink"
+    assert catalog._described("width", docstring) == "how wide it is"
+    assert catalog._described("height", docstring) == ""
+    prose = (
+        "The brand (`logo`, an image's address, and `brand`, text); `left`, its pieces."
+    )
+    assert catalog._described("logo", prose) == "an image's address"
+    assert catalog._described("brand", prose) == "text"
+    assert catalog._described("left", prose) == "its pieces"
+
+
+def test_home_lists_every_component_and_other_paths_are_not_found():
+    home = text_of(pages.page_for("/"))
+    assert all(entry.name in home for entry in CATALOG)
+    assert "Not found" in text_of(pages.page_for("/components/nothing"))
+    assert catalog.entry_at("/components/grid/").name == "Grid"  # a trailing /
+
+
+def test_the_side_navigation_has_every_entry_under_its_category():
+    sections = dict(catalog.sections())
+    assert list(sections) == list(CATEGORIES)
+    linked = {link["href"] for links in sections.values() for link in links}
+    assert linked == {entry.href for entry in CATALOG}
+
+
+def test_the_gallery_is_ready_for_sifti():
+    pytest.importorskip("flask")
+    pytest.importorskip("pydantic_settings")
+    import dash_mantine_components as dmc
+
+    from sifti.check import check_app
+    from sifti.gallery import app as gallery
+    from sifti.server import provided
+    from test_check import FakeDash, set_up
+
+    checked = set_up(FakeDash(provided(dmc, gallery.layout)))
+    assert [str(problem) for problem in check_app(checked)] == []

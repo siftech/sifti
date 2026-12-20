@@ -627,6 +627,10 @@ def layout():  # a layout function: each page load gets its own user
   every registered page, in the order each gives (`register_page(...,
   order=, icon=)`): a feature that's off has no page, so no link
   ([GETTING-STARTED.md](GETTING-STARTED.md#2-pages-and-a-feature-examplespages)).
+- **`SideNav(sections)`** links down the side of a page, in sections,
+  each `(heading, links)` with links as `BarLinks` takes them; the page
+  showing is marked the same way. It scrolls on its own beside the page's
+  content (the gallery's navigation is one).
 - **`UserMenu(tone="dark")`** styles the user's menu as the bar's.
 - **The bar's colors** are CSS variables (`--sifti-bar-bg`, `-text`,
   `-heading`, `-muted`, `-border`, `-control`, `-hover`) set on the bar and

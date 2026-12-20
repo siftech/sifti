@@ -73,6 +73,9 @@ BAR_MENU_TRIGGER = "sifti-bar-menu-trigger"  # a menu's name on the bar
 BAR_SUBMENU_SCROLLS = "sifti-bar-submenu-scrolls"  # a long submenu scrolls
 BAR_LINKS = "sifti-bar-links"
 BAR_LINK = "sifti-bar-link"
+SIDE_NAV = "sifti-side-nav"  # SideNav: sections of links down the side
+SIDE_NAV_SECTION = "sifti-side-nav-section"  # a section's heading
+SIDE_NAV_LINK = "sifti-side-nav-link"
 SHEETS_CLASS = "sifti-sheets"  # sheets.around(): docks, the view, overlays
 SHEETS_MAIN = "sifti-sheets-main"  # the view the docks sit beside
 DOCK_CLASS = "sifti-dock"
@@ -363,28 +366,66 @@ def BarLinks(
     marked on the pages under it)."""
     from dash import html
 
-    from .mantine import Icon
-
-    items = []
-    for link in links:
-        details = (
-            dict(link)
-            if isinstance(link, Mapping)
-            else dict(zip(("label", "href"), link, strict=True))
-        )
-        items.append(
-            dmc.NavLink(
-                label=details["label"],
-                href=details["href"],
-                active=details.get("match", "exact"),
-                className=BAR_LINK,
-                leftSection=(
-                    Icon(details["icon"], width=16) if details.get("icon") else None
-                ),
-            ),
-        )
+    items = [_nav_link(link, BAR_LINK) for link in links]
     named = {"id": id} if id is not None else {}
     return html.Nav(items, className=BAR_LINKS, **named)
+
+
+def SideNav(  # noqa: N802  (a component, named like one)
+    sections: Iterable[tuple[Any, Iterable[tuple[Any, str] | Mapping[str, Any]]]],
+    *,
+    id: str | dict[str, Any] | None = None,  # noqa: A002  (Dash's name for it)
+    width: int | str = 240,
+    className: str | None = None,
+) -> Any:
+    """Links down the side of the page, in sections, each under its heading
+    (None: no heading); the page showing is marked from the browser's
+    address, as in BarLinks, with no callback. Links are as BarLinks takes
+    them: (label, href), or a mapping with label, href, icon, and match.
+
+        SideNav([
+            ("Charts", [("DriftChart", "/drift"), ("BarChart", "/bar")]),
+            ("Shell", [("AppBar", "/app-bar")]),
+        ])
+
+    It scrolls on its own, at `width`, beside the page's content: put both
+    in a row (dmc.Group(..., align="stretch", wrap="nowrap"), or a flex
+    html.Div)."""
+    from dash import html
+
+    items = []
+    for heading, links in sections:
+        if heading is not None:
+            items.append(html.Div(heading, className=SIDE_NAV_SECTION))
+        items.extend(_nav_link(link, SIDE_NAV_LINK) for link in links)
+    named = {"id": id} if id is not None else {}
+    return html.Nav(
+        items,
+        className=_classes(SIDE_NAV, className),
+        style={"width": width, "flex": "0 0 auto"},
+        **named,
+    )
+
+
+def _nav_link(link: tuple[Any, str] | Mapping[str, Any], class_name: str) -> Any:
+    """One page's link, marked while its page is showing (Mantine's NavLink
+    follows the browser's address): (label, href), or a mapping with label,
+    href, icon (an Iconify name), and match ("exact", the default, or
+    "partial": also marked on the pages under it)."""
+    from .mantine import Icon
+
+    details = (
+        dict(link)
+        if isinstance(link, Mapping)
+        else dict(zip(("label", "href"), link, strict=True))
+    )
+    return dmc.NavLink(
+        label=details["label"],
+        href=details["href"],
+        active=details.get("match", "exact"),
+        className=class_name,
+        leftSection=(Icon(details["icon"], width=16) if details.get("icon") else None),
+    )
 
 
 # ------------------------------------------------------------------ sheets

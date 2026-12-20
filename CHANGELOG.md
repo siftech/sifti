@@ -8,6 +8,21 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.37.0 (2026-12-20)
+
+### Added
+
+- The gallery, `sifti.gallery`: every component working, the code that
+  drew it, and its props, in an app built with sifti. `pip install
+  "sifti[gallery]"`, then `python -m sifti.gallery`. A side navigation by
+  category, a search box, the theme; each component's page has its import,
+  examples (a demo and its code, from one file, so the code shown is the
+  code that ran), and a props table read from its signature and docstring.
+  It starts with DriftChart, BarChart, ScoreRing, AppBar (with sheets), and
+  Grid; the rest follow.
+- `sifti.shell.SideNav(sections)`: links down the side of a page, in
+  sections, marked as `BarLinks`' are.
+
 ## 0.36.0 (2026-12-20)
 
 ### Added

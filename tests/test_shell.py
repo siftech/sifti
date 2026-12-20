@@ -528,3 +528,34 @@ def test_page_links_follow_the_registered_pages_in_their_order():
     assert links[1]["icon"] == "tabler:users-group"
     del registry["communities.overview"]  # a feature that's off: no page
     assert "Communities" not in [link["label"] for link in page_links(registry)]
+
+
+def test_side_nav_lists_sections_under_their_headings():
+    from sifti.shell import SIDE_NAV_LINK, SIDE_NAV_SECTION, SideNav
+
+    nav = SideNav(
+        [
+            (
+                "Charts",
+                [
+                    ("DriftChart", "/drift"),
+                    {"label": "Bars", "href": "/bars", "match": "partial"},
+                ],
+            ),
+            (None, [("Loose", "/loose")]),  # no heading
+        ],
+        id="nav",
+        width=200,
+    )
+    items = nav.children
+    assert [type(item).__name__ for item in items] == [
+        "Div",
+        "NavLink",
+        "NavLink",
+        "NavLink",
+    ]
+    assert items[0].children == "Charts" and items[0].className == SIDE_NAV_SECTION
+    assert [item.href for item in items[1:]] == ["/drift", "/bars", "/loose"]
+    assert items[2].active == "partial" and items[1].active == "exact"
+    assert all(item.className == SIDE_NAV_LINK for item in items[1:])
+    assert nav.style["width"] == 200 and nav.id == "nav"

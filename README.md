@@ -23,6 +23,13 @@ pip install sifti           # the base: themes, dates, translations (pandas, Num
 pip install "sifti[all]"    # Dash components, charts, stats, Mantine, the server
 ```
 
+To see every component working, with the code that drew it:
+
+```bash
+pip install "sifti[gallery]"
+python -m sifti.gallery       # http://localhost:8060
+```
+
 Start with [getting started](https://github.com/siftech/sifti/blob/main/docs/GETTING-STARTED.md):
 five small apps, from a single page to an API beside pages, and what an
 app you already have needs to use sifti's components (`check_app` says).

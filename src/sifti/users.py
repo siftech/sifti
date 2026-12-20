@@ -10,7 +10,9 @@ User (or None), install_user runs it once per request, and current_user()
 reads it anywhere in that request, the way current_locale() does. A
 background callback, which runs in another process with no request, gets
 its request's user too: Dash copies the request's headers onto the
-callback's context, and current_user() reads them there.
+callback's context, and current_user() reads them there. An API route
+(FastAPI's) gets its request's user the same way, through
+install_route_users: as a dependency, user_of(), and from current_user().
 
 Two resolvers come with sifti:
 - fixed_user: one user for the whole process, named in settings. A
@@ -31,6 +33,7 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import functools
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -257,6 +260,77 @@ def install_user(server: Any, resolver: Resolver | None) -> None:
         token = flask.g.pop("sifti_user_token", None)
         if token is not None:
             _current.reset(token)
+
+
+# The server's attribute (server.state) holding its resolver, for user_of.
+RESOLVER_ATTRIBUTE = "sifti_user_resolver"
+
+
+class RouteUsers:
+    """ASGI middleware giving each request to a FastAPI server its user,
+    from `resolver`: set for the request's duration, so current_user()
+    reads it anywhere in an API route (sync ones too, which run in a thread
+    with a copy of the request's context), and cleared after it."""
+
+    def __init__(self, app: Any, resolver: Resolver) -> None:
+        self.app = app
+        self.resolver = resolver
+
+    async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        from starlette.requests import HTTPConnection
+
+        token = _current.set(self.resolver(HTTPConnection(scope)))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _current.reset(token)
+
+
+def install_route_users(server: Any, resolver: Resolver | None) -> None:
+    """Give every request to a FastAPI server (its API routes) its user,
+    from `resolver`, as install_user does for a Dash app's: kept on the
+    server for user_of(), and set for each request (RouteUsers) for
+    current_user(). None: no users (user_of() and current_user() give
+    None, or the process's fixed user outside requests). mount_dash calls
+    it with the resolver its settings name."""
+    state = getattr(server, "state", None)
+    if state is not None:
+        setattr(state, RESOLVER_ATTRIBUTE, resolver)
+    if resolver is not None and hasattr(server, "add_middleware"):
+        server.add_middleware(RouteUsers, resolver=resolver)
+
+
+@functools.cache
+def user_of() -> Callable[..., Any]:
+    """A FastAPI dependency giving an API route its request's user (None:
+    nobody), from its own server's resolver:
+
+        CurrentUser = Annotated[User | None, Depends(user_of())]
+
+        @router.get("/mine")
+        def mine(user: CurrentUser): ...
+
+    The same callable every time, so a test can replace it:
+    server.dependency_overrides[user_of()] = lambda: User(id="rosa", ...).
+    (That changes what routes are given; current_user() deeper down still
+    reads the request: send the proxy's headers to change both.) On a
+    server without users installed, current_user()'s answer."""
+    from starlette.requests import Request
+
+    def request_user(request: Request) -> User | None:
+        state = getattr(request.app, "state", None)
+        resolver = getattr(state, RESOLVER_ATTRIBUTE, _UNSET)
+        if resolver is _UNSET:  # not installed: whatever's current
+            return current_user()
+        return resolver(request) if resolver is not None else None
+
+    # The class itself, not the string this module's postponed annotations
+    # make it: FastAPI resolves strings in this module, where it isn't.
+    request_user.__annotations__["request"] = Request
+    return request_user
 
 
 def configure_users(*, logout_url: Any = _UNSET) -> None:

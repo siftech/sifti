@@ -261,3 +261,86 @@ def test_a_fixed_user_needs_no_headers(monkeypatch):
 def test_outside_any_callback_there_are_no_copied_headers():
     # No request and no callback: nothing to read, and no error.
     assert users._callback_headers() is None
+
+
+# ------------------------------------------------------------- API routes
+
+
+def asgi_request(app, headers=(), path="/mine"):
+    """Starlette's request for `app`, as a route would get it."""
+    from starlette.requests import Request
+
+    return Request(
+        {
+            "type": "http",
+            "method": "GET",
+            "path": path,
+            "headers": [
+                (name.lower().encode(), value.encode()) for name, value in headers
+            ],
+            "query_string": b"",
+            "app": app,
+        },
+    )
+
+
+def proxied_server():
+    """A server whose routes' users come from a proxy's header."""
+    from starlette.applications import Starlette
+
+    server = Starlette()
+    users.install_route_users(server, header_user())
+    return server
+
+
+def test_a_routes_user_is_whoever_its_servers_proxy_names():
+    pytest.importorskip("starlette")
+    server = proxied_server()
+    request_user = users.user_of()
+    rosa = request_user(asgi_request(server, [("X-Forwarded-User", "rosa")]))
+    assert rosa == User(id="rosa", name="rosa")
+    assert request_user(asgi_request(server)) is None  # no header: nobody
+
+
+def test_user_of_is_one_dependency_so_tests_can_override_it():
+    pytest.importorskip("starlette")
+    from starlette.requests import Request
+
+    assert users.user_of() is users.user_of()
+    # FastAPI is given the class, not the string `from __future__` makes.
+    assert users.user_of().__annotations__["request"] is Request
+
+
+def test_a_server_without_users_installed_gives_the_current_user():
+    pytest.importorskip("starlette")
+    from starlette.applications import Starlette
+
+    bare = Starlette()
+    with use_user(User(id="sam", name="Sam")):
+        assert users.user_of()(asgi_request(bare)).id == "sam"
+    nobody = Starlette()
+    users.install_route_users(nobody, None)  # installed: no users
+    assert users.user_of()(asgi_request(nobody)) is None
+
+
+def test_each_routes_request_sets_its_user_and_none_leaks_after():
+    pytest.importorskip("starlette")
+    import anyio
+
+    seen = []
+
+    async def route(scope, receive, send):
+        # What current_user() says inside the request.
+        seen.append(current_user())
+
+    middleware = users.RouteUsers(route, header_user())
+
+    async def requests():
+        for headers in ([(b"x-forwarded-user", b"rosa")], []):
+            scope = {"type": "http", "headers": headers, "path": "/mine"}
+            await middleware(scope, None, None)
+        await middleware({"type": "lifespan"}, None, None)  # passed straight on
+
+    anyio.run(requests)
+    assert [user.id if user else None for user in seen] == ["rosa", None, None]
+    assert current_user() is None  # cleared after each

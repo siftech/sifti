@@ -199,8 +199,10 @@ them deliberately with `status=` if they're needed.
 sifti doesn't sign anyone in: that's the deployment's (an identity provider,
 oauth2-proxy, or a reverse proxy in front of the app). It carries the answer.
 A resolver turns each request into a `User` (or `None`), `current_user()`
-reads it anywhere in the request (layouts and callbacks), and `use_user(user)`
-sets one for a block (tests, scripts, background jobs).
+reads it anywhere in the request (layouts, callbacks, and API routes), and
+`use_user(user)` sets one for a block (tests, scripts, background jobs). An
+API route can also take its user as a dependency, `user_of()` (see
+[Routes](#routes)).
 
 - **`fixed_user(name, id=None)`:** one user for every request, and the
   process's user outside requests. From settings: `MYAPP_USER_NAME`, and
@@ -330,6 +332,12 @@ def layout(**query):
   Dash's own attributes), set **before the pages are imported**, so even a
   page's import can use them. Prefer reading them when a page is drawn or a
   callback runs, which keeps imports cheap.
+- **Each app its own:** in a request (a layout, a callback), `app_resources`
+  reads the app serving it (through Flask's `current_app`), so a process
+  that makes several apps (tests do) never reads another's. Outside a
+  request, it's the last app made (`dash.get_app()`).
+- **API routes** get them as a dependency, `resources_of(MyApp)`, from
+  their own server (`server.state.sifti_resources`): see [Routes](#routes).
 - `app_resources(MyApp)` checks they're a `MyApp`, and types them as one.
   With none (before `mount_dash`, or none given), it's an error saying
   where they come from.
@@ -389,8 +397,60 @@ show_traceback=..., log=...)` yourself.
 ## Routes
 
 Starlette matches routes in the order they're added, and Dash mounted at "/"
-matches everything. So add API routes to the server *before* mounting Dash at
-"/", or mount Dash under a path (`mount_dash(server, "/app", ...)`).
+matches everything: a route added after it is never reached. So give the
+app's API routes to `mount_dash` as routers, which it includes just before
+mounting Dash:
+
+```python
+# routes.py: the app's API, in its own file.
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from sifti.server import resources_of
+from sifti.users import User, user_of
+
+from resources import MyApp
+
+# Defined once, used by every route: the app's resources and the user.
+App = Annotated[MyApp, Depends(resources_of(MyApp))]
+CurrentUser = Annotated[User | None, Depends(user_of())]
+
+router = APIRouter(prefix="/api")
+
+
+@router.get("/claims")
+def claims(app: App, user: CurrentUser):
+    return app.manager.current().claim_table().to_dict("records")
+```
+
+```python
+# app.py
+mount_dash(server, settings=settings, resources=MyApp(...), routers=[routes.router])
+```
+
+- **FastAPI's own decorators, no wrapper:** the aliases carry what sifti
+  adds, typed, so editors know `app.manager` and `user.id`.
+- **`resources_of(MyApp)`** gives a route the resources of its own server,
+  checked to be a `MyApp`; **`user_of()`**, the request's user (None:
+  nobody), from the app's resolver (a fixed user, or the proxy's headers).
+  `current_user()` works in routes too, for code further down.
+- **In tests,** each is one dependency, so either can be replaced:
+
+  ```python
+  server.dependency_overrides[resources_of(MyApp)] = lambda: MyApp(manager=fake)
+  server.dependency_overrides[user_of()] = lambda: User(id="rosa", name="Rosa")
+  ```
+
+  Replacing `user_of()` changes what routes are given, not what
+  `current_user()` reads deeper down: send the proxy's headers
+  (`X-Forwarded-User`) to change both.
+- **Include, don't mount:** routes reach these through `request.app`, the
+  server. A sub-application mounted with `server.mount(...)` is its own
+  `request.app`, without them; routers (`routers=`, or `include_router`)
+  are the way.
+- Without `mount_dash` (or to add routes yourself), include them *before*
+  mounting Dash at "/", or mount Dash under a path (`mount_dash(server,
+  "/app", ...)`).
 
 ## From the earlier helper module
 

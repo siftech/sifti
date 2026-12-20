@@ -27,6 +27,7 @@ IMPORT_NAMES = {
 # dependency that guarantees it.
 INCLUDED_WITH = {
     "flask": "dash",  # Dash's server
+    "starlette": "fastapi",  # FastAPI's requests (sifti[server])
     "pydantic": "pydantic-settings",
 }
 # Calls importing a library named by a string.

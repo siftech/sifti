@@ -649,6 +649,104 @@ def test_mount_dash_keeps_resources_before_pages_are_imported(tmp_path):
         server._set_enabled_features(None)
 
 
+def test_routes_get_their_own_servers_resources():
+    pytest.importorskip("starlette")
+    from starlette.applications import Starlette
+    from starlette.requests import Request
+
+    def request_to(app):
+        return Request({"type": "http", "headers": [], "app": app})
+
+    first, second = Starlette(), Starlette()
+    first.state.sifti_resources = Shared(chat="the first's")
+    second.state.sifti_resources = Shared(chat="the second's")
+    resources = server.resources_of(Shared)
+    assert resources is server.resources_of(Shared)  # one, for overrides
+    assert resources.__annotations__["request"] is Request
+    assert resources(request_to(first)).chat == "the first's"
+    assert resources(request_to(second)).chat == "the second's"
+    with pytest.raises(LookupError, match="mount_dash"):
+        resources(request_to(Starlette()))
+    second.state.sifti_resources = {"chat": "not a Shared"}
+    with pytest.raises(TypeError, match="not a Shared"):
+        resources(request_to(second))
+
+
+def test_a_dash_request_gets_its_own_apps_resources():
+    pytest.importorskip("flask")
+    import flask
+
+    first, second = flask.Flask("first"), flask.Flask("second")
+    first.extensions[server.RESOURCES_ATTRIBUTE] = Shared(chat="the first's")
+    second.extensions[server.RESOURCES_ATTRIBUTE] = Shared(chat="the second's")
+    # The serving app's, though the second was made last (dash.get_app()'s).
+    with first.test_request_context("/"):
+        assert server.app_resources(Shared).chat == "the first's"
+    with second.test_request_context("/"):
+        assert server.app_resources(Shared).chat == "the second's"
+        with server.use_app_resources(Shared(chat="a test's")):
+            assert server.app_resources(Shared).chat == "a test's"  # tests win
+
+
+def test_mount_dash_includes_routers_reached_before_dash_with_resources_and_user(
+    tmp_path,
+):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("a2wsgi")
+    pytest.importorskip("httpx")
+    pytest.importorskip("dash.development.base_component")  # a real Dash
+    from typing import Annotated
+
+    from dash import html
+    from fastapi import APIRouter, Depends
+    from fastapi.testclient import TestClient
+
+    from sifti.users import User, current_user, user_of
+
+    App = Annotated[Shared, Depends(server.resources_of(Shared))]
+    CurrentUser = Annotated[User | None, Depends(user_of())]
+    router = APIRouter()
+
+    @router.get("/api/mine")
+    def mine(app: App, user: CurrentUser):
+        deeper = current_user()  # what code under the route reads
+        return {
+            "chat": app.chat,
+            "user": user.id if user else None,
+            "deeper": deeper.id if deeper else None,
+        }
+
+    settings = types.SimpleNamespace(
+        title="Example App",
+        debug=False,
+        user_header="X-Forwarded-User",
+    )
+    app_server = server.create_server(settings=settings)
+    server.mount_dash(
+        app_server,
+        settings=settings,
+        root=tmp_path,
+        pages=None,
+        layout=html.Div("hello"),
+        background=False,
+        secret_key="test",
+        resources=Shared(chat="a route's LLM client"),
+        routers=[router],  # included before Dash takes "/"
+    )
+    client = TestClient(app_server)
+    answer = client.get("/api/mine", headers={"X-Forwarded-User": "rosa"}).json()
+    assert answer == {"chat": "a route's LLM client", "user": "rosa", "deeper": "rosa"}
+    assert client.get("/api/mine").json()["user"] is None  # nobody
+    # A test can replace either dependency.
+    app_server.dependency_overrides[user_of()] = lambda: User(id="sam", name="Sam")
+    app_server.dependency_overrides[server.resources_of(Shared)] = lambda: Shared(
+        chat="a fake",
+    )
+    replaced = client.get("/api/mine").json()
+    assert (replaced["chat"], replaced["user"]) == ("a fake", "sam")
+    assert client.get("/").status_code == 200  # and Dash still has the rest
+
+
 # ------------------------------------------------------- settings handoff
 
 

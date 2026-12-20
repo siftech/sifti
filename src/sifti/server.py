@@ -28,6 +28,7 @@ mounting Dash at "/" (or mount Dash under a path, like "/app").
 
 from __future__ import annotations
 
+import functools
 import importlib.util
 import logging
 import os
@@ -179,6 +180,7 @@ def mount_dash(
     themes: bool = True,
     features: Any = FROM_SETTINGS,
     resources: Any = None,
+    routers: Sequence[Any] = (),
     attachment_store: Any = None,
     attachment_max_size: int | None = None,
     user: Any = FROM_SETTINGS,
@@ -226,7 +228,12 @@ def mount_dash(
     resources: what the app built once for its pages and callbacks to share
     (a corpus's manager, service clients, ...: any object, typically a
     dataclass of the app's), kept on the Dash app before its pages are
-    imported; app_resources() returns it.
+    imported; app_resources() returns it, and, in API routes, the
+    dependency resources_of(); also on the server (server.state).
+    routers: FastAPI APIRouters with the app's API routes, included in
+    `server` just before Dash is mounted (Dash at "/" answers every path
+    added after it). Their routes see the app's resources (resources_of)
+    and each request's user (user_of, current_user).
     attachment_store: where chat attachments are kept (an AttachmentStore;
     default: a FolderStore in cache_dir/attachments, files expiring a day
     after last use), signed with the secret key. attachment_max_size: the
@@ -306,8 +313,13 @@ def mount_dash(
 
     install(app)  # sifti's own callbacks (chat attachments, sheets)
     _set_enabled_features(features)
-    # Before the pages are imported, so even a page's import can use them.
+    # Before the pages are imported, so even a page's import can use them:
+    # on the Dash app (outside requests), its Flask server (its requests),
+    # and the FastAPI server (its routes), each this app's own.
     setattr(app, RESOURCES_ATTRIBUTE, resources)
+    app.server.extensions[RESOURCES_ATTRIBUTE] = resources
+    if getattr(server, "state", None) is not None:
+        setattr(server.state, RESOURCES_ATTRIBUTE, resources)
     if pages_dir and features is not None:
         # After the app exists: pages' register_page calls need it.
         import_pages(pages_dir, features)
@@ -322,7 +334,12 @@ def mount_dash(
         app.enable_dev_tools(debug=True)
     # In this order: each request's user, then their profile (which needs
     # the user), then their language and theme (which read the profile).
-    from .users import configure_users, install_user, resolver_from
+    from .users import (
+        configure_users,
+        install_route_users,
+        install_user,
+        resolver_from,
+    )
 
     if user is FROM_SETTINGS:
         resolver = resolver_from(
@@ -333,6 +350,8 @@ def mount_dash(
     else:
         resolver = resolver_from(user=user)
     install_user(app.server, resolver)
+    # The API routes' users too: each request's, from the same resolver.
+    install_route_users(server, resolver)
     configure_users(logout_url=chosen(logout_url, settings, "logout_url", None))
     if profiles:
         _install_profiles(
@@ -362,6 +381,10 @@ def mount_dash(
     favicon = Path(assets_dir) / "favicon.ico" if assets_dir else None
     if favicon and favicon.exists():
         add_favicon_route(server, favicon)
+    # The app's API routes, then Dash: Starlette matches in order, and Dash
+    # at "/" would answer any path added after it.
+    for router in routers:
+        server.include_router(router)
     server.mount(route.rstrip("/") or "/", middleware.WSGIMiddleware(app.server))
     return app
 
@@ -724,7 +747,15 @@ def app_resources(expected_type: type | None = None) -> Any:
     if _given_resources:
         resources = _given_resources[-1]
     else:
-        resources = getattr(_current_dash_app(), RESOURCES_ATTRIBUTE, None)
+        resources = _serving_apps_resources()
+        if resources is None:
+            resources = getattr(_current_dash_app(), RESOURCES_ATTRIBUTE, None)
+    return _checked_resources(resources, expected_type)
+
+
+def _checked_resources(resources: Any, expected_type: type | None) -> Any:
+    """Resources found, or an error saying where they come from; checked to
+    be `expected_type` when one is given."""
     if resources is None:
         raise LookupError(
             "the app has no resources: mount_dash(resources=...) sets them "
@@ -736,6 +767,49 @@ def app_resources(expected_type: type | None = None) -> Any:
             f"not a {expected_type.__name__}",
         )
     return resources
+
+
+def _serving_apps_resources() -> Any:
+    """In a request to a Dash app (a layout, a callback), that app's
+    resources, from its Flask server: right even when a process has made
+    several apps (tests do), where dash.get_app() is only the last. None
+    outside a request."""
+    try:
+        import flask
+    except ImportError:
+        return None
+    if not flask.has_app_context():
+        return None
+    return flask.current_app.extensions.get(RESOURCES_ATTRIBUTE)
+
+
+@functools.cache
+def resources_of(expected_type: type | None = None) -> Callable[..., Any]:
+    """A FastAPI dependency giving an API route the app's resources (as
+    mount_dash(resources=...) was given them, from the route's own server),
+    checked and typed as `expected_type` when given:
+
+        App = Annotated[MyApp, Depends(resources_of(MyApp))]
+
+        @router.get("/claims")
+        def claims(app: App): ...
+
+    The same callable for the same type, every time, so a test can replace
+    it: server.dependency_overrides[resources_of(MyApp)] = lambda: fake.
+    Routes must be the server's own (mount_dash(routers=...), or
+    include_router): a sub-application mounted with server.mount() is its
+    own request.app, without them."""
+    from starlette.requests import Request
+
+    def app_resources_dependency(request: Request) -> Any:
+        state = getattr(request.app, "state", None)
+        resources = getattr(state, RESOURCES_ATTRIBUTE, None)
+        return _checked_resources(resources, expected_type)
+
+    # The class itself, not the string this module's postponed annotations
+    # make it: FastAPI resolves strings in this module, where it isn't.
+    app_resources_dependency.__annotations__["request"] = Request
+    return app_resources_dependency
 
 
 @contextmanager

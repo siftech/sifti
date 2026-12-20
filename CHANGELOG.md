@@ -8,6 +8,26 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.35.0 (2026-12-20)
+
+### Added
+
+- API routes get the app's resources and each request's user:
+  `resources_of(MyApp)` and `user_of()` are FastAPI dependencies (each the
+  same callable every time, so `dependency_overrides` can replace them), and
+  `current_user()` works inside routes (`RouteUsers`, middleware
+  `mount_dash` installs with the app's resolver; `install_route_users` for
+  servers set up by hand). `SERVER.md`'s "Routes" shows the pattern: an
+  app's `Annotated` aliases, defined once, on FastAPI's own decorators.
+- `mount_dash(routers=[...])`: the app's API routers, included just before
+  Dash is mounted, so none is added too late to be reached.
+
+### Fixed
+
+- `app_resources()` in a request reads the resources of the app serving
+  it, not the last app the process made (`dash.get_app()`), so a process
+  with several apps (tests) never reads another's.
+
 ## 0.34.0 (2026-12-19)
 
 ### Added

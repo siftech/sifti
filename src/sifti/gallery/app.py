@@ -15,7 +15,7 @@ import dash_mantine_components as dmc
 from dash import Input, Output, callback, dcc, html, no_update
 from pydantic_settings import SettingsConfigDict
 
-from sifti.gallery.catalog import CATALOG, sections
+from sifti.gallery.catalog import CATALOG, example_callbacks, sections
 from sifti.gallery.pages import page_for
 from sifti.mantine import ThemeChooser
 from sifti.notifications import NotificationCenter
@@ -100,7 +100,13 @@ def create_app():
     settings = current_settings()
     register()
     server = create_server(settings=settings)
-    mount_dash(server, settings=settings, pages=None, layout=layout)
+    mount_dash(
+        server,
+        settings=settings,
+        pages=None,
+        layout=layout,
+        callbacks=example_callbacks(),  # examples' own: before any page loads
+    )
     return server
 
 

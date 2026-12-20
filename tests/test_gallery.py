@@ -120,3 +120,12 @@ def test_the_gallery_is_ready_for_sifti(monkeypatch):
 
     checked = set_up(FakeDash(provided(dmc, gallery.layout)))
     assert [str(problem) for problem in check_app(checked)] == []
+
+
+def test_examples_with_callbacks_bring_their_own_sets_for_the_gallery():
+    sets = catalog.example_callbacks()
+    names = {each.name for each in sets}
+    assert {"notifications example", "progress example"} <= names
+    # The progress example's callback runs in the background.
+    progress = next(each for each in sets if each.name == "progress example")
+    assert progress.background

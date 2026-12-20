@@ -22,8 +22,12 @@ CATEGORIES = (
     "Over time",
     "Maps and spaces",
     "Scores",
+    "Content",
+    "Chat",
     "App shell",
+    "Feedback",
     "Tables",
+    "Pins",
 )
 
 DOCS = "https://github.com/siftech/sifti/blob/main/docs/"  # the guides
@@ -238,8 +242,193 @@ CATALOG = (
             "in the middle. ConfidenceRing and LikelihoodRing name the band."
         ),
         target="sifti.rings.ScoreRing",
-        examples=("score_ring_basic", "confidence_ring_bands"),
-        guide="COMPONENTS.md",
+        examples=(
+            "score_ring_basic",
+            "confidence_ring_bands",
+            "likelihood_ring_terms",
+        ),
+        guide="COMPONENTS.md#score-rings",
+    ),
+    Entry(
+        slug="panel",
+        name="Panel",
+        category="Content",
+        summary=(
+            "A titled container for anything: described, papered, scrolling, or folding away."
+        ),
+        target="sifti.dash.Panel",
+        examples=("panel_collapsible",),
+        guide="COMPONENTS.md#layout-and-controls",
+    ),
+    Entry(
+        slug="markdown",
+        name="Markdown",
+        category="Content",
+        summary=(
+            "Markdown, with math when asked for, and amounts of money kept as money."
+        ),
+        target="sifti.dash.Markdown",
+        examples=("markdown_math",),
+        guide="COMPONENTS.md#markdown-and-math",
+    ),
+    Entry(
+        slug="code-view",
+        name="CodeView",
+        category="Content",
+        summary=(
+            "Code with highlighting and a Copy button that copies it exactly as given."
+        ),
+        target="sifti.dash.CodeView",
+        examples=("code_view_json",),
+        guide="COMPONENTS.md#layout-and-controls",
+    ),
+    Entry(
+        slug="prop-vals",
+        name="PropVals",
+        category="Content",
+        summary=(
+            "Properties and their values, compact: labels over chips, long lists counted."
+        ),
+        target="sifti.dash.PropVals",
+        examples=("prop_vals_inline",),
+        guide="COMPONENTS.md#layout-and-controls",
+    ),
+    Entry(
+        slug="empty-state",
+        name="EmptyState",
+        category="Content",
+        summary=(
+            "A quiet placeholder for no data, instead of a chart with empty axes."
+        ),
+        target="sifti.dash.EmptyState",
+        examples=("empty_state_basic",),
+        guide="COMPONENTS.md#layout-and-controls",
+    ),
+    Entry(
+        slug="alert",
+        name="Alert",
+        category="Content",
+        summary=("An alert, in an accent color for how much it matters."),
+        target="sifti.mantine.Alert",
+        examples=("alert_kinds",),
+        guide="COMPONENTS.md#layout-and-controls",
+    ),
+    Entry(
+        slug="status-list",
+        name="StatusList",
+        category="Content",
+        summary=(
+            "Rows each marked passed, failed, or a note, with what failed explained."
+        ),
+        target="sifti.status.StatusList",
+        examples=("status_list_checks",),
+        guide="COMPONENTS.md#status-lists",
+    ),
+    Entry(
+        slug="findings-list",
+        name="FindingsList",
+        category="Content",
+        summary=(
+            "What the charts' tests found, as sentences, each linking to its chart."
+        ),
+        target="sifti.dash.FindingsList",
+        examples=("findings_list_basic",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="nuggets",
+        name="Nuggets",
+        category="Content",
+        summary=("Small chips, one per item, to check, look into, or remove."),
+        target="sifti.mantine.Nuggets",
+        examples=("nuggets_topics",),
+        guide="COMPONENTS.md#layout-and-controls",
+    ),
+    Entry(
+        slug="chat-entry",
+        name="ChatEntry",
+        category="Chat",
+        summary=(
+            "One message: a card with its speaker's avatar and name on a tint of their color."
+        ),
+        target="sifti.chat.ChatEntry",
+        examples=("chat_entries",),
+        guide="COMPONENTS.md#chat",
+    ),
+    Entry(
+        slug="chat-history",
+        name="ChatHistory",
+        category="Chat",
+        summary=(
+            "A conversation's messages in a column that scrolls and follows new ones."
+        ),
+        target="sifti.chat.ChatHistory",
+        examples=("chat_entries",),
+        guide="COMPONENTS.md#chat",
+    ),
+    Entry(
+        slug="chat-input",
+        name="ChatInput",
+        category="Chat",
+        summary=("Where someone writes to an AI agent: a growing box and its actions."),
+        target="sifti.chat.ChatInput",
+        examples=("chat_input_actions",),
+        guide="COMPONENTS.md#chat-input",
+    ),
+    Entry(
+        slug="bar-menu",
+        name="BarMenu",
+        category="App shell",
+        summary=(
+            "A named menu on the app's bar (File, View, ...), in the bar's colors."
+        ),
+        target="sifti.shell.BarMenu",
+        examples=("bar_menu_file",),
+        guide="COMPONENTS.md#the-bar",
+    ),
+    Entry(
+        slug="side-nav",
+        name="SideNav",
+        category="App shell",
+        summary=(
+            "Links down the side of a page, in sections, the page showing marked."
+        ),
+        target="sifti.shell.SideNav",
+        examples=("side_nav_sections",),
+        guide="COMPONENTS.md#the-bar",
+    ),
+    Entry(
+        slug="notify",
+        name="notify",
+        category="Feedback",
+        summary=(
+            "Notifications from any callback, background ones too, in the page's NotificationCenter."
+        ),
+        target="sifti.notifications.notify",
+        examples=("notifications_kinds",),
+        guide="COMPONENTS.md#notifications",
+    ),
+    Entry(
+        slug="progress-panel",
+        name="ProgressPanel",
+        category="Feedback",
+        summary=(
+            "A long task's progress from a background callback: a bar, and each step's timing."
+        ),
+        target="sifti.mantine.ProgressPanel",
+        examples=("progress_panel_run",),
+        guide="COMPONENTS.md#progress",
+    ),
+    Entry(
+        slug="pin-toggle",
+        name="PinToggle",
+        category="Pins",
+        summary=(
+            "A button keeping an item in the person's profile, its title kept with it."
+        ),
+        target="sifti.pins.PinToggle",
+        examples=("pin_toggle_claims",),
+        guide="COMPONENTS.md#profiles-and-pins",
     ),
     Entry(
         slug="app-bar",
@@ -251,7 +440,7 @@ CATALOG = (
         ),
         target="sifti.shell.AppBar",
         examples=("app_bar_with_sheets",),
-        guide="COMPONENTS.md",
+        guide="COMPONENTS.md#the-bar",
     ),
     Entry(
         slug="grid",
@@ -263,7 +452,7 @@ CATALOG = (
         ),
         target="sifti.grid.Grid",
         examples=("grid_basic", "grid_search_selection"),
-        guide="COMPONENTS.md",
+        guide="COMPONENTS.md#grids",
     ),
 )
 
@@ -300,6 +489,7 @@ class Example:
     caption: str
     code: str
     draw: Callable[[], Any]
+    callbacks: Any = None  # its own set (sifti.callbacks.Callbacks), if any
 
 
 def example(name: str) -> Example:
@@ -311,7 +501,20 @@ def example(name: str) -> Example:
         caption=" ".join((module.__doc__ or "").split()),
         code=_without_docstring(source),
         draw=module.example,
+        callbacks=getattr(module, "callbacks", None),
     )
+
+
+def example_callbacks() -> list[Any]:
+    """Every example's own callback set, loading every example: the gallery
+    installs them all as it starts, since the page changes without
+    reloading, and a callback must be known before the page is."""
+    found = []
+    for name in sorted({name for entry in CATALOG for name in entry.examples}):
+        sets = example(name).callbacks
+        if sets is not None and sets not in found:
+            found.append(sets)
+    return found
 
 
 def _without_docstring(source: str) -> str:

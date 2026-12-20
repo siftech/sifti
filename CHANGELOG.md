@@ -8,6 +8,22 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.40.0 (2026-12-20)
+
+### Added
+
+- The gallery has the rest of sifti's components, 36 in all: Panel,
+  Markdown, CodeView, PropVals, EmptyState, Alert, StatusList,
+  FindingsList, Nuggets (Content); ChatEntry, ChatHistory, ChatInput
+  (Chat); BarMenu and SideNav (App shell); notify and ProgressPanel
+  (Feedback); PinToggle (Pins); and LikelihoodRing on ScoreRing's page.
+  Each page's guide link goes to its section.
+- Examples with callbacks keep them in their own set (sifti's
+  `Callbacks`), as an app would; the gallery loads every example and
+  installs their sets as it starts, since its pages change without
+  reloading. The notifications example shows each kind; the progress
+  example runs a background task, step by step.
+
 ## 0.39.0 (2026-12-20)
 
 ### Added

@@ -28,16 +28,19 @@ def needs(*modules):
     pytest.importorskip("dash.dash")  # a real Dash (its app class's module)
 
 
-def run_example(folder, script, **environment):
-    """Run `script` in a fresh Python, in examples/<folder>, as its guide
-    runs it from there; fails with its output when the script does."""
+def run_example(folder, *parts, **environment):
+    """Run a script, its `parts` joined (each dedented on its own: pieces
+    indented differently can't be dedented together), in a fresh Python, in
+    examples/<folder>, as its guide runs it from there; fails with its
+    output when the script does."""
+    script = "\n".join(textwrap.dedent(part) for part in parts)
     paths = [
         str(EXAMPLES / folder),
         str(ROOT / "src"),
         os.environ.get("PYTHONPATH", ""),
     ]
     finished = subprocess.run(
-        [sys.executable, "-c", textwrap.dedent(script)],
+        [sys.executable, "-c", script],
         cwd=EXAMPLES / folder,
         env={
             **os.environ,
@@ -69,9 +72,9 @@ def test_the_single_page_serves_its_page():
         import app
         server = app.create_app()
         CHECKED_APP = server
+        """,
+        CHECKED,
         """
-        + CHECKED
-        + """
         page = TestClient(server).get("/")
         assert page.status_code == 200 and "A single page" in page.text
         """,
@@ -86,15 +89,15 @@ def test_the_pages_app_links_its_pages_and_a_feature_only_when_on():
         import app
         server = app.create_app()
         CHECKED_APP = server
+        """,
+        CHECKED,
         """
-        + CHECKED
-        + """
         from sifti.shell import page_links
         print(",".join(link["label"] for link in page_links()))
-        """
+        """,
     )
-    assert run_example("pages", script).strip() == "Home,Reports"
-    on = run_example("pages", script, PAGES_FEATURES="alerts")
+    assert run_example("pages", *script).strip() == "Home,Reports"
+    on = run_example("pages", *script, PAGES_FEATURES="alerts")
     assert on.strip() == "Home,Reports,Alerts"
 
 
@@ -107,9 +110,9 @@ def test_the_pages_and_api_app_shares_its_notebook_and_user():
         import app
         server = app.create_app()
         CHECKED_APP = server
+        """,
+        CHECKED,
         """
-        + CHECKED
-        + """
         client = TestClient(server)
         assert client.get("/api/me").json() == {"id": "rosa-siftie", "name": "Rosa Siftie"}
         written = client.post("/api/notes", json={"text": "from a test"}).json()
@@ -147,9 +150,9 @@ def test_the_existing_fastapi_service_keeps_its_routes_beside_its_head():
         from fastapi.testclient import TestClient
         import head
         CHECKED_APP = head.server
+        """,
+        CHECKED,
         """
-        + CHECKED
-        + """
         client = TestClient(head.server)
         assert client.get("/items/nuts").json()["count"] == 300  # as before
         assert client.get("/items/screws").status_code == 404

@@ -149,12 +149,11 @@ class Shared:
 
 
 class Unpicklable:
-    """Resources holding a lock, as a careless client might."""
+    """Resources holding what no pickler copies (a generator: neither
+    pickle nor dill, which Dash's manager uses and which copies locks)."""
 
     def __init__(self):
-        import threading
-
-        self.client = types_namespace(session="fine", _lock=threading.Lock())
+        self.client = types_namespace(session="fine", stream=(n for n in range(3)))
 
 
 def types_namespace(**values):
@@ -226,7 +225,7 @@ def test_resources_default_to_the_apps_own():
 def test_background_callbacks_refuse_resources_that_cannot_be_copied():
     app_callbacks = callbacks.Callbacks("notes")
     app_callbacks.callback("output", "input", background=True)(lambda value: value)
-    with pytest.raises(ValueError, match=r"Unpicklable\.client\._lock: .*lock"):
+    with pytest.raises(ValueError, match=r"Unpicklable\.client\.stream: .*generator"):
         app_callbacks.install(RecordingApp(), resources=Unpicklable())
     # Without background callbacks, nothing is copied: nothing to refuse.
     foreground = callbacks.Callbacks("plain")
@@ -238,7 +237,7 @@ def test_a_background_callback_registered_late_is_checked_too():
     app_callbacks = callbacks.Callbacks("notes")
     app = RecordingApp()  # held: a set forgets apps that are gone
     app_callbacks.install(app, resources=Unpicklable())
-    with pytest.raises(ValueError, match="_lock"):
+    with pytest.raises(ValueError, match=r"client\.stream"):
         app_callbacks.callback("output", "input", background=True)(
             lambda value: value,
         )

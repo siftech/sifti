@@ -182,6 +182,12 @@ def test_a_whole_server_answers_status_favicon_and_pages(tmp_path):
         background=False,
         secret_key="test",
     )
+    # An app mount_dash made has everything sifti's components need (its
+    # layout, a bare Div, has no NotificationCenter: advice, not an error).
+    from sifti.check import check_app
+
+    found = [(problem.level, problem.topic) for problem in check_app(app_server)]
+    assert found == [("advice", "notifications")]
     client = TestClient(app_server)
     status = client.get("/status").json()
     assert status["status"] == "ok" and status["version"] == "1.4.0"

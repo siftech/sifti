@@ -20,4 +20,4 @@ poetry install --all-extras
 poetry run poe check
 ```
 
-The [README](README.md#development) describes the tests and tools.
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) describes the tests, tools, and releases.

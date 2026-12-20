@@ -623,7 +623,10 @@ def layout():  # a layout function: each page load gets its own user
 - **`BarLinks(links)`** links to the app's pages, `(label, href)` or
   `{"label", "href", "icon", "match"}`; the page showing is marked from the
   browser's address, with no callback (`match="partial"` marks it on the
-  pages under it too).
+  pages under it too). In a Dash pages app, `BarLinks(page_links())` links
+  every registered page, in the order each gives (`register_page(...,
+  order=, icon=)`): a feature that's off has no page, so no link
+  ([GETTING-STARTED.md](GETTING-STARTED.md#2-pages-and-a-feature-examplespages)).
 - **`UserMenu(tone="dark")`** styles the user's menu as the bar's.
 - **The bar's colors** are CSS variables (`--sifti-bar-bg`, `-text`,
   `-heading`, `-muted`, `-border`, `-control`, `-hover`) set on the bar and

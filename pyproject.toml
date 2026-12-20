@@ -5,7 +5,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "sifti"
-version = "0.35.0"
+version = "0.36.0"
 description = "SIFT interfaces: general Dash components, charts, themes, and translations."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -143,10 +143,10 @@ playwright = ">=1.40"  # browser tests; then: playwright install chromium
 
 # One command for everything: poetry run poe check
 [tool.poe.tasks]
-format = "black src tests"  # rewrite formatting in place
-format-check = "black --check --diff src tests"
-lint = "ruff check src tests"
-lint-fix = "ruff check --fix src tests"
+format = "black src tests examples"  # rewrite formatting in place
+format-check = "black --check --diff src tests examples"
+lint = "ruff check src tests examples"
+lint-fix = "ruff check --fix src tests examples"
 test = "pytest"
 test-browser = "pytest tests/browser"  # needs `poe setup` once
 check = ["format-check", "lint", "test"]

@@ -317,6 +317,10 @@ def mount_dash(
     # on the Dash app (outside requests), its Flask server (its requests),
     # and the FastAPI server (its routes), each this app's own.
     setattr(app, RESOURCES_ATTRIBUTE, resources)
+    # The Dash apps on this server, for sifti.check.check_app(server).
+    if getattr(server, "state", None) is not None:
+        mounted = getattr(server.state, "sifti_dash_apps", None) or []
+        server.state.sifti_dash_apps = [*mounted, app]
     app.server.extensions[RESOURCES_ATTRIBUTE] = resources
     if getattr(server, "state", None) is not None:
         setattr(server.state, RESOURCES_ATTRIBUTE, resources)

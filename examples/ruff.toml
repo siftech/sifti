@@ -1,0 +1,5 @@
+# The examples' own modules sort last, after sifti's, as an app's would.
+extend = "../pyproject.toml"
+
+[lint.isort]
+known-local-folder = ["app", "head", "notes_view", "resources", "routes", "service"]

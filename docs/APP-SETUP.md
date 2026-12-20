@@ -66,7 +66,8 @@ Apps not using `sifti.server` set these themselves: `install_locale(app.server)`
 `install_profile(app.server, store=...)` (after `install_user`, before
 `install_locale` and `install_theme`),
 `configure_attachments(store=..., secret_key=...)`, and a `NotificationCenter()`
-in the layout.
+in the layout. `sifti.check.check_app(app)` says which of these an app
+still lacks ([GETTING-STARTED.md](GETTING-STARTED.md#making-an-app-ready-for-sifti)).
 
 ## The settings
 

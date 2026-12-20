@@ -495,3 +495,36 @@ def test_a_sheets_options_reach_its_component_but_never_its_id():
     assert (drawer.position, drawer.size, drawer.padding) == ("bottom", "40%", "xl")
     with pytest.raises(ValueError, match="leave id out of options"):
         Sheet("log", "Log", "x", options={"id": "mine"})
+
+
+def test_page_links_follow_the_registered_pages_in_their_order():
+    from sifti.shell import page_links
+
+    registry = {
+        "claims": {"name": "Claims", "relative_path": "/claims", "order": 2},
+        "home": {"name": "Home", "relative_path": "/", "order": 0},
+        "communities.overview": {
+            "name": "Communities",
+            "relative_path": "/communities",
+            "order": 1,
+            "icon": "tabler:users-group",
+        },
+        "unordered": {"name": "Last", "relative_path": "/last"},
+    }
+    links = page_links(registry)
+    assert [link["label"] for link in links] == [
+        "Home",
+        "Communities",
+        "Claims",
+        "Last",
+    ]
+    # Home marked only on itself; the others on the pages under them too.
+    assert [link["match"] for link in links] == [
+        "exact",
+        "partial",
+        "partial",
+        "partial",
+    ]
+    assert links[1]["icon"] == "tabler:users-group"
+    del registry["communities.overview"]  # a feature that's off: no page
+    assert "Communities" not in [link["label"] for link in page_links(registry)]

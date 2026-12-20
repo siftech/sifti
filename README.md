@@ -23,7 +23,10 @@ pip install sifti           # the base: themes, dates, translations (pandas, Num
 pip install "sifti[all]"    # Dash components, charts, stats, Mantine, the server
 ```
 
-Guides: [setting up an app](https://github.com/siftech/sifti/blob/main/docs/APP-SETUP.md) (start here),
+Start with [getting started](https://github.com/siftech/sifti/blob/main/docs/GETTING-STARTED.md):
+five small apps, from a single page to an API beside pages, and what an
+app you already have needs to use sifti's components (`check_app` says).
+Then the guides: [setting up an app](https://github.com/siftech/sifti/blob/main/docs/APP-SETUP.md),
 [charts](https://github.com/siftech/sifti/blob/main/docs/CHARTS.md), [components](https://github.com/siftech/sifti/blob/main/docs/COMPONENTS.md),
 [translations](https://github.com/siftech/sifti/blob/main/docs/TRANSLATIONS.md), [server](https://github.com/siftech/sifti/blob/main/docs/SERVER.md).
 What each release changed: [CHANGELOG.md](https://github.com/siftech/sifti/blob/main/CHANGELOG.md).
@@ -189,99 +192,8 @@ sifti works with Mantine Components 2.8 and later, on either major version, so
 apps can choose: 3.x for its newer components, or 2.x where another library
 needs React 18 (dash-flows 1.3, for one, fails on React 19). `mount_dash` asks
 Dash for React 19 only when 3.x is installed; 2.x runs on Dash's default,
-React 18. sifti's own components use only props both versions share.
-
-To test both, run sifti's tests in two environments:
-
-```bash
-# 3.x: the project's own environment
-poetry run poe test
-
-# 2.x: a second environment, pinned below 3
-python -m venv .venv-mantine2
-.venv-mantine2/bin/pip install -e ".[all]" "dash-mantine-components>=2.8,<3" pytest httpx
-.venv-mantine2/bin/pytest
-```
-
-Two tests check the version-specific choices against the installed Mantine
-Components: that the default layout builds (with that version's notifications
-component), and that React is chosen to match.
-
-## Development
-
-```bash
-poetry install --all-extras   # sifti, every extra, and the dev tools
-poetry run poe setup          # then what Poetry can't install: a headless browser
-poetry run poe check          # formatting, lint, and tests: what CI runs
-```
-
-**Browser tests** (`tests/browser/`) render components in headless Chromium
-and check what a person would see: a ring's number on one line, money shown
-as money beside rendered math, a notification appearing, a collapsed section
-opening. They need Playwright's Chromium, which `poe setup` installs (once per
-machine; running it again is harmless):
-
-```bash
-poetry run poe setup
-poetry run poe test-browser          # just these; `poe check` runs them too
-```
-
-Without the browser they skip, saying so. CI runs them in their own job.
-
-**Each extra must work on its own,** though development installs them all:
-`tests/test_extras.py` runs each extra's promises in a fresh Python with every
-other extra's packages blocked, except those the extra's own packages depend
-on (read from their installed metadata: Dash depends on Plotly, so the
-`mantine` extra always brings Plotly). The extras come from `pyproject.toml`.
-So a module reaching for a package its extra doesn't bring fails there. Import such packages inside the functions
-that need them, and add to `PROMISES` when an extra gains something to check.
-
-| Task | What it does |
-|---|---|
-| `poe format` | reformat with black, in place |
-| `poe format-check` | report what black would change, without changing it |
-| `poe lint` | ruff: unused and undefined names, import order, likely bugs, outdated syntax |
-| `poe lint-fix` | ruff, fixing what it can (import order, mostly) |
-| `poe archive` | pack the last commit as `../<repository>.zip`, to send |
-| `poe test` | pytest |
-
-CI also runs the tests with Mantine Components 2.x (see above). Tools are in
-Poetry's `dev` group, so apps depending on sifti never install them.
-
-sifti imports only the standard library and what its `pyproject.toml`
-declares: `tests/test_boundary.py` fails if it imports anything else, and
-`tests/test_standalone.py` imports every module with nothing else installed.
-
-## Releases
-
-What each release changed is in [CHANGELOG.md](https://github.com/siftech/sifti/blob/main/CHANGELOG.md); add to its
-"Unreleased" section with each change, so a release only has to name it.
-
-The version lives in one place, `pyproject.toml`; the package reads it from
-its installed metadata (`sifti.__version__`).
-
-```bash
-poetry version minor        # 0.2.0 -> 0.3.0 (or patch, major)
-# CHANGELOG.md: rename "Unreleased" to "0.3.0 (YYYY-MM-DD)", with a new,
-# empty "Unreleased" above it
-git commit -am "Release 0.3.0"
-poetry run poe release      # format, lint, and tests, then tag v0.3.0
-git push --follow-tags     # the branch and its tag: publishes to PyPI
-```
-
-Pushing a version tag runs `.github/workflows/publish.yml`: it builds the
-wheel and source archive, checks the tag matches the version and the wheel
-holds every file sifti needs (`tools/check_dist.py`: catalogs, map data,
-stylesheet, script, license), and publishes to PyPI through PyPI's trusted
-publishing, with no token stored anywhere.
-
-`poe release` and `poe tag` also refuse to run when `CHANGELOG.md` has no
-section for the version (`poe require-changelog`). `poe tag` tags the current
-commit with the version alone; git refuses a tag
-that already exists, so a forgotten version bump fails rather than moving a
-tag. Both refuse to run with uncommitted changes (`poe require-clean`), since
-the checks read the working files while the tag marks the last commit: a
-clean tree makes them describe the same thing. Packages depending on sifti pin these tags.
+React 18. sifti's own components use only props both versions share
+(how sifti tests both: [docs/DEVELOPMENT.md](https://github.com/siftech/sifti/blob/main/docs/DEVELOPMENT.md)).
 
 ## Flows
 
@@ -300,6 +212,8 @@ plan, written when it was to be part of sifti:
 Issues are welcome at [github.com/siftech/sifti/issues](https://github.com/siftech/sifti/issues);
 pull requests aren't accepted for now ([CONTRIBUTING.md](https://github.com/siftech/sifti/blob/main/CONTRIBUTING.md)).
 Report vulnerabilities privately, as [SECURITY.md](https://github.com/siftech/sifti/blob/main/SECURITY.md) says.
+Working on sifti itself (its tests, tools, and releases):
+[docs/DEVELOPMENT.md](https://github.com/siftech/sifti/blob/main/docs/DEVELOPMENT.md).
 
 ## License
 

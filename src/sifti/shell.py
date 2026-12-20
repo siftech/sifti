@@ -320,6 +320,37 @@ def menu_group(
     return [dmc.SubMenu([dmc.SubMenuTarget(item), dropdown])]
 
 
+def page_links(
+    registry: Mapping[str, Mapping[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """BarLinks' links for a Dash pages app: each registered page (Dash's
+    page_registry, by default), in the order they say (register_page's
+    order=), by the names they give, with their icon= when they give one.
+    Home ("/") is marked only on itself; any other page also on the pages
+    under it. A page that isn't registered (a feature that's off) has no
+    link, so there's no list to keep in step:
+
+        AppBar("My app", left=[BarLinks(page_links())])
+    """
+    if registry is None:
+        import dash
+
+        registry = dash.page_registry
+    pages = sorted(
+        registry.values(),
+        key=lambda page: (page.get("order") is None, page.get("order") or 0),
+    )
+    return [
+        {
+            "label": page["name"],
+            "href": page["relative_path"],
+            "icon": page.get("icon"),
+            "match": "exact" if page["relative_path"] == "/" else "partial",
+        }
+        for page in pages
+    ]
+
+
 def BarLinks(
     links: Iterable[tuple[Any, str] | Mapping[str, Any]],
     *,

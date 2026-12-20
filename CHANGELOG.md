@@ -8,6 +8,29 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.36.0 (2026-12-20)
+
+### Added
+
+- `docs/GETTING-STARTED.md`, and five example apps it walks through
+  (`examples/`): a single page; pages and a feature; pages and an API
+  sharing resources and a user; a `dash.Dash` app set up by hand; and a
+  FastAPI service gaining a page beside its routes. `tests/test_examples.py`
+  runs each as the guide does.
+- `sifti.check.check_app(app)`: what an app lacks for sifti's components
+  (Mantine's provider, React 19 for Mantine 3, sifti's callbacks, the
+  notification center, profiles for pins, named colors, themes, languages),
+  in plain sentences with fixes; `python -m sifti.check module:app` from a
+  shell, exiting 1 on errors. `mount_dash` records its Dash apps on the
+  server (`server.state.sifti_dash_apps`) so a server can be checked.
+- `sifti.shell.page_links()`: `BarLinks`' links from Dash's page registry,
+  in each page's order, so a feature that's off has no link.
+
+### Changed
+
+- The README is about using sifti; developing and releasing it moved to
+  `docs/DEVELOPMENT.md`.
+
 ## 0.35.0 (2026-12-20)
 
 ### Added

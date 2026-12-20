@@ -16,7 +16,15 @@ from pathlib import Path
 from typing import Any
 
 # The side navigation's sections, in order.
-CATEGORIES = ("Charts", "Scores", "App shell", "Tables")
+CATEGORIES = (
+    "Charts",
+    "Comparisons",
+    "Over time",
+    "Maps and spaces",
+    "Scores",
+    "App shell",
+    "Tables",
+)
 
 DOCS = "https://github.com/siftech/sifti/blob/main/docs/"  # the guides
 
@@ -55,7 +63,7 @@ CATALOG = (
     Entry(
         slug="drift-chart",
         name="DriftChart",
-        category="Charts",
+        category="Over time",
         summary=(
             "How claims (or any ribbons) drift between two poles over time: "
             "where each is heard, and how much."
@@ -72,6 +80,154 @@ CATALOG = (
         target="sifti.basic.BarChart",
         examples=("bar_chart_grouped", "bar_chart_horizontal"),
         guide="CHARTS.md",
+    ),
+    Entry(
+        slug="scatter-chart",
+        name="ScatterChart",
+        category="Charts",
+        summary=(
+            "Points of one measure against another, a series per group, optionally in facets."
+        ),
+        target="sifti.basic.ScatterChart",
+        examples=("scatter_chart_basic",),
+        guide="CHARTS.md#scatter-charts",
+    ),
+    Entry(
+        slug="box-chart",
+        name="BoxChart",
+        category="Charts",
+        summary=("Distributions side by side, as box plots, one per category."),
+        target="sifti.basic.BoxChart",
+        examples=("box_chart_basic",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="polar-chart",
+        name="PolarChart",
+        category="Charts",
+        summary=("Values around a circle: one angle per category, a series per group."),
+        target="sifti.polar.PolarChart",
+        examples=("polar_chart_basic",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="tally-pie",
+        name="TallyPie",
+        category="Charts",
+        summary=("Counts per category as a donut, from a tally or a column to count."),
+        target="sifti.tally.TallyPie",
+        examples=("tally_pie_basic",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="tally-bar",
+        name="TallyBar",
+        category="Charts",
+        summary=(
+            "Counts per category as one stripe: lengths, easier to compare than angles."
+        ),
+        target="sifti.tally.TallyBar",
+        examples=("tally_bar_basic",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="delta-chart",
+        name="DeltaChart",
+        category="Comparisons",
+        summary=(
+            "Change from a baseline, per category: a line from the dot (before) to the arrowhead (now)."
+        ),
+        target="sifti.delta.DeltaChart",
+        examples=("delta_chart_basic",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="diverging-chart",
+        name="DivergingChart",
+        category="Comparisons",
+        summary=(
+            "For and against from a middle line, per category, from counts (negative, neutral, positive)."
+        ),
+        target="sifti.diverging.DivergingChart",
+        examples=("diverging_chart_basic", "diverging_survey_chart"),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="rank-chart",
+        name="RankChart",
+        category="Comparisons",
+        summary=(
+            "Categories ranked by a value, or by its size with its sign as color."
+        ),
+        target="sifti.rank.RankChart",
+        examples=("rank_chart_signed",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="log-odds-chart",
+        name="LogOddsChart",
+        category="Comparisons",
+        summary=(
+            "What's over-represented in one corpus against another, with significance marked."
+        ),
+        target="sifti.rank.LogOddsChart",
+        examples=("log_odds_chart_basic",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="effect-plane",
+        name="EffectPlane",
+        category="Comparisons",
+        summary=(
+            "Two effects of each item at once, against the rest, as a plane; significant ones outlined."
+        ),
+        target="sifti.effects.EffectPlane",
+        examples=("effect_plane_basic",),
+        guide="CHARTS.md#effect-planes",
+    ),
+    Entry(
+        slug="timeline-histogram",
+        name="TimelineHistogram",
+        category="Over time",
+        summary=(
+            "Counts per time bin, optionally stacked by category, with a stripe of totals."
+        ),
+        target="sifti.timeline.TimelineHistogram",
+        examples=("timeline_histogram_stacked",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="timeline-density",
+        name="TimelineDensity",
+        category="Over time",
+        summary=(
+            "Where a value falls over time, as a density in the theme's sequential scale."
+        ),
+        target="sifti.timeline.TimelineDensity",
+        examples=("timeline_density_basic",),
+        guide="CHARTS.md",
+    ),
+    Entry(
+        slug="choropleth-map",
+        name="ChoroplethMap",
+        category="Maps and spaces",
+        summary=(
+            "Regions colored by a value, in layers, on sifti's boundaries or your own."
+        ),
+        target="sifti.geo.ChoroplethMap",
+        examples=("choropleth_map_basic",),
+        guide="CHARTS.md#maps",
+    ),
+    Entry(
+        slug="point-cloud-chart",
+        name="PointCloudChart",
+        category="Maps and spaces",
+        summary=(
+            "Points as a space (z), a terrain (height), or a flat map: projections of embeddings, say."
+        ),
+        target="sifti.point_cloud.PointCloudChart",
+        examples=("point_cloud_terrain",),
+        guide="CHARTS.md#point-clouds-and-projections",
     ),
     Entry(
         slug="score-ring",
@@ -223,10 +379,99 @@ def props(entry: Entry) -> list[Prop]:
                         else repr(parameter.default)
                     )
                 ),
-                description=_described(parameter.name, docstring),
+                description=(
+                    _described(parameter.name, docstring)
+                    or SHARED.get(parameter.name, "")
+                ),
             ),
         )
     return found
+
+
+# What arguments sifti's charts share mean, for those a component's own
+# docstring doesn't describe (its own description always comes first). From
+# the chart contract (docs/CHARTS.md) and sifti.style.
+SHARED = {
+    "data": "the rows to draw (a DataFrame)",
+    "x": "the column along the x axis",
+    "y": "the column along the y axis",
+    "color": "the column whose values make the series, one color each",
+    "colors": (
+        "the series' or categories' colors, by name (concept colors, say); "
+        "by default, the theme's"
+    ),
+    "x_title": "the x axis's title (hidden unless given)",
+    "y_title": "the y axis's title (hidden unless given)",
+    "legend_title": "the legend's title (none unless given)",
+    "size_title": "the title of the size's legend",
+    "color_title": "the title of the color scale",
+    "height_title": "the title of the height's scale",
+    "show_legend": "whether the legend shows",
+    "max_label_chars": (
+        "shortens the drawn category labels to this many characters; hover "
+        "and click data keep the full names"
+    ),
+    "bold_labels": "the category labels in bold",
+    "label_size": "the labels' font size, in pixels",
+    "labels": "labels to show instead of the category names, by category",
+    "plotly_options": "passed straight to Plotly, for anything not covered here",
+    "top": "only this many categories, the largest (the rest folded together)",
+    "percent": "values shown as percentages",
+    "value_range": "the value axis's range, (low, high); by default, fitted",
+    "pole_labels": "names for the value scale's two ends (negative, positive)",
+    "significance": (
+        '"zero", "rest", or "baseline" (with baseline=): the test marking a '
+        "category as significantly different; or the caller's own p-values. "
+        "None: no test"
+    ),
+    "baseline": 'the category significance="baseline" compares against',
+    "test": "the statistical test significance= runs",
+    "stars_by": (
+        '"q" (corrected for testing many categories) or "p": which sets the '
+        "significance glyph's dots"
+    ),
+    "significance_display": (
+        '"plot" (glyphs beside the bars) or "labels" (in the category labels)'
+    ),
+    "show_direction": "significance glyphs point up or down with the effect",
+    "show_untested": (
+        "a muted placeholder for categories not tested, never a blank that "
+        "reads as not significant"
+    ),
+    "marks": "marks drawn on categories (significance glyphs, or your own)",
+    "findings": "Findings to record (for a FindingsList), from the tests",
+    "interactive": "whether the chart takes hover and clicks, or is a picture",
+    "click_payload": (
+        "the app's own data per category, handed back with a click "
+        "(click_payload(click_data))"
+    ),
+    "side_payload": "the app's own data per side, handed back with a click",
+    "sign_payloads": "the app's own data per sign, handed back with a click",
+    "side_colors": "the two sides' colors (negative, positive)",
+    "side_labels": "the two sides' names (negative, positive)",
+    "base_height": "the chart's height before its rows, in pixels",
+    "row_height": "each row's height, in pixels",
+    "bar_height": "each bar's height, in pixels",
+    "height_per_bar": "each bar's share of the height, in pixels",
+    "time": "the column of timestamps",
+    "time_range": "the dates shown, (start, end); by default, the data's",
+    "show_dates": "the date axis's labels",
+    "select_time": "a drag selects a time range, for a callback",
+    "select_direction": "which way a drag selects",
+    "note_undated": "a note counting the rows without a date",
+    "inner_title": "a title inside the plot's top corner",
+    "inner_title_color": "the inner title's color",
+    "theme": "the theme to draw in (default: the page's current one)",
+    "id": "the component's id",
+    "className": "more CSS classes",
+    "options": "more keyword arguments, passed on to what draws it",
+    "props": "more props, for the underlying Dash component",
+    "panel_options": "the Panel's (title, description, h, papered, ...)",
+    "style": (
+        "sifti's style options: h, w (the size), c (a color, or colors by "
+        "name), title, theme, margin, graph (a WebGraph's options), opacity"
+    ),
+}
 
 
 def _described(name: str, docstring: str) -> str:
@@ -239,6 +484,11 @@ def _described(name: str, docstring: str) -> str:
     if found is None:
         found = re.search(
             rf"`{re.escape(name)}`, (.+?)(?:;|\)| \(|, |\. |\.$|$)",
+            docstring,
+        )
+    if found is None:  # "`name` is what it is."
+        found = re.search(
+            rf"`{re.escape(name)}` (?:is|are) (.+?)(?:;|\. |\.$|$)",
             docstring,
         )
     return found.group(1).strip() if found else ""

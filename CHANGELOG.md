@@ -8,6 +8,20 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.39.0 (2026-12-20)
+
+### Added
+
+- The gallery has every chart: ScatterChart, BoxChart, PolarChart,
+  TallyPie, TallyBar, DeltaChart, DivergingChart (and DivergingSurveyChart),
+  RankChart, LogOddsChart, EffectPlane, TimelineHistogram, TimelineDensity,
+  ChoroplethMap, and PointCloudChart, each with a working example on seeded
+  sample data, in new categories (Comparisons, Over time, Maps and spaces).
+- Props tables describe the arguments sifti's charts share (colors, titles,
+  significance, payloads, sizes, ...) where a chart's own docstring is
+  silent, and read "`name` is ..." too: about 70% of arguments described,
+  up from about 30%.
+
 ## 0.38.0 (2026-12-20)
 
 ### Added

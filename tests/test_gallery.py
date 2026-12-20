@@ -60,6 +60,18 @@ def test_props_come_from_the_signature_and_what_the_docstring_says():
     assert "**style" in found  # the rest, as the signature has it
 
 
+def test_shared_arguments_are_described_where_a_docstring_is_silent():
+    bar = next(entry for entry in CATALOG if entry.name == "BarChart")
+    found = {prop.name: prop.description for prop in catalog.props(bar)}
+    assert found["max_label_chars"].startswith("shortens the drawn category labels")
+    assert found["**style"].startswith("sifti's style options")
+    # A component's own description comes first: DriftChart says what
+    # its measure is.
+    drift = next(entry for entry in CATALOG if entry.name == "DriftChart")
+    measure = {prop.name: prop.description for prop in catalog.props(drift)}
+    assert "proportion" in measure["measure"]
+
+
 def test_the_docstring_reader_finds_shared_and_single_clauses():
     docstring = (
         "Draws a thing. top, bottom: the ends; color: its ink. "
@@ -75,6 +87,8 @@ def test_the_docstring_reader_finds_shared_and_single_clauses():
     assert catalog._described("logo", prose) == "an image's address"
     assert catalog._described("brand", prose) == "text"
     assert catalog._described("left", prose) == "its pieces"
+    stated = "Axis titles are hidden. `plotly_options` is passed straight on."
+    assert catalog._described("plotly_options", stated) == "passed straight on"
 
 
 def test_home_lists_every_component_and_other_paths_are_not_found():

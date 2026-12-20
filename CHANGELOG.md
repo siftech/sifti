@@ -8,6 +8,37 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.38.0 (2026-12-20)
+
+### Added
+
+- Callback sets an app owns: `sifti.callbacks.Callbacks`. Modules register
+  with the app's set at module level (`@callbacks.callback(...)`,
+  `callbacks.clientside_callback(...)`), and `mount_dash(callbacks=[...])`
+  (or `install_callbacks(app, ...)`) installs it into that app alone,
+  through `app.callback`, so its callbacks never reach other apps in the
+  process (Dash's global list goes to the first app made), and background
+  ones run on that app's manager. Each callback is wrapped as it's
+  installed, so `app_resources()` inside it returns the installing app's
+  resources, background callbacks included. Decorated functions come back
+  unchanged, for tests. `SERVER.md`, "Callback sets".
+- Installing a set with background callbacks checks the app's resources
+  can be copied into a job (pickled, as Dash's manager does: dill when
+  installed): it refuses, naming the attribute (`MyApp.client._lock:
+  cannot pickle '_thread.lock' object`), and warns of a copy over 10 MB,
+  naming its largest part (`check_copyable`).
+- `set_app_resources(app, resources, server=...)`, for apps made with
+  `dash.Dash` directly.
+
+### Changed
+
+- sifti's own components' callbacks are one such set (`SIFTI_CALLBACKS`);
+  `sifti_callback`, `sifti_clientside_callback`, `registered_callbacks`,
+  and `install` work as before.
+- `app_resources()` reads, in order: a test's `use_app_resources`, the
+  running callback's app, the app serving the request, the last app made.
+- The pages-and-API example registers its callback with the app's set.
+
 ## 0.37.0 (2026-12-20)
 
 ### Added

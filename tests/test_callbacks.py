@@ -1,4 +1,5 @@
-"""sifti's own callbacks: registered once, installed into every app."""
+"""Callback sets: sifti's own, registered once and installed into every app;
+an app's own, installed into that app alone, running with its resources."""
 
 import pytest
 
@@ -34,10 +35,7 @@ class RecordingApp:
 def fresh_list(monkeypatch):
     """An empty list of sifti's callbacks, and no apps installed, for this
     test only: the real list (chat's, sheets') comes back after."""
-    import weakref
-
-    monkeypatch.setattr(callbacks, "_registered", [])
-    monkeypatch.setattr(callbacks, "_installed", weakref.WeakKeyDictionary())
+    monkeypatch.setattr(callbacks, "SIFTI_CALLBACKS", callbacks.Callbacks("sifti"))
 
 
 def test_every_app_gets_every_callback_not_just_the_first(fresh_list):
@@ -138,3 +136,128 @@ def test_a_callbacks_first_output_skips_clientside_code(fresh_list):
         "output",
         "shown",
     ]
+
+
+# ---------------------------------------------------------- an app's own
+
+
+class Shared:
+    """An app's resources, as an app would define them."""
+
+    def __init__(self, name):
+        self.name = name
+
+
+class Unpicklable:
+    """Resources holding a lock, as a careless client might."""
+
+    def __init__(self):
+        import threading
+
+        self.client = types_namespace(session="fine", _lock=threading.Lock())
+
+
+def types_namespace(**values):
+    import types
+
+    return types.SimpleNamespace(**values)
+
+
+def test_an_apps_set_reaches_only_the_apps_that_install_it():
+    app_callbacks = callbacks.Callbacks("notes")
+
+    @app_callbacks.callback("output", "input")
+    def add(value):
+        return value
+
+    mine, other = RecordingApp(), RecordingApp()
+    callbacks.install_callbacks(mine, app_callbacks, resources=None)
+    assert len(mine.server_callbacks) == 1 and other.server_callbacks == []
+    assert app_callbacks.installed_in(mine) and not app_callbacks.installed_in(other)
+    assert add(2) == 2  # unchanged, for tests
+
+
+def test_each_app_s_callbacks_run_with_that_app_s_resources():
+    from sifti.server import app_resources
+
+    app_callbacks = callbacks.Callbacks("notes")
+
+    @app_callbacks.callback("output", "input")
+    def whose(value):
+        return app_resources(Shared).name
+
+    first, second = RecordingApp(), RecordingApp()
+    app_callbacks.install(first, resources=Shared("first"))
+    app_callbacks.install(second, resources=Shared("second"))
+    ((_, _, run_first),) = first.server_callbacks
+    ((_, _, run_second),) = second.server_callbacks
+    assert (run_first(1), run_second(1)) == ("first", "second")
+    assert callbacks.callback_resources.get() is None  # cleared after each
+    assert run_first.__wrapped__ is whose  # Dash sees the function's signature
+
+
+def test_a_late_callback_runs_with_the_resources_its_app_installed_with():
+    from sifti.server import app_resources
+
+    app_callbacks = callbacks.Callbacks("notes")
+    app = RecordingApp()
+    app_callbacks.install(app, resources=Shared("installed"))
+
+    @app_callbacks.callback("output", "input")  # a page imported later
+    def late(value):
+        return app_resources(Shared).name
+
+    ((_, _, run),) = app.server_callbacks
+    assert run(1) == "installed"
+
+
+def test_resources_default_to_the_apps_own():
+    from sifti.server import RESOURCES_ATTRIBUTE, app_resources
+
+    app_callbacks = callbacks.Callbacks("notes")
+    app_callbacks.callback("output", "input")(lambda value: app_resources().name)
+    app = RecordingApp()
+    setattr(app, RESOURCES_ATTRIBUTE, Shared("the app's"))
+    app_callbacks.install(app)
+    ((_, _, run),) = app.server_callbacks
+    assert run(1) == "the app's"
+
+
+def test_background_callbacks_refuse_resources_that_cannot_be_copied():
+    app_callbacks = callbacks.Callbacks("notes")
+    app_callbacks.callback("output", "input", background=True)(lambda value: value)
+    with pytest.raises(ValueError, match=r"Unpicklable\.client\._lock: .*lock"):
+        app_callbacks.install(RecordingApp(), resources=Unpicklable())
+    # Without background callbacks, nothing is copied: nothing to refuse.
+    foreground = callbacks.Callbacks("plain")
+    foreground.callback("output", "input")(lambda value: value)
+    foreground.install(RecordingApp(), resources=Unpicklable())
+
+
+def test_a_background_callback_registered_late_is_checked_too():
+    app_callbacks = callbacks.Callbacks("notes")
+    app = RecordingApp()  # held: a set forgets apps that are gone
+    app_callbacks.install(app, resources=Unpicklable())
+    with pytest.raises(ValueError, match="_lock"):
+        app_callbacks.callback("output", "input", background=True)(
+            lambda value: value,
+        )
+
+
+def test_large_resources_are_warned_of_naming_their_largest_part(monkeypatch):
+    import logging
+
+    monkeypatch.setattr(callbacks, "LARGE_RESOURCES", 1_000)
+    resources = Shared("big")
+    resources.corpus = bytes(50_000)
+    warnings = []
+    handler = logging.Handler()
+    handler.emit = lambda record: warnings.append(record.getMessage())
+    logging.getLogger("sifti").addHandler(handler)
+    try:
+        size = callbacks.check_copyable(resources, "notes")
+    finally:
+        logging.getLogger("sifti").removeHandler(handler)
+    assert size > 50_000
+    (warning,) = warnings
+    assert "notes's resources pickle to" in warning and "Shared.corpus" in warning

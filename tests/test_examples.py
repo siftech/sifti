@@ -196,3 +196,11 @@ def test_every_example_is_listed_in_the_guide():
     folders = [path.name for path in EXAMPLES.iterdir() if path.is_dir()]
     for folder in sorted(name for name in folders if not name.startswith((".", "_"))):
         assert f"examples/{folder}" in guide, folder
+
+
+def test_the_notes_callback_is_in_the_apps_set_not_dashs_global_list():
+    pytest.importorskip("dash_mantine_components")
+    notes_view = example_module("pages_and_api", "notes_view")
+    (entry,) = notes_view.callbacks.registered()
+    assert entry.function is notes_view.add  # registered unchanged
+    assert entry.first_output.component_id == notes_view.NOTES

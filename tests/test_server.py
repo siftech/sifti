@@ -753,6 +753,45 @@ def test_mount_dash_includes_routers_reached_before_dash_with_resources_and_user
     assert client.get("/").status_code == 200  # and Dash still has the rest
 
 
+def test_mount_dash_installs_an_apps_callbacks_into_it_alone(tmp_path):
+    pytest.importorskip("fastapi")
+    pytest.importorskip("a2wsgi")
+    pytest.importorskip("dash.dash")  # a real Dash
+    from dash import Input, Output, html
+
+    from sifti.callbacks import Callbacks
+
+    app_callbacks = Callbacks("notes")
+
+    @app_callbacks.callback(Output("note-out", "children"), Input("note-in", "value"))
+    def echo(value):
+        return server.app_resources(Shared).chat
+
+    settings = types.SimpleNamespace(title="Example App", debug=False)
+
+    def made(callbacks, chat):
+        return server.mount_dash(
+            server.create_server(settings=settings),
+            settings=settings,
+            root=tmp_path,
+            pages=None,
+            layout=html.Div([html.Div(id="note-in"), html.Div(id="note-out")]),
+            background=False,
+            secret_key="test",
+            resources=Shared(chat=chat),
+            callbacks=callbacks,
+        )
+
+    mine = made([app_callbacks], "mine")
+    other = made([], "other")
+    assert "note-out.children" in mine.callback_map
+    assert "note-out.children" not in other.callback_map  # not Dash's global list
+    assert app_callbacks.installed_in(mine) and not app_callbacks.installed_in(other)
+    # The function itself is unchanged, for tests: with resources given.
+    with server.use_app_resources(Shared(chat="a test's")):
+        assert echo("x") == "a test's"
+
+
 # ------------------------------------------------------- settings handoff
 
 

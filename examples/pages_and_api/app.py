@@ -6,11 +6,13 @@
     python app.py                      # pages at /, the API at /api, its docs at /docs
 
 - resources.py: what's built once per process (a notebook, here), given to
-  mount_dash(resources=...). Pages ask for it (app_resources), routes take
-  it as a dependency (resources_of), callbacks are handed it.
+  mount_dash(resources=...). Pages and callbacks ask for it (app_resources),
+  routes take it as a dependency (resources_of).
 - routes.py: the API, FastAPI's own routes, through two aliases (App,
   CurrentUser), given to mount_dash(routers=[...]).
-- pages/: the pages; notes_view.py, what Home draws and its callback.
+- pages/: the pages; notes_view.py, what Home draws, and its callback, in
+  the app's callback set (notes_view.callbacks), given to
+  mount_dash(callbacks=[...]).
 """
 
 from __future__ import annotations
@@ -63,13 +65,13 @@ def layout(resources: Resources):
 def create_app():
     settings = current_settings()
     resources = Resources()
-    notes_view.register(resources)  # callbacks are handed their resources
     server = create_server(settings=settings)
     mount_dash(
         server,
         settings=settings,
         root=APP_DIR,
         resources=resources,
+        callbacks=[notes_view.callbacks],  # into this app, with its resources
         routers=[routes.router],  # the API, before the pages take "/"
         layout=lambda: layout(resources),
     )

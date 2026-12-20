@@ -82,9 +82,9 @@ def _dash_apps(app: Any) -> list[Any]:
 
 
 def _problems(app: Any, layout: Any) -> Iterator[AppProblem]:
-    from .callbacks import _installed
+    from .callbacks import SIFTI_CALLBACKS
 
-    if app not in _installed:
+    if not SIFTI_CALLBACKS.installed_in(app):
         yield AppProblem(
             ERROR,
             "sifti's callbacks",

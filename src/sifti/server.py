@@ -181,6 +181,7 @@ def mount_dash(
     features: Any = FROM_SETTINGS,
     resources: Any = None,
     routers: Sequence[Any] = (),
+    callbacks: Sequence[Any] = (),
     attachment_store: Any = None,
     attachment_max_size: int | None = None,
     user: Any = FROM_SETTINGS,
@@ -230,6 +231,8 @@ def mount_dash(
     dataclass of the app's), kept on the Dash app before its pages are
     imported; app_resources() returns it, and, in API routes, the
     dependency resources_of(); also on the server (server.state).
+    callbacks: the app's callback sets (sifti.callbacks.Callbacks), installed
+    into this app alone, each callback running with `resources`.
     routers: FastAPI APIRouters with the app's API routes, included in
     `server` just before Dash is mounted (Dash at "/" answers every path
     added after it). Their routes see the app's resources (resources_of)
@@ -309,21 +312,20 @@ def mount_dash(
     if manager is not None:
         options["background_callback_manager"] = manager
     app = dash.Dash(**options)
-    from .callbacks import install
+    from .callbacks import install, install_callbacks
 
     install(app)  # sifti's own callbacks (chat attachments, sheets)
     _set_enabled_features(features)
-    # Before the pages are imported, so even a page's import can use them:
-    # on the Dash app (outside requests), its Flask server (its requests),
-    # and the FastAPI server (its routes), each this app's own.
-    setattr(app, RESOURCES_ATTRIBUTE, resources)
+    # Before the pages are imported, so even a page's import can use them,
+    # and before the app's callbacks, which run with them.
+    set_app_resources(app, resources, server=server)
+    # The app's callback sets, into this app alone (a page imported later
+    # adds its callbacks to them, and so to the app).
+    install_callbacks(app, *callbacks)
     # The Dash apps on this server, for sifti.check.check_app(server).
     if getattr(server, "state", None) is not None:
         mounted = getattr(server.state, "sifti_dash_apps", None) or []
         server.state.sifti_dash_apps = [*mounted, app]
-    app.server.extensions[RESOURCES_ATTRIBUTE] = resources
-    if getattr(server, "state", None) is not None:
-        setattr(server.state, RESOURCES_ATTRIBUTE, resources)
     if pages_dir and features is not None:
         # After the app exists: pages' register_page calls need it.
         import_pages(pages_dir, features)
@@ -743,18 +745,41 @@ def app_resources(expected_type: type | None = None) -> Any:
     An error, saying why, when there are none (before mount_dash, or none
     given) or they aren't the type expected.
 
-    Each server process has its own, made by its own app factory. A
-    background callback may run in another process (a worker that never
-    made the app): give those what they need through the callback itself
-    rather than reading it here.
+    Which app's: inside a callback from one of the app's callback sets
+    (sifti.callbacks.Callbacks), the app that installed it, background
+    callbacks included (they get a copy: see sifti.callbacks); in a request,
+    the app serving it; otherwise, the last app made. Each server process
+    has its own, made by its own app factory. A callback registered with
+    dash.callback itself, run in the background, has none: register it with
+    the app's set instead, or give it what it needs through the callback.
     """
+    from .callbacks import callback_resources
+
     if _given_resources:
         resources = _given_resources[-1]
     else:
-        resources = _serving_apps_resources()
+        # The running callback's app (set as it started: a background
+        # worker's too), else the app serving the request, else the last made.
+        resources = callback_resources.get()
+        if resources is None:
+            resources = _serving_apps_resources()
         if resources is None:
             resources = getattr(_current_dash_app(), RESOURCES_ATTRIBUTE, None)
     return _checked_resources(resources, expected_type)
+
+
+def set_app_resources(app: Any, resources: Any, *, server: Any = None) -> Any:
+    """Make `resources` the Dash app's (what app_resources() returns in its
+    layouts, pages, and callbacks): kept on the app (outside requests), its
+    Flask server (its requests), and, given the FastAPI `server`, there (its
+    API routes, resources_of). mount_dash(resources=...) does this; an app
+    made with dash.Dash directly calls it before installing its callbacks.
+    Returns the app."""
+    setattr(app, RESOURCES_ATTRIBUTE, resources)
+    app.server.extensions[RESOURCES_ATTRIBUTE] = resources
+    if getattr(server, "state", None) is not None:
+        setattr(server.state, RESOURCES_ATTRIBUTE, resources)
+    return app
 
 
 def _checked_resources(resources: Any, expected_type: type | None) -> Any:

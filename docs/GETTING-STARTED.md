@@ -136,8 +136,25 @@ of its own, given to `mount_dash(resources=...)`:
 |---|---|
 | a page's `layout()` (Dash calls it) | `app_resources(Resources)`, typed |
 | an API route | `Depends(resources_of(Resources))` |
-| a callback | handed them by the app (`register(resources)`), since a background callback may run in a process that never made the app |
+| a callback in the app's callback set | `app_resources(Resources)`, the installing app's, even in a background job (which gets a copy) |
 | a test | `use_app_resources(Resources(...))`, or call the function with them |
+
+**Callbacks** register with the app's own set, at module level, and the
+app installs it, so they reach this app alone and run with its resources
+([SERVER.md](SERVER.md#callback-sets-an-apps-own-callbacks)):
+
+```python
+callbacks = Callbacks("notes")
+
+
+@callbacks.callback(Output(NOTES, "children"), Input(ADD, "n_clicks"), State(TEXT, "value"))
+def add(clicks, text):
+    notebook = app_resources(Resources).notebook
+    ...
+
+
+mount_dash(server, settings=settings, resources=resources, callbacks=[callbacks])
+```
 
 **The API** is FastAPI's own routes, taking the resources and the user
 through two aliases defined once:

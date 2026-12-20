@@ -342,9 +342,8 @@ def layout(**query):
   With none (before `mount_dash`, or none given), it's an error saying
   where they come from.
 - **One per process:** each server process makes its own, in its app
-  factory. A background callback may run in another process (a worker that
-  never made the app), so give it what it needs through the callback itself
-  (a closure, its inputs) rather than reading resources there.
+  factory. Callbacks read them too, background ones included, when they're
+  registered with the app's callback set: see below.
 - **In tests,** without a Dash app:
 
   ```python
@@ -353,6 +352,83 @@ def layout(**query):
   ```
 - Resources are things the app *built*. Settings stay settings: pass them
   to what needs them as the app factory builds it.
+- An app made with `dash.Dash` directly sets them with
+  `set_app_resources(app, resources)`, before installing its callbacks.
+
+## Callback sets: an app's own callbacks
+
+Dash keeps callbacks registered with `dash.callback` in a global list, and
+the first app that sets itself up takes them all, emptying the list: a
+second app in the same process (tests make several) never gets them, and
+the first gets every module's. An app's own **callback set** avoids both:
+its modules register with it, at module level, and the app installs it:
+
+```python
+# app_callbacks.py
+from sifti.callbacks import Callbacks
+
+callbacks = Callbacks("myapp")
+```
+
+```python
+# notes_view.py: any module
+from app_callbacks import callbacks
+from sifti.server import app_resources
+
+
+@callbacks.callback(Output("notes", "children"), Input("add", "n_clicks"))
+def add(clicks):
+    notebook = app_resources(MyApp).notebook  # this app's
+    ...
+
+
+@callbacks.callback(Output("report", "children"), Input("build", "n_clicks"), background=True)
+def build(clicks):
+    corpus = app_resources(MyApp).manager.current()  # in the worker, too
+    ...
+```
+
+```python
+# app.py
+mount_dash(server, settings=settings, resources=MyApp(...), callbacks=[callbacks])
+```
+
+- **Into that app alone,** through `app.callback`, so background callbacks
+  run on its manager. A callback registered after the set is installed (a
+  page imported later) is added to the apps that installed it. An app made
+  with `dash.Dash` directly: `install_callbacks(app, callbacks)`, after
+  `set_app_resources`.
+- **With the app's resources:** each callback is wrapped as it's installed,
+  so `app_resources()` inside it returns the installing app's, even in a
+  background worker. Two apps installing one set each get their own.
+- **Decorated functions come back unchanged,** so a test calls one
+  directly, in `use_app_resources(MyApp(...))`.
+- `dash.callback` still works as it always has, for an app that's the only
+  one in its process; its background callbacks can't read resources.
+
+### Background callbacks get a copy
+
+Dash runs each background job in a process of its own, which gets a
+**copy** of the resources: forked from the server, or pickled into a
+fresh process, depending on the platform and Python (fork on macOS with
+Dash's manager, and on Linux before Python 3.14; Python 3.14 starts Linux's
+workers with forkserver, which pickles, as Windows' spawn does). So:
+
+- **Shared state lives outside memory:** files, databases, services. A
+  job's change to an in-memory list never reaches the server.
+- **Resources must pickle, and pickle small:** leave out what's a process's
+  own (locks, sessions, connections: a `__getstate__` leaving them out,
+  and a `__setstate__` making them afresh) and caches that can be reloaded (a corpus manager is its
+  file, not the corpus it has loaded).
+- **Installing checks:** a set with background callbacks refuses resources
+  that don't pickle, naming the attribute
+  (`MyApp.client._lock: cannot pickle '_thread.lock' object`), so the
+  problem shows at startup, not in someone's first background job; a copy
+  over 10 MB is warned of, naming its largest part. It pickles as Dash's
+  manager does (dill, when installed).
+- On macOS, forked workers need `ensure_fork_safety()` (which `run`
+  calls).
+- Workers that never saw the app (Celery's) aren't supported yet.
 
 ## Errors from API routes
 

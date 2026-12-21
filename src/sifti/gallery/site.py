@@ -1,29 +1,28 @@
-"""The gallery as a static site, for GitHub Pages: every component's page
-(what it's for, its import, each example's picture and code, its props),
-pictured in the light and dark themes, from the same catalog and examples
-the gallery app shows.
+"""A gallery as a static site, for GitHub Pages or any web server: every
+component's page (what it's for, its import, each example's picture and
+code, its props), pictured in the light and dark themes, from the same
+gallery (sifti.gallery.core.Gallery) the app shows. sifti's by default;
+any library's with --gallery:
 
-    python tools/gallery_site.py shots --out site/shots   # photograph the gallery
-    python tools/gallery_site.py build --out site         # write the pages
-    python tools/gallery_site.py all --out site           # both (poe site-render)
+    python -m sifti.gallery.site shots --out site/shots  # photograph the gallery
+    python -m sifti.gallery.site build --out site        # write the pages
+    python -m sifti.gallery.site all --out site          # both
+    python -m sifti.gallery.site all --gallery mylib.gallery:GALLERY --out site
 
-`poe site` writes the pages from whatever pictures site/shots/ holds
-(placeholders for the rest), in seconds; `poe docs` does that and opens
-it; `poe site-render` photographs everything first, as the Pages workflow
-does, which takes a minute or two.
+`shots` starts the gallery (python -m sifti.gallery --gallery ...) on a free
+port, opens each component's page in headless Chromium in each theme, and
+photographs each example's demo, several photographers at once; it needs
+sifti[gallery-site] (Playwright) and its Chromium (playwright install
+chromium). `build` needs neither a browser nor a server: it reads the
+gallery, so the site's text is the gallery's own. Pictures are what the
+static site adds; working examples stay the app's (the site says how to run
+it, Gallery.run). `build --placeholders` writes the pages from whatever
+pictures there are, a placeholder for each one missing.
 
-`shots` starts the gallery (python -m sifti.gallery) on a free port, opens
-each component's page in headless Chromium in each theme, and photographs
-each example's demo; it needs the gallery extra and Playwright's Chromium
-(poe setup). `build` needs neither a browser nor a server: it reads the
-catalog, so the site's text is the gallery's own. Pictures are what the
-static site adds; working examples stay the gallery's (the site says how
-to run it).
-
-The site uses relative links only, so it works under GitHub Pages' /sifti/
-and opened from disk alike. `.github/workflows/pages.yml` runs `all`
-(`poe site-render`) on each version tag, so the site shows the release on
-PyPI.
+The site uses relative links only, so it works under a path (GitHub Pages'
+/<repository>/) and opened from disk alike. sifti's own: `poe site`,
+`poe site-render`, `poe docs`, and .github/workflows/pages.yml on each
+version tag.
 """
 
 from __future__ import annotations
@@ -46,11 +45,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-REPO = Path(__file__).resolve().parents[1]
+from sifti.gallery.core import Entry, Gallery, load_gallery
+
 THEMES = ("light", "dark")  # sifti's built-in themes, by registered name
-SITE_URL = "https://siftech.github.io/sifti/"  # where pages.yml deploys it
-# The component whose whole page (bar, navigation, demo) the README shows.
-SHOWCASE = "effect-plane"
+SIFTI_GALLERY = "sifti.gallery.catalog:SIFTI"
 # Photographers at once (shoot(workers=), --workers): each a Chromium of its
 # own, a few hundred MB; four keeps a laptop, or CI's four-core runner, busy.
 WORKERS = 4
@@ -81,9 +79,11 @@ def page_shot_name(slug: str, theme: str) -> str:
     return f"page-{slug}-{theme}.png"
 
 
-def site_shot_url(name: str) -> str:
-    """A picture's address on the deployed site (for the README)."""
-    return f"{SITE_URL}shots/{name}"
+def site_shot_url(gallery: Gallery, name: str) -> str:
+    """A picture's address on the gallery's deployed site (for a README)."""
+    if not gallery.site_url:
+        raise ValueError(f"{gallery.ref} has no site_url")
+    return f"{gallery.site_url}shots/{name}"
 
 
 # ------------------------------------------------------------------ shots
@@ -96,9 +96,10 @@ def _free_port() -> int:
 
 
 @contextmanager
-def running_gallery(timeout: float = 90.0) -> Iterator[str]:
-    """The gallery app, started as people start it (python -m sifti.gallery)
-    on a free port, until the block ends; yields its address. What the
+def running_gallery(gallery: Gallery, timeout: float = 90.0) -> Iterator[str]:
+    """The gallery's app, started as people start it (python -m
+    sifti.gallery --gallery <its ref>) on a free port, from the current
+    folder, until the block ends; yields its address. What the
     gallery prints (Dash's and uvicorn's lines, one per request) goes to a
     log, shown, its last lines, only if something in the block fails."""
     port = _free_port()
@@ -107,8 +108,15 @@ def running_gallery(timeout: float = 90.0) -> Iterator[str]:
         log_path = Path(folder) / "gallery.log"
         with log_path.open("w", encoding="utf-8") as log:
             process = subprocess.Popen(
-                [sys.executable, "-m", "sifti.gallery", "--port", str(port)],
-                cwd=REPO,
+                [
+                    sys.executable,
+                    "-m",
+                    "sifti.gallery",
+                    "--gallery",
+                    gallery.ref,
+                    "--port",
+                    str(port),
+                ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
@@ -194,6 +202,7 @@ def _settle(page, selectors: list[str], timeout_ms: int = 30_000) -> None:
 def shoot(
     out: Path,
     *,
+    gallery: Gallery | None = None,
     address: str | None = None,
     only: Iterable[str] | None = None,
     themes: Iterable[str] = THEMES,
@@ -201,9 +210,10 @@ def shoot(
     workers: int = WORKERS,
 ) -> list[Path]:
     """Photograph each example's demo (and the showcase's whole page) in
-    each theme, into `out`; returns the pictures written. `address`: a
-    gallery already running (by default, one is started); `only`: these
-    components' slugs (by default, all).
+    each theme, into `out`; returns the pictures written. `gallery`: whose
+    (sifti's by default); `address`: the gallery already running (by
+    default, one is started); `only`: these components' slugs (by default,
+    all).
 
     `workers` photographers work at once, each with its own Chromium,
     taking the next (component, theme) from one list: most of a picture's
@@ -212,13 +222,19 @@ def shoot(
     at a time. Playwright allows one synchronous session per thread, so
     code already holding one (a test's browser fixture) passes its browser
     in; each photographer's thread has its own."""
-    from sifti.gallery.catalog import CATALOG
-
+    gallery = gallery if gallery is not None else load_gallery(SIFTI_GALLERY)
     wanted = set(only) if only is not None else None
-    entries = [entry for entry in CATALOG if wanted is None or entry.slug in wanted]
-    jobs = [(entry, theme) for theme in themes for entry in entries]
+    entries = [
+        entry for entry in gallery.entries if wanted is None or entry.slug in wanted
+    ]
+    # Each job: a component, a theme, and whether its whole page is pictured.
+    jobs = [
+        (entry, theme, entry.slug == gallery.showcase)
+        for theme in themes
+        for entry in entries
+    ]
     out.mkdir(parents=True, exist_ok=True)
-    with running_gallery() if address is None else _given(address) as base:
+    with running_gallery(gallery) if address is None else _given(address) as base:
         if browser is not None:
             return _photograph(browser, base, jobs, out)
         return _photograph_at_once(base, jobs, out, max(1, workers))
@@ -226,7 +242,7 @@ def shoot(
 
 def _photograph_at_once(
     base: str,
-    jobs: list[tuple[Any, str]],
+    jobs: list[tuple[Entry, str, bool]],
     out: Path,
     workers: int,
 ) -> list[Path]:
@@ -242,7 +258,7 @@ def _photograph_at_once(
     failed = threading.Event()
 
     def photographer() -> list[Path]:
-        def next_jobs() -> Iterator[tuple[Any, str]]:
+        def next_jobs() -> Iterator[tuple[Entry, str, bool]]:
             while not failed.is_set():
                 try:
                     yield waiting.get_nowait()
@@ -270,7 +286,7 @@ def _photograph_at_once(
 def _photograph(
     browser: Any,
     base: str,
-    jobs: Iterable[tuple[Any, str]],
+    jobs: Iterable[tuple[Entry, str, bool]],
     out: Path,
 ) -> list[Path]:
     """Each job's pictures (a component, in a theme), taken with `browser`
@@ -278,10 +294,12 @@ def _photograph(
     written: list[Path] = []
     pages: dict[str, Any] = {}
     try:
-        for entry, theme in jobs:
+        for entry, theme, whole_page in jobs:
             if theme not in pages:
                 pages[theme] = _themed_page(browser, base, theme)
-            written.extend(_photograph_entry(pages[theme], base, entry, theme, out))
+            written.extend(
+                _photograph_entry(pages[theme], base, entry, theme, out, whole_page),
+            )
             print(f"{theme}: {entry.name}", flush=True)
     finally:
         for page in pages.values():
@@ -303,14 +321,19 @@ def _themed_page(browser: Any, base: str, theme: str) -> Any:
 
 
 def _photograph_entry(
-    page: Any, base: str, entry: Any, theme: str, out: Path
+    page: Any,
+    base: str,
+    entry: Entry,
+    theme: str,
+    out: Path,
+    whole_page: bool = False,
 ) -> list[Path]:
     """One component's pictures in one theme: each example's demo, its card,
-    and, for the showcase, its whole page."""
+    and, for the gallery's showcase (whole_page), its whole page."""
     written = []
     page.goto(f"{base}{entry.href}")
     _settle(page, [f"#gallery-demo-{name}" for name in entry.examples])
-    if entry.slug == SHOWCASE:
+    if whole_page:
         # The whole page first, as it opens: photographing an element
         # scrolls the gallery's pane to it.
         target = out / page_shot_name(entry.slug, theme)
@@ -480,11 +503,6 @@ THEME_SCRIPT = """\
 })();
 """
 
-LOGOS = {
-    "light": "sifti-logo-light.svg",
-    "dark": "sifti-logo-dark.svg",
-}  # from docs/assets
-
 
 def _escape(text: str) -> str:
     return html.escape(text, quote=True)
@@ -506,10 +524,7 @@ def _pictures(
     if shots is None or not all(
         (shots / naming(name, theme)).exists() for theme in THEMES
     ):
-        return (
-            '<div class="missing">No picture yet (<code>poe site-render</code> '
-            "takes them).</div>"
-        )
+        return '<div class="missing">No picture yet.</div>'
     pictures = []
     for theme in THEMES:
         width, height = _size(shots / naming(name, theme), scale)
@@ -529,13 +544,28 @@ def _size(picture: Path, scale: int = SCALE) -> tuple[int, int]:
     return max(1, width // scale), max(1, height // scale)
 
 
-def _frame(title: str, body: str, *, prefix: str, current: str | None) -> str:
-    """A whole page: the bar (logo, theme button), the side navigation, and
-    `body`. `prefix` leads from the page to the site's top ("" or "../")."""
-    from sifti.gallery.catalog import sections
+def _logos(gallery: Gallery) -> dict[str, Path]:
+    """The gallery's logo files that are there: {"light", "dark", "mark"}."""
+    return {
+        role: Path(file)
+        for role, file in (gallery.logos or {}).items()
+        if Path(file).is_file()
+    }
 
+
+def _frame(
+    gallery: Gallery,
+    title: str,
+    body: str,
+    *,
+    prefix: str,
+    current: str | None,
+) -> str:
+    """A whole page: the bar (logo or name, links, theme button), the side
+    navigation, and `body`. `prefix` leads from the page to the site's top
+    ("" or "../")."""
     nav = []
-    for category, links in sections():
+    for category, links in gallery.sections():
         nav.append(f"<h4>{_escape(category)}</h4>")
         for link in links:
             slug = link["href"].rsplit("/", 1)[-1]
@@ -544,9 +574,24 @@ def _frame(title: str, body: str, *, prefix: str, current: str | None) -> str:
                 f'<a href="{prefix}components/{slug}.html"{here}>'
                 f"{_escape(link['label'])}</a>",
             )
-    logos = "".join(
-        f'<img class="logo shot-{theme}" src="{prefix}assets/{file}" alt="sifti">'
-        for theme, file in LOGOS.items()
+    logos = _logos(gallery)
+    if "light" in logos and "dark" in logos:
+        brand = "".join(
+            f'<img class="logo shot-{theme}" src="{prefix}assets/{logos[theme].name}" '
+            f'alt="{_escape(gallery.name)}">'
+            for theme in THEMES
+        )
+    else:
+        brand = f"<strong>{_escape(gallery.name)}</strong>"
+    icon = (
+        f'<link rel="icon" href="{prefix}assets/{logos["mark"].name}">'
+        if "mark" in logos
+        else ""
+    )
+    links = "".join(
+        f'<a href="{_escape(address)}">{_escape(label)}</a>'
+        for label, address in gallery.links
+        if address.startswith(("http://", "https://"))
     )
     return f"""<!DOCTYPE html>
 <html lang="en" data-theme="light">
@@ -554,17 +599,16 @@ def _frame(title: str, body: str, *, prefix: str, current: str | None) -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{_escape(title)}</title>
-<link rel="icon" href="{prefix}assets/sifti-mark.svg">
+{icon}
 <link rel="stylesheet" href="{prefix}style.css">
 <script>{THEME_SCRIPT}</script>
 </head>
 <body>
 <header>
-<a href="{prefix}index.html">{logos}</a>
+<a href="{prefix}index.html">{brand}</a>
 <span class="dimmed">gallery</span>
 <span class="spacer"></span>
-<a href="https://github.com/siftech/sifti">GitHub</a>
-<a href="https://pypi.org/project/sifti/">PyPI</a>
+{links}
 <button type="button" onclick="siftiToggleTheme()">Light / dark</button>
 </header>
 <div class="frame">
@@ -572,7 +616,7 @@ def _frame(title: str, body: str, *, prefix: str, current: str | None) -> str:
 <script>{NAV_SCRIPT}</script>
 <main>
 {body}
-<footer>{_footer()}</footer>
+<footer>{_footer(gallery)}</footer>
 </main>
 </div>
 </body>
@@ -580,33 +624,48 @@ def _frame(title: str, body: str, *, prefix: str, current: str | None) -> str:
 """
 
 
-def _footer() -> str:
-    from sifti import __version__
+def _version(gallery: Gallery) -> str:
+    """The library's installed version, by its name, if it's installed so."""
+    from importlib import metadata
 
-    return (
-        f"sifti {_escape(__version__)}. These are pictures: to try every "
-        'example working, <code>pip install "sifti[gallery]"</code>, then '
-        "<code>python -m sifti.gallery</code>. Apache-2.0, Smart Information "
-        "Flow Technologies."
+    try:
+        return metadata.version(gallery.name)
+    except metadata.PackageNotFoundError:
+        return ""
+
+
+def _footer(gallery: Gallery) -> str:
+    version = _version(gallery)
+    parts = [f"{_escape(gallery.name)} {_escape(version)}".strip() + "."]
+    run = (
+        f" To try every example working: <code>{_escape(gallery.run)}</code>."
+        if gallery.run
+        else ""
     )
+    parts.append(f"These are pictures.{run}")
+    if gallery.license:
+        parts.append(_escape(gallery.license))
+    return " ".join(parts)
 
 
-def home_page(shots: Path | None) -> str:
+def home_page(gallery: Gallery, shots: Path | None) -> str:
     """Every component, by category, each a card with its first example's
     picture."""
-    from sifti.gallery.catalog import CATALOG, CATEGORIES, DOCS
-
-    parts = [
-        "<h1>sifti gallery</h1>",
-        '<p class="dimmed">SIFT\'s interface kit for Dash: components, '
-        "charts, themes, and a server. Each page shows a component, the code "
-        "that drew it, and what it takes.</p>",
-        f'<p><a href="{DOCS}GETTING-STARTED.md">Getting started</a> · '
-        f'<a href="{DOCS.replace("/blob/", "/tree/")}">Guides</a></p>',
-    ]
-    for category in CATEGORIES:
+    parts = [f"<h1>{_escape(gallery.title)}</h1>"]
+    if gallery.intro:
+        parts.append(f'<p class="dimmed">{_escape(gallery.intro)}</p>')
+    if gallery.links:
+        parts.append(
+            "<p>"
+            + " · ".join(
+                f'<a href="{_escape(address)}">{_escape(label)}</a>'
+                for label, address in gallery.links
+            )
+            + "</p>",
+        )
+    for category in gallery.categories:
         cards = []
-        for entry in (entry for entry in CATALOG if entry.category == category):
+        for entry in (entry for entry in gallery.entries if entry.category == category):
             thumb = _pictures(entry.examples[0], "", shots, entry.name, card=True)
             cards.append(
                 f'<a class="card" href="components/{entry.slug}.html">'
@@ -616,14 +675,12 @@ def home_page(shots: Path | None) -> str:
             )
         parts.append(f"<h2>{_escape(category)}</h2>")
         parts.append(f'<div class="cards">{"".join(cards)}</div>')
-    return _frame("sifti gallery", "\n".join(parts), prefix="", current=None)
+    return _frame(gallery, gallery.title, "\n".join(parts), prefix="", current=None)
 
 
-def entry_page(entry, shots: Path | None) -> str:
+def entry_page(gallery: Gallery, entry: Entry, shots: Path | None) -> str:
     """A component's page: what it's for, its import, each example (its
     caption, its picture, its code), and its props."""
-    from sifti.gallery.catalog import DOCS, example, props
-
     parts = [
         f'<p class="kicker">{_escape(entry.category)}</p>',
         f"<h1>{_escape(entry.name)}</h1>",
@@ -631,11 +688,13 @@ def entry_page(entry, shots: Path | None) -> str:
         f"<pre><code>from {_escape(entry.module)} import "
         f"{_escape(entry.name)}</code></pre>",
     ]
-    if entry.guide:
-        parts.append(f'<p><a href="{DOCS}{_escape(entry.guide)}">Its guide</a></p>')
+    if entry.guide and gallery.docs:
+        parts.append(
+            f'<p><a href="{_escape(gallery.docs + entry.guide)}">Its guide</a></p>',
+        )
     parts.append("<h2>Examples</h2>")
     for name in entry.examples:
-        shown = example(name)
+        shown = gallery.example(name)
         parts.append(
             f'<section class="example" id="{_escape(name)}">'
             f"<h3>{_escape(shown.caption)}</h3>"
@@ -651,7 +710,7 @@ def entry_page(entry, shots: Path | None) -> str:
         f'<td class="mono">{_escape(prop.default)}</td>'
         f"<td>{_escape(prop.description)}</td>"
         "</tr>"
-        for prop in props(entry)
+        for prop in gallery.props(entry)
     )
     parts.append(
         "<h2>Props</h2>"
@@ -660,42 +719,50 @@ def entry_page(entry, shots: Path | None) -> str:
         "</tbody></table></div>",
     )
     return _frame(
-        f"{entry.name} · sifti gallery",
+        gallery,
+        f"{entry.name} · {gallery.title}",
         "\n".join(parts),
         prefix="../",
         current=entry.slug,
     )
 
 
-def missing_shots(shots: Path) -> list[str]:
-    """The pictures the site shows that `shots` lacks, by name."""
-    from sifti.gallery.catalog import CATALOG
-
+def missing_shots(gallery: Gallery, shots: Path) -> list[str]:
+    """The pictures the gallery's site shows that `shots` lacks, by name."""
     wanted = [
         shot_name(name, theme)
-        for entry in CATALOG
+        for entry in gallery.entries
         for name in entry.examples
         for theme in THEMES
     ]
     wanted += [
-        thumb_name(entry.examples[0], theme) for entry in CATALOG for theme in THEMES
+        thumb_name(entry.examples[0], theme)
+        for entry in gallery.entries
+        for theme in THEMES
     ]
-    wanted += [page_shot_name(SHOWCASE, theme) for theme in THEMES]
+    if gallery.showcase:
+        wanted += [page_shot_name(gallery.showcase, theme) for theme in THEMES]
     # Each once: an example can be on more than one page.
     return [name for name in dict.fromkeys(wanted) if not (shots / name).exists()]
 
 
-def build(out: Path, shots: Path | None = None, *, strict: bool = True) -> Path:
-    """Write the site into `out`: index.html, components/<slug>.html, the
-    stylesheet, the logos, and the pictures from `shots` (by default,
-    out/shots). strict: refuse to build with any picture missing, naming
-    them (the deployed site never shows a placeholder); otherwise each
-    missing one is a placeholder. Returns the site's index."""
-    from sifti.gallery.catalog import CATALOG
-
+def build(
+    out: Path,
+    shots: Path | None = None,
+    *,
+    gallery: Gallery | None = None,
+    strict: bool = True,
+) -> Path:
+    """Write the gallery's site (sifti's by default) into `out`: index.html,
+    components/<slug>.html, the stylesheet, the logos, and the pictures from
+    `shots` (by default, out/shots). strict: refuse to build with any
+    picture missing, naming them (a published site never shows a
+    placeholder); otherwise each missing one is a placeholder. Returns the
+    site's index."""
+    gallery = gallery if gallery is not None else load_gallery(SIFTI_GALLERY)
     shots = shots if shots is not None else out / "shots"
     if strict:
-        missing = missing_shots(shots)
+        missing = missing_shots(gallery, shots)
         if missing:
             raise SystemExit(
                 f"{len(missing)} pictures missing from {shots} (run `shots` "
@@ -707,14 +774,14 @@ def build(out: Path, shots: Path | None = None, *, strict: bool = True) -> Path:
     (out / "components").mkdir(exist_ok=True)
     (out / "assets").mkdir(exist_ok=True)
     (out / "style.css").write_text(STYLE, encoding="utf-8")
-    for file in (*LOGOS.values(), "sifti-mark.svg"):
-        shutil.copyfile(REPO / "docs" / "assets" / file, out / "assets" / file)
+    for file in _logos(gallery).values():
+        shutil.copyfile(file, out / "assets" / file.name)
     if available is not None and available.resolve() != (out / "shots").resolve():
         shutil.copytree(available, out / "shots", dirs_exist_ok=True)
-    (out / "index.html").write_text(home_page(available), encoding="utf-8")
-    for entry in CATALOG:
+    (out / "index.html").write_text(home_page(gallery, available), encoding="utf-8")
+    for entry in gallery.entries:
         (out / "components" / f"{entry.slug}.html").write_text(
-            entry_page(entry, available),
+            entry_page(gallery, entry, available),
             encoding="utf-8",
         )
     return out / "index.html"
@@ -726,10 +793,15 @@ def build(out: Path, shots: Path | None = None, *, strict: bool = True) -> Path:
 def main(arguments: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("step", choices=("shots", "build", "all"))
-    parser.add_argument("--out", type=Path, default=REPO / "site")
+    parser.add_argument(
+        "--gallery",
+        default=SIFTI_GALLERY,
+        help=f'whose gallery, as "module:NAME" (default {SIFTI_GALLERY})',
+    )
+    parser.add_argument("--out", type=Path, default=Path("site"))
     parser.add_argument(
         "--address",
-        help="a gallery already running (by default, one is started)",
+        help="the gallery already running (by default, one is started)",
     )
     parser.add_argument(
         "--only",
@@ -759,6 +831,7 @@ def main(arguments: list[str] | None = None) -> None:
         help="open the site in a browser once it's built",
     )
     chosen = parser.parse_args(arguments)
+    gallery = load_gallery(chosen.gallery)
     # `shots` alone writes straight into --out; the others use the site's
     # shots/, unless told where.
     if chosen.shots is not None:
@@ -768,19 +841,22 @@ def main(arguments: list[str] | None = None) -> None:
     if chosen.step in ("shots", "all"):
         written = shoot(
             shots,
+            gallery=gallery,
             address=chosen.address,
             only=chosen.only,
             workers=chosen.workers,
         )
         print(f"{len(written)} pictures in {shots}")
     if chosen.step in ("build", "all"):
-        missing = missing_shots(shots) if chosen.placeholders else []
-        index = build(chosen.out, shots, strict=not chosen.placeholders)
+        missing = missing_shots(gallery, shots) if chosen.placeholders else []
+        index = build(
+            chosen.out, shots, gallery=gallery, strict=not chosen.placeholders
+        )
         print(f"The site: {index}")
         if missing:
             print(
-                f"{len(missing)} pictures missing, shown as placeholders: "
-                "`poe site-render` takes them.",
+                f"{len(missing)} pictures missing, shown as placeholders: the "
+                "`shots` step takes them.",
             )
         if chosen.open:
             webbrowser.open(index.resolve().as_uri())

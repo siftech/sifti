@@ -1,10 +1,9 @@
-"""tools/gallery_site.py, the gallery as a static site: its pages say what
-the gallery's do, every link and picture it names is there, it refuses to
-build with pictures missing, and the README's pictures are ones it makes.
-(Taking the pictures needs a browser: tests/browser/test_gallery_shots.py.)"""
+"""sifti.gallery.site, a gallery as a static site: its pages say what the
+gallery's do, every link and picture it names is there, it refuses to build
+with pictures missing, and the README's pictures are ones it makes. (Taking
+the pictures needs a browser: tests/browser/test_gallery_shots.py.)"""
 
 import html
-import importlib.util
 import re
 import struct
 import zlib
@@ -16,16 +15,10 @@ pytest.importorskip("dash_mantine_components")
 pytest.importorskip("plotly")
 
 from sifti.gallery import catalog  # noqa: E402
-from sifti.gallery.catalog import CATALOG  # noqa: E402
+from sifti.gallery import site as gallery_site  # noqa: E402
+from sifti.gallery.catalog import CATALOG, SIFTI  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[1]
-_spec = importlib.util.spec_from_file_location(
-    "gallery_site",
-    REPO / "tools" / "gallery_site.py",
-)
-gallery_site = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gallery_site)
-
 LINK = re.compile(r'(?:href|src)="([^"]+)"')
 
 
@@ -51,7 +44,7 @@ def every_shot(tmp_path):
     """A picture for every one the site shows, each 600 x 200 pixels."""
     shots = tmp_path / "shots"
     shots.mkdir()
-    for name in gallery_site.missing_shots(shots):
+    for name in gallery_site.missing_shots(SIFTI, shots):
         (shots / name).write_bytes(png(600, 200))
     return shots
 
@@ -136,25 +129,25 @@ def test_the_site_refuses_to_build_with_pictures_missing_naming_them(
 
 
 def test_every_example_and_the_showcase_page_are_photographed():
-    wanted = gallery_site.missing_shots(Path("/nonexistent"))
+    wanted = gallery_site.missing_shots(SIFTI, Path("/nonexistent"))
     assert len(wanted) == len(set(wanted))  # each once, though pages share
     for entry in CATALOG:
         for name in entry.examples:
             for theme in gallery_site.THEMES:
                 assert gallery_site.shot_name(name, theme) in wanted
-    assert gallery_site.SHOWCASE in {entry.slug for entry in CATALOG}
+    assert SIFTI.showcase in {entry.slug for entry in CATALOG}
     for theme in gallery_site.THEMES:
-        assert gallery_site.page_shot_name(gallery_site.SHOWCASE, theme) in wanted
+        assert gallery_site.page_shot_name(SIFTI.showcase, theme) in wanted
         for entry in CATALOG:
             assert gallery_site.thumb_name(entry.examples[0], theme) in wanted
 
 
 def test_the_readmes_gallery_pictures_are_ones_the_site_publishes():
     readme = (REPO / "README.md").read_text(encoding="utf-8")
-    assert gallery_site.SITE_URL in readme
+    assert SIFTI.site_url in readme
     for theme in gallery_site.THEMES:
-        picture = gallery_site.page_shot_name(gallery_site.SHOWCASE, theme)
-        assert gallery_site.site_shot_url(picture) in readme, theme
+        picture = gallery_site.page_shot_name(SIFTI.showcase, theme)
+        assert gallery_site.site_shot_url(SIFTI, picture) in readme, theme
 
 
 def test_the_pages_workflow_builds_the_site_on_each_version_tag():

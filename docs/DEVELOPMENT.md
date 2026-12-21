@@ -109,7 +109,7 @@ clean tree makes them describe the same thing. Packages depending on sifti pin t
 GitHub Pages: each component's page as the gallery app has it (what it's
 for, its import, its examples' code, its props), with pictures of the
 examples in the light and dark themes in place of working ones.
-`tools/gallery_site.py` makes it in two steps: `shots` starts the gallery
+`sifti.gallery.site` makes it in two steps: `shots` starts the gallery
 (`python -m sifti.gallery`) on a free port and photographs each example's
 demo in headless Chromium, in each theme; `build` writes the pages from
 the gallery's catalog, so their text is the gallery's own.
@@ -118,7 +118,7 @@ the gallery's catalog, so their text is the gallery's own.
 poetry run poe docs           # write the pages from the pictures taken, and open them
 poetry run poe site           # the same, without opening them (seconds)
 poetry run poe site-render    # photograph every example first (a minute or two)
-poetry run python tools/gallery_site.py shots --only tally-pie --out site/shots
+poetry run python -m sifti.gallery.site shots --only tally-pie --out site/shots
 ```
 
 Photographing takes a while, though four photographers work at once
@@ -131,7 +131,7 @@ component looks. The gallery's own output goes to a log, shown only if
 something fails. Without `--placeholders`, as the Pages workflow builds
 it, `build` refuses to write the site with a picture missing, naming it. The site uses relative links only, so `site/index.html` opens from
 disk as it will on Pages. The README shows one component's whole page
-(`SHOWCASE` in the tool), linked from the deployed site; a test checks the
+(the gallery's `showcase`), linked from the deployed site; a test checks the
 README names a picture the site makes.
 
 Pushing a version tag runs `.github/workflows/pages.yml`, which runs `poe

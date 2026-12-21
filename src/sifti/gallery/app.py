@@ -1,9 +1,12 @@
-"""The gallery as an app: a bar (sifti's name, linking Home; a search box
-for components; the theme), the components down the side, by category, and
-the page the address names.
+"""A gallery as an app: a bar (the library's name, linking Home; a search
+box for components; the theme), the components down the side, by category,
+and the page the address names.
 
-    python -m sifti.gallery                 # http://localhost:8060
+    python -m sifti.gallery                 # sifti's, on http://localhost:8060
     python -m sifti.gallery --port 8070     # any server setting
+    python -m sifti.gallery --gallery mylib.gallery:GALLERY   # another's
+
+A library's own `python -m mylib.gallery` can be main("mylib.gallery:GALLERY").
 """
 
 from __future__ import annotations
@@ -15,7 +18,7 @@ import dash_mantine_components as dmc
 from dash import Input, Output, callback, dcc, html, no_update
 from pydantic_settings import SettingsConfigDict
 
-from sifti.gallery.catalog import CATALOG, example_callbacks, sections
+from sifti.gallery.core import Gallery, load_gallery
 from sifti.gallery.pages import page_for
 from sifti.mantine import ThemeChooser
 from sifti.notifications import NotificationCenter
@@ -25,13 +28,22 @@ from sifti.shell import AppBar, AppPage, SideNav
 LOCATION, CONTENT, SEARCH = "gallery-location", "gallery-content", "gallery-search"
 
 
+SIFTI_GALLERY = "sifti.gallery.catalog:SIFTI"
+
+
 class GallerySettings(ServerSettings):
-    """The gallery's server settings (SIFTI_GALLERY_PORT=..., or --port)."""
+    """The gallery's server settings (SIFTI_GALLERY_PORT=..., or --port).
+    gallery: which gallery to serve, as "module:NAME" (sifti's by default);
+    title: the page's title (the gallery's own unless given)."""
 
     model_config = SettingsConfigDict(env_prefix="sifti_gallery_")
 
-    title: str = "sifti gallery"
+    gallery: str = SIFTI_GALLERY
+    title: str = ""
     port: int = 8060
+    # Quiet: a gallery page makes dozens of requests (each example's
+    # callbacks), and uvicorn logs each at "info". --log-level info for them.
+    log_level: str = "warning"
 
 
 @lru_cache
@@ -39,11 +51,11 @@ def current_settings() -> GallerySettings:
     return GallerySettings()
 
 
-def search_box() -> Any:
+def search_box(gallery: Gallery) -> Any:
     """Every component, by name, to go to its page."""
     return dmc.Select(
         id=SEARCH,
-        data=[{"value": entry.href, "label": entry.name} for entry in CATALOG],
+        data=[{"value": entry.href, "label": entry.name} for entry in gallery.entries],
         placeholder="Search components",
         searchable=True,
         clearable=True,
@@ -52,13 +64,18 @@ def search_box() -> Any:
     )
 
 
-def layout() -> Any:
+def layout(gallery: Gallery) -> Any:
     """The frame: the bar, the side navigation, and the page, which follows
     the address (no reload: the links and the search change it)."""
-    bar = AppBar("sifti", left=[search_box()], right=[ThemeChooser()], href="/")
+    bar = AppBar(
+        gallery.name,
+        left=[search_box(gallery)],
+        right=[ThemeChooser()],
+        href="/",
+    )
     body = html.Div(
         [
-            SideNav(sections(), id="gallery-nav"),
+            SideNav(gallery.sections(), id="gallery-nav"),
             html.Main(
                 html.Div(id=CONTENT, style={"maxWidth": 1080}),
                 style={"flex": 1, "minWidth": 0, "overflowY": "auto", "padding": 24},
@@ -76,13 +93,13 @@ def layout() -> Any:
     )
 
 
-def register() -> None:
+def register(gallery: Gallery) -> None:
     """The gallery's callbacks: the page for the address, and the search
     box's choice as the address."""
 
     @callback(Output(CONTENT, "children"), Input(LOCATION, "pathname"))
     def show_page(path: str | None) -> Any:
-        return page_for(path)
+        return page_for(path, gallery)
 
     @callback(
         Output(LOCATION, "pathname"),
@@ -96,19 +113,49 @@ def register() -> None:
 
 
 def create_app():
-    """The gallery, made in each server process."""
+    """The gallery the settings name, made in each server process."""
     settings = current_settings()
-    register()
+    gallery = load_gallery(settings.gallery)
+    if not settings.title:
+        settings = settings.model_copy(update={"title": gallery.title})
+    register(gallery)
     server = create_server(settings=settings)
     mount_dash(
         server,
         settings=settings,
         pages=None,
-        layout=layout,
-        callbacks=example_callbacks(),  # examples' own: before any page loads
+        layout=lambda: layout(gallery),
+        # Examples' own callbacks: before any page loads.
+        callbacks=gallery.example_callbacks(),
     )
     return server
 
 
-def main() -> None:
-    run("sifti.gallery.app:create_app", settings=GallerySettings(_cli_parse_args=True))
+def chosen_settings(gallery: str | None = None) -> GallerySettings:
+    """The settings from the command line and the environment, serving
+    `gallery` ("module:NAME") unless they name another (--gallery,
+    SIFTI_GALLERY_GALLERY), else sifti's."""
+    settings = GallerySettings(_cli_parse_args=True)
+    if gallery is not None and "gallery" not in settings.model_fields_set:
+        settings = settings.model_copy(update={"gallery": gallery})
+    return settings
+
+
+def main(gallery: str | None = None) -> None:
+    """Serve a gallery (see chosen_settings): a library's own `python -m
+    mylib.gallery` is main("mylib.gallery:GALLERY"). Its settings reach the
+    server's processes through the environment (sifti.server.run)."""
+    settings = chosen_settings(gallery)
+    chosen = load_gallery(settings.gallery)  # a mistyped name fails here, plainly
+    print(running_message(settings, chosen), flush=True)
+    run("sifti.gallery.app:create_app", settings=settings)
+
+
+def running_message(settings: GallerySettings, gallery: Gallery) -> str:
+    """What the gallery says as it starts, in place of uvicorn's own lines
+    (quiet below "warning"): where it is, and how to hear more."""
+    title = settings.title or gallery.title
+    address = f"http://{settings.host}:{settings.port}"
+    if settings.log_level.lower() in ("info", "debug", "trace"):
+        return f"{title}: {address}"
+    return f"{title}: {address}  (Ctrl+C stops it; --log-level info logs each request)"

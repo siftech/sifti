@@ -5,7 +5,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "sifti"
-version = "0.42.2"
+version = "0.43.0"
 description = "SIFT interfaces: general Dash components, charts, themes, and translations."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -118,6 +118,12 @@ gallery = [
     "pillow>=10.0",  # attachment thumbnails (ChatInput(attach=True))
     "dash-ag-grid>=32.3",  # Grid (AG Grid 32.2+: row selection as an object)
 ]
+# A gallery's static site (python -m sifti.gallery.site): photographing it
+# needs Playwright, then `playwright install chromium`. Not in `all`: it's
+# for documenting a library, not for an app.
+gallery-site = [
+    "playwright>=1.40",
+]
 
 all = [
     "fastapi>=0.110",
@@ -162,11 +168,10 @@ playwright = ">=1.40"  # browser tests; then: playwright install chromium
 
 # One command for everything: poetry run poe check
 [tool.poe.tasks]
-# tools/gallery_site.py is checked with the code; the older tools predate it.
-format = "black src tests examples tools/gallery_site.py"  # rewrite formatting in place
-format-check = "black --check --diff src tests examples tools/gallery_site.py"
-lint = "ruff check src tests examples tools/gallery_site.py"
-lint-fix = "ruff check --fix src tests examples tools/gallery_site.py"
+format = "black src tests examples"  # rewrite formatting in place
+format-check = "black --check --diff src tests examples"
+lint = "ruff check src tests examples"
+lint-fix = "ruff check --fix src tests examples"
 # Across every core (pytest-xdist), each test wherever a worker is free; plain
 # `pytest` still runs in one process, for debugging.
 test = "pytest -n auto"
@@ -174,9 +179,9 @@ test-browser = "pytest -n auto tests/browser"  # needs `poe setup` once
 # The gallery site, in site/: `site` writes the pages from the pictures
 # already taken (seconds), `site-render` photographs everything first (a
 # minute or two; the Pages workflow runs it), `docs` writes and opens it.
-site = "python tools/gallery_site.py build --placeholders --out site"
-site-render = "python tools/gallery_site.py all --out site"
-docs = "python tools/gallery_site.py build --placeholders --open --out site"
+site = "python -m sifti.gallery.site build --placeholders --out site"
+site-render = "python -m sifti.gallery.site all --out site"
+docs = "python -m sifti.gallery.site build --placeholders --open --out site"
 lock-check = "poetry check --lock"  # poetry.lock matches pyproject.toml
 check = ["lock-check", "format-check", "lint", "test"]
 # Before a release: everything CI checks, and the site's pages built.

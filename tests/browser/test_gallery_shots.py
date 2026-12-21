@@ -2,21 +2,12 @@
 gallery started as people start it, one component's page opened in each
 theme, and its demo photographed."""
 
-import importlib.util
-from pathlib import Path
-
 import pytest
 
 pytest.importorskip("pydantic_settings")
 pytest.importorskip("uvicorn")
 
-REPO = Path(__file__).resolve().parents[2]
-_spec = importlib.util.spec_from_file_location(
-    "gallery_site",
-    REPO / "tools" / "gallery_site.py",
-)
-gallery_site = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(gallery_site)
+from sifti.gallery import site as gallery_site  # noqa: E402
 
 
 def test_a_components_demo_is_photographed_in_each_theme(browser, tmp_path):

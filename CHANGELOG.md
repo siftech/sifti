@@ -8,6 +8,36 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.43.0 (2026-12-21)
+
+### Added
+
+- Galleries for any library, not just sifti's: `sifti.gallery.Gallery`
+  holds what's library-specific (name and title, entries in categories,
+  the examples package, home-page text and links, docs, shared argument
+  descriptions, logos, site address and showcase), and the app, pages,
+  props tables, and static site take it. `python -m sifti.gallery
+  --gallery mylib.gallery:GALLERY` serves one (a library's own command is
+  `sifti.gallery.app.main("mylib.gallery:GALLERY")`), and
+  `gallery.undescribed()` names every argument no docstring describes, for
+  a library's own test. Guide: docs/GALLERY.md.
+- The static site's tool is part of sifti: `python -m sifti.gallery.site`
+  (shots, build, all; `--gallery` for another library's), with a new extra,
+  `sifti[gallery-site]` (Playwright), for taking the pictures.
+
+### Changed
+
+- sifti's gallery is `sifti.gallery.catalog.SIFTI`; `catalog`'s functions
+  (`entry_at`, `sections`, `example`, `example_callbacks`, `props`) still
+  answer for it, and the pages' functions take a gallery, sifti's by
+  default. `tools/gallery_site.py` is now `sifti.gallery.site`, its
+  functions taking the gallery (`build(..., gallery=)`, `shoot(...,
+  gallery=)`, `missing_shots(gallery, shots)`, `site_shot_url(gallery,
+  name)`). The gallery app's `title` setting defaults to the gallery's.
+- The gallery app is quiet: it logs warnings only (uvicorn logged every
+  request, dozens a page), and says its own address as it starts;
+  `--log-level info` brings the requests back.
+
 ## 0.42.2 (2026-12-21)
 
 ### Added

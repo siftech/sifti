@@ -1,7 +1,7 @@
 # The gallery as a static site on GitHub Pages (https://siftech.github.io/sifti/):
 # on each version tag, the gallery is started and photographed in the light
 # and dark themes, the pages are written from its catalog
-# (tools/gallery_site.py, `poe site-render`), and the site is deployed. Built from
+# (sifti.gallery.site, `poe site-render`), and the site is deployed. Built from
 # the tag, so the site shows the release on PyPI. Run it by hand from the
 # Actions tab to rebuild the site from any branch or tag.
 #

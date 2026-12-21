@@ -42,6 +42,10 @@ pip install "sifti[gallery]"
 python -m sifti.gallery       # http://localhost:8060
 ```
 
+A library built on sifti can have a gallery of its own, app and site, from
+a list of its components and an example file per example: see
+[galleries](https://github.com/siftech/sifti/blob/main/docs/GALLERY.md).
+
 Start with [getting started](https://github.com/siftech/sifti/blob/main/docs/GETTING-STARTED.md):
 five small apps, from a single page to an API beside pages, and what an
 app you already have needs to use sifti's components (`check_app` says).

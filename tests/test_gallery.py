@@ -167,10 +167,11 @@ def test_the_gallery_is_ready_for_sifti(monkeypatch):
 
     from sifti.check import check_app
     from sifti.gallery import app as gallery
+    from sifti.gallery.catalog import SIFTI
     from sifti.server import provided
     from test_check import FakeDash, set_up
 
-    checked = set_up(FakeDash(provided(dmc, gallery.layout)))
+    checked = set_up(FakeDash(provided(dmc, lambda: gallery.layout(SIFTI))))
     assert [str(problem) for problem in check_app(checked)] == []
 
 
@@ -186,10 +187,6 @@ def test_examples_with_callbacks_bring_their_own_sets_for_the_gallery():
 def test_every_argument_of_every_component_is_described():
     """A component gaining an argument describes it ("name: what it is", in
     its docstring's Arguments), or the gallery's props table has a hole."""
-    undescribed = [
-        f"{entry.target}.{prop.name}"
-        for entry in CATALOG
-        for prop in catalog.props(entry)
-        if not prop.description
-    ]
-    assert undescribed == []
+    from sifti.gallery.catalog import SIFTI
+
+    assert SIFTI.undescribed() == []

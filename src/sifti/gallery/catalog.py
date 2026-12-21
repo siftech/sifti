@@ -1,19 +1,27 @@
-"""What the gallery shows: each component's entry (its name, where it's
-from, what it's for, its examples), in categories, the side navigation's
+"""sifti's own gallery: each component's entry (its name, where it's from,
+what it's for, its examples), in categories, the side navigation's
 sections. Adding a component is an entry here and an example file or two in
-examples/; its page, link, search entry, and props table follow.
+examples/; its page, link, search entry, props table, and pictures follow.
+
+The gallery itself (Gallery, Entry, how examples and props are read) is
+sifti.gallery.core, for any library's gallery; this is sifti's.
 """
 
 from __future__ import annotations
 
-import ast
-import importlib
-import inspect
-import re
-from collections.abc import Callable
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from sifti.gallery.core import (  # noqa: F401  (sifti's gallery's names, as before)
+    SHARED,
+    Entry,
+    Example,
+    Gallery,
+    Prop,
+    _described,
+    _without_docstring,
+)
+from sifti.gallery.core import props as _props
 
 # The side navigation's sections, in order.
 CATEGORIES = (
@@ -31,37 +39,6 @@ CATEGORIES = (
 )
 
 DOCS = "https://github.com/siftech/sifti/blob/main/docs/"  # the guides
-
-
-@dataclass(frozen=True)
-class Entry:
-    """One component's page: slug (its address, /components/<slug>), name
-    (as imported), category (one of CATEGORIES), summary (a sentence),
-    target ("module.Name": what's imported, and whose signature the props
-    table reads), examples (files in examples/, in order), and guide (a
-    page of docs/, with any #section)."""
-
-    slug: str
-    name: str
-    category: str
-    summary: str
-    target: str
-    examples: tuple[str, ...]
-    guide: str | None = None
-
-    @property
-    def href(self) -> str:
-        return f"/components/{self.slug}"
-
-    @property
-    def module(self) -> str:
-        return self.target.rpartition(".")[0]
-
-    def component(self) -> Callable[..., Any]:
-        """What the entry documents, imported."""
-        module, _, name = self.target.rpartition(".")
-        return getattr(importlib.import_module(module), name)
-
 
 CATALOG = (
     Entry(
@@ -457,278 +434,64 @@ CATALOG = (
 )
 
 
+# The repository's logos, for the static site: there in a checkout of the
+# repository, where the site is built (not in an installed sifti).
+_ASSETS = Path(__file__).resolve().parents[3] / "docs" / "assets"
+
+SIFTI = Gallery(
+    ref="sifti.gallery.catalog:SIFTI",
+    name="sifti",
+    title="sifti gallery",
+    entries=CATALOG,
+    categories=CATEGORIES,
+    examples="sifti.gallery.examples",
+    intro=(
+        "SIFT's interface kit for Dash: components, charts, themes, and a "
+        "server. Each page here shows a component working, the code that drew "
+        "it, and what it takes."
+    ),
+    links=(
+        ("Getting started", f"{DOCS}GETTING-STARTED.md"),
+        ("Guides", DOCS.replace("/blob/", "/tree/")),
+        ("GitHub", "https://github.com/siftech/sifti"),
+        ("PyPI", "https://pypi.org/project/sifti/"),
+    ),
+    docs=DOCS,
+    logos={
+        "light": _ASSETS / "sifti-logo-light.svg",
+        "dark": _ASSETS / "sifti-logo-dark.svg",
+        "mark": _ASSETS / "sifti-mark.svg",
+    },
+    site_url="https://siftech.github.io/sifti/",
+    showcase="effect-plane",
+    run='pip install "sifti[gallery]", then python -m sifti.gallery',
+    license="Apache-2.0, Smart Information Flow Technologies, LLC.",
+)
+
+
+# sifti's gallery's own, by the names it had before galleries were general.
+
+
 def entry_at(path: str) -> Entry | None:
     """The entry whose page is at `path` (/components/<slug>), else None."""
-    return next((entry for entry in CATALOG if entry.href == path.rstrip("/")), None)
+    return SIFTI.entry_at(path)
 
 
 def sections() -> list[tuple[str, list[dict[str, str]]]]:
     """The side navigation's sections: each category's entries, by name."""
-    return [
-        (
-            category,
-            [
-                {"label": entry.name, "href": entry.href}
-                for entry in sorted(CATALOG, key=lambda entry: entry.name)
-                if entry.category == category
-            ],
-        )
-        for category in CATEGORIES
-    ]
-
-
-# ---------------------------------------------------------------- examples
-
-
-@dataclass(frozen=True)
-class Example:
-    """An example file: its caption (its docstring), its code (the file
-    without the docstring), and what it draws (example())."""
-
-    name: str
-    caption: str
-    code: str
-    draw: Callable[[], Any]
-    callbacks: Any = None  # its own set (sifti.callbacks.Callbacks), if any
+    return SIFTI.sections()
 
 
 def example(name: str) -> Example:
     """The example in examples/<name>.py."""
-    module = importlib.import_module(f"sifti.gallery.examples.{name}")
-    source = Path(inspect.getfile(module)).read_text(encoding="utf-8")
-    return Example(
-        name=name,
-        caption=" ".join((module.__doc__ or "").split()),
-        code=_without_docstring(source),
-        draw=module.example,
-        callbacks=getattr(module, "callbacks", None),
-    )
+    return SIFTI.example(name)
 
 
 def example_callbacks() -> list[Any]:
-    """Every example's own callback set, loading every example: the gallery
-    installs them all as it starts, since the page changes without
-    reloading, and a callback must be known before the page is."""
-    found = []
-    for name in sorted({name for entry in CATALOG for name in entry.examples}):
-        sets = example(name).callbacks
-        if sets is not None and sets not in found:
-            found.append(sets)
-    return found
-
-
-def _without_docstring(source: str) -> str:
-    """A module's source without its docstring (shown as the caption), and
-    the blank lines after it."""
-    body = ast.parse(source).body
-    first = body[0] if body else None
-    if (
-        isinstance(first, ast.Expr)
-        and isinstance(first.value, ast.Constant)
-        and isinstance(first.value.value, str)
-    ):
-        lines = source.splitlines()[first.end_lineno :]
-        return "\n".join(lines).strip("\n") + "\n"
-    return source
-
-
-# ------------------------------------------------------------------- props
-
-
-@dataclass(frozen=True)
-class Prop:
-    """One of a component's arguments, for its props table."""
-
-    name: str
-    annotation: str
-    default: str
-    description: str
+    """Every example's own callback set (see Gallery.example_callbacks)."""
+    return SIFTI.example_callbacks()
 
 
 def props(entry: Entry) -> list[Prop]:
-    """The component's arguments, from its signature, each with what its
-    docstring says of it (sifti's docstrings say "name: what it is", or
-    "name, other: what they are"; "" when it says nothing)."""
-    component = entry.component()
-    docstring = " ".join((inspect.getdoc(component) or "").split())
-    found = []
-    for parameter in inspect.signature(component).parameters.values():
-        name = parameter.name
-        if parameter.kind is parameter.VAR_KEYWORD:
-            name = f"**{name}"
-        elif parameter.kind is parameter.VAR_POSITIONAL:
-            name = f"*{name}"
-        annotation = parameter.annotation
-        found.append(
-            Prop(
-                name=name,
-                annotation=(
-                    ""
-                    if annotation is parameter.empty
-                    else (
-                        annotation
-                        if isinstance(annotation, str)
-                        else inspect.formatannotation(annotation)
-                    )
-                ),
-                default=(
-                    "required"
-                    if parameter.default is parameter.empty
-                    and parameter.kind
-                    in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY)
-                    else (
-                        ""
-                        if parameter.default is parameter.empty
-                        else repr(parameter.default)
-                    )
-                ),
-                description=(
-                    _described(parameter.name, docstring)
-                    or SHARED.get(parameter.name, "")
-                ),
-            ),
-        )
-    return found
-
-
-# What arguments sifti's charts share mean, for those a component's own
-# docstring doesn't describe (its own description always comes first). From
-# the chart contract (docs/CHARTS.md) and sifti.style.
-SHARED = {
-    "data": "the rows to draw (a DataFrame)",
-    "x": "the column along the x axis",
-    "y": "the column along the y axis",
-    "color": "the column whose values make the series, one color each",
-    "colors": (
-        "the series' or categories' colors, by name (concept colors, say); "
-        "by default, the theme's"
-    ),
-    "x_title": "the x axis's title (hidden unless given)",
-    "y_title": "the y axis's title (hidden unless given)",
-    "legend_title": "the legend's title (none unless given)",
-    "size_title": "the title of the size's legend",
-    "color_title": "the title of the color scale",
-    "height_title": "the title of the height's scale",
-    "show_legend": "whether the legend shows",
-    "max_label_chars": (
-        "shortens the drawn category labels to this many characters; hover "
-        "and click data keep the full names"
-    ),
-    "bold_labels": "the category labels in bold",
-    "label_size": "the labels' font size, in pixels",
-    "labels": "labels to show instead of the category names, by category",
-    "plotly_options": "passed straight to Plotly, for anything not covered here",
-    "top": "only this many categories, the largest (the rest folded together)",
-    "percent": "values shown as percentages",
-    "value_range": "the value axis's range, (low, high); by default, fitted",
-    "pole_labels": "names for the value scale's two ends (negative, positive)",
-    "significance": (
-        '"zero", "rest", or "baseline" (with baseline=): the test marking a '
-        "category as significantly different; or the caller's own p-values. "
-        "None: no test"
-    ),
-    "baseline": 'the category significance="baseline" compares against',
-    "test": "the statistical test significance= runs",
-    "stars_by": (
-        '"q" (corrected for testing many categories) or "p": which sets the '
-        "significance glyph's dots"
-    ),
-    "significance_display": (
-        '"plot" (glyphs beside the bars) or "labels" (in the category labels)'
-    ),
-    "show_direction": "significance glyphs point up or down with the effect",
-    "show_untested": (
-        "a muted placeholder for categories not tested, never a blank that "
-        "reads as not significant"
-    ),
-    "marks": "marks drawn on categories (significance glyphs, or your own)",
-    "findings": "Findings to record (for a FindingsList), from the tests",
-    "interactive": "whether the chart takes hover and clicks, or is a picture",
-    "click_payload": (
-        "the app's own data per category, handed back with a click "
-        "(click_payload(click_data))"
-    ),
-    "side_payload": "the app's own data per side, handed back with a click",
-    "sign_payloads": "the app's own data per sign, handed back with a click",
-    "side_colors": "the two sides' colors (negative, positive)",
-    "side_labels": "the two sides' names (negative, positive)",
-    "base_height": "the chart's height before its rows, in pixels",
-    "row_height": "each row's height, in pixels",
-    "bar_height": "each bar's height, in pixels",
-    "height_per_bar": "each bar's share of the height, in pixels",
-    "time": "the column of timestamps",
-    "time_range": "the dates shown, (start, end); by default, the data's",
-    "show_dates": "the date axis's labels",
-    "select_time": "a drag selects a time range, for a callback",
-    "select_direction": "which way a drag selects",
-    "note_undated": "a note counting the rows without a date",
-    "inner_title": "a title inside the plot's top corner",
-    "inner_title_color": "the inner title's color",
-    "theme": "the theme to draw in (default: the page's current one)",
-    "id": "the component's id",
-    "className": "more CSS classes",
-    "h": 'the height (pixels, or CSS: "50vh")',
-    "w": 'the width (pixels, or CSS: "100%")',
-    "bg": "the background color",
-    "display": "CSS display",
-    "hidden": "hidden, but kept in the layout (for callbacks to show)",
-    **{
-        name: f'Mantine\'s {kind}{side}: a size ("xs" to "xl") or pixels'
-        for prefix, kind in (("m", "margin"), ("p", "padding"))
-        for name, side in (
-            (prefix, ""),
-            (f"{prefix}x", ", left and right"),
-            (f"{prefix}y", ", top and bottom"),
-            (f"{prefix}t", ", top"),
-            (f"{prefix}b", ", bottom"),
-            (f"{prefix}l", ", left"),
-            (f"{prefix}r", ", right"),
-            (f"{prefix}s", ", at the start (left, in left-to-right text)"),
-            (f"{prefix}e", ", at the end (right, in left-to-right text)"),
-        )
-    },
-    "options": "more keyword arguments, passed on to what draws it",
-    "props": "more props, for the underlying Dash component",
-    "panel_options": "the Panel's (title, description, h, papered, ...)",
-    "style": (
-        "sifti's style options: h, w (the size), c (a color, or colors by "
-        "name), title, theme, margin, graph (a WebGraph's options), opacity"
-    ),
-}
-
-
-# Where an argument's description can start: the docstring's start, after a
-# sentence or clause ("Arguments: x: ...; y: ...", even one closing a
-# parenthesis), a bullet ("* x: ..."), or an opening parenthesis.
-_STARTS = r"(?:^|[.;:] |\.\) |\* |\()"
-# How one description names several arguments: "x, y:", "x / y:", "x and y:".
-_JOINED = r"(?:, | / | and )"
-
-
-def _described(name: str, docstring: str) -> str:
-    """What `docstring` says of the argument `name`, in the ways sifti's
-    docstrings say it: "name: what it is" (or "name, other: what they
-    are"), up to its semicolon or the end of its sentence; "`name`, what it
-    is", up to the clause's end; or "`name` is what it is".
-
-    Each counts only where a description can start (_STARTS). Elsewhere the
-    same shape is prose about something else: "Click data: [x, color]"
-    describes a click, not `data`; "{name: ...}" sketches a mapping;
-    "sifti.theme:" names a module; "with `data`, the column ..." describes
-    another argument."""
-    names = rf"(?:\w+{_JOINED})*{re.escape(name)}(?:{_JOINED}\w+)*"
-    found = re.search(rf"{_STARTS}(?:{names}): (.+?)(?:;|\. |\.$|$)", docstring)
-    if found is None:
-        found = re.search(
-            # Also after "then" or "and", listing ("then `left`, the app's
-            # pieces; then `right`, ..."), never after "with" or "at".
-            rf"(?:{_STARTS}|then |and )`{re.escape(name)}`, "
-            rf"(.+?)(?:;|\)| \(|, |\. |\.$|$)",
-            docstring,
-        )
-    if found is None:  # "`name` is what it is."
-        found = re.search(
-            rf"{_STARTS}`{re.escape(name)}` (?:is|are) (.+?)(?:;|\. |\.$|$)",
-            docstring,
-        )
-    return found.group(1).strip() if found else ""
+    """The component's arguments, described (see sifti.gallery.core.props)."""
+    return _props(entry, SHARED)

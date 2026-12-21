@@ -115,8 +115,15 @@ def test_each_example_is_pictured_in_both_themes_at_its_on_screen_size(
             page,
         )
         assert found, theme
-        # Taken at twice the pixels, shown at the size it was on screen.
+        # Taken at twice the pixels, shown at the size it was on screen, its
+        # size given so the page is laid out before the picture arrives.
         assert f'width="{600 // gallery_site.SCALE}"' in found.group(0)
+        assert f'height="{200 // gallery_site.SCALE}"' in found.group(0)
+    home = (index.parent / "index.html").read_text(encoding="utf-8")
+    card = gallery_site.thumb_name("tally_pie_basic", "light")
+    # The home page's cards use the small pictures, shown at their own size.
+    assert f'src="shots/{card}"' in home
+    assert gallery_site.shot_name("tally_pie_basic", "light") not in home
 
 
 def test_the_site_refuses_to_build_with_pictures_missing_naming_them(
@@ -138,6 +145,8 @@ def test_every_example_and_the_showcase_page_are_photographed():
     assert gallery_site.SHOWCASE in {entry.slug for entry in CATALOG}
     for theme in gallery_site.THEMES:
         assert gallery_site.page_shot_name(gallery_site.SHOWCASE, theme) in wanted
+        for entry in CATALOG:
+            assert gallery_site.thumb_name(entry.examples[0], theme) in wanted
 
 
 def test_the_readmes_gallery_pictures_are_ones_the_site_publishes():
@@ -153,5 +162,5 @@ def test_the_pages_workflow_builds_the_site_on_each_version_tag():
         encoding="utf-8",
     )
     assert re.search(r"tags:\s*\[\s*\"v\*\"\s*\]", workflow)
-    assert "poetry run poe site" in workflow
-    assert "path: site" in workflow  # what `poe site` writes
+    assert "poetry run poe site-render" in workflow  # every picture taken
+    assert "path: site" in workflow  # where `poe site-render` writes

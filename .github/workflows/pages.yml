@@ -1,7 +1,7 @@
 # The gallery as a static site on GitHub Pages (https://siftech.github.io/sifti/):
 # on each version tag, the gallery is started and photographed in the light
 # and dark themes, the pages are written from its catalog
-# (tools/gallery_site.py, `poe site`), and the site is deployed. Built from
+# (tools/gallery_site.py, `poe site-render`), and the site is deployed. Built from
 # the tag, so the site shows the release on PyPI. Run it by hand from the
 # Actions tab to rebuild the site from any branch or tag.
 #
@@ -34,7 +34,7 @@ jobs:
       - run: pip install "poetry>=2.2"
       - run: poetry install --all-extras
       - run: poetry run playwright install --with-deps chromium
-      - run: poetry run poe site
+      - run: poetry run poe site-render
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

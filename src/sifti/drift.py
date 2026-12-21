@@ -69,7 +69,12 @@ import pandas as pd
 
 from .colors import ConceptColors, assign_concept_colors, current_concept_colors
 from .i18n import tr
-from .style import StyleKwargs, apply_style, extend_automatic_margin
+from .style import (
+    StyleKwargs,
+    apply_style,
+    extend_automatic_margin,
+    with_legend_space,
+)
 from .theme import current_theme, mix, with_alpha
 
 Measure = Literal["proportion", "count"]
@@ -630,6 +635,7 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
         _ribbon(figure, dates, shape, page, measure, counted, top_label, bottom_label)
     _gaps(figure, geometry, theme)
     _strip(figure, geometry, theme, counted)
+    _borders(figure, theme)
     _labels(figure, geometry, theme)
     _events(figure, events, theme)
     figure.update_yaxes(
@@ -654,13 +660,11 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
         col=1,
     )
     figure.update_xaxes(showgrid=False, row=1, col=1)
-    figure.update_layout(
-        showlegend=bool(geometry.ribbons),
-        legend={"orientation": "h", "y": -0.12, "x": 0, "xanchor": "left"},
-        hovermode="closest",
-    )
-    room = extend_automatic_margin(style, r=170, b=40 if geometry.ribbons else 0)
-    return apply_style(figure, room)
+    # The legend (each ribbon's key and label) sits above the plot, where the
+    # template puts every chart's: below, it ran into the strip's dates.
+    figure.update_layout(showlegend=bool(geometry.ribbons), hovermode="closest")
+    room = extend_automatic_margin(style, r=170)
+    return apply_style(figure, with_legend_space(room, bool(geometry.ribbons)))
 
 
 def _ribbon_colors(
@@ -941,6 +945,23 @@ def _strip(figure: Any, geometry: DriftGeometry, theme: Any, counted: str) -> No
             "<extra></extra>",
             showlegend=False,
         ),
+        row=2,
+        col=1,
+    )
+
+
+def _borders(figure: Any, theme: Any) -> None:
+    """Lines in the page's text color (near black, or near white on a dark
+    page) along the ceiling and the floor, setting the drift apart from the
+    legend above and the collection strip below; and along the strip's
+    foot, setting its bars apart from the dates."""
+    line = {"color": theme.app.text, "width": 1}
+    for edge in (1, -1):  # the ceiling and the floor
+        figure.add_hline(y=edge, line=line, layer="above", row=1, col=1)
+    figure.update_xaxes(
+        showline=True,
+        linecolor=theme.app.text,
+        linewidth=1,
         row=2,
         col=1,
     )

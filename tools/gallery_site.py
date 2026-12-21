@@ -5,7 +5,12 @@ the gallery app shows.
 
     python tools/gallery_site.py shots --out site/shots   # photograph the gallery
     python tools/gallery_site.py build --out site         # write the pages
-    python tools/gallery_site.py all --out site           # both (poe site)
+    python tools/gallery_site.py all --out site           # both (poe site-render)
+
+`poe site` writes the pages from whatever pictures site/shots/ holds
+(placeholders for the rest), in seconds; `poe docs` does that and opens
+it; `poe site-render` photographs everything first, as the Pages workflow
+does, which takes a minute or two.
 
 `shots` starts the gallery (python -m sifti.gallery) on a free port, opens
 each component's page in headless Chromium in each theme, and photographs
@@ -16,8 +21,9 @@ static site adds; working examples stay the gallery's (the site says how
 to run it).
 
 The site uses relative links only, so it works under GitHub Pages' /sifti/
-and opened from disk alike. `.github/workflows/pages.yml` runs `all` on
-each version tag, so the site shows the release on PyPI.
+and opened from disk alike. `.github/workflows/pages.yml` runs `all`
+(`poe site-render`) on each version tag, so the site shows the release on
+PyPI.
 """
 
 from __future__ import annotations
@@ -28,8 +34,10 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
+import webbrowser
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -57,6 +65,11 @@ def shot_name(example_name: str, theme: str) -> str:
     return f"{example_name}-{theme}.png"
 
 
+def thumb_name(example_name: str, theme: str) -> str:
+    """An example's demo, pictured small for the home page's card."""
+    return f"{example_name}-{theme}-card.png"
+
+
 def page_shot_name(slug: str, theme: str) -> str:
     """A component's whole page in the gallery, pictured in `theme`."""
     return f"page-{slug}-{theme}.png"
@@ -79,36 +92,64 @@ def _free_port() -> int:
 @contextmanager
 def running_gallery(timeout: float = 90.0) -> Iterator[str]:
     """The gallery app, started as people start it (python -m sifti.gallery)
-    on a free port, until the block ends; yields its address."""
+    on a free port, until the block ends; yields its address. What the
+    gallery prints (Dash's and uvicorn's lines, one per request) goes to a
+    log, shown, its last lines, only if something in the block fails."""
     port = _free_port()
     address = f"http://localhost:{port}"
-    process = subprocess.Popen(
-        [sys.executable, "-m", "sifti.gallery", "--port", str(port)],
-        cwd=REPO,
-    )
-    try:
-        deadline = time.monotonic() + timeout
-        while True:
-            if process.poll() is not None:
-                raise RuntimeError(
-                    f"the gallery stopped as it started (exit {process.returncode})",
-                )
+    with tempfile.TemporaryDirectory(prefix="sifti-gallery-") as folder:
+        log_path = Path(folder) / "gallery.log"
+        with log_path.open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(
+                [sys.executable, "-m", "sifti.gallery", "--port", str(port)],
+                cwd=REPO,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
             try:
-                with urllib.request.urlopen(address, timeout=2):
-                    break
-            except OSError:  # not listening yet
-                if time.monotonic() > deadline:
-                    raise RuntimeError(
-                        f"the gallery didn't answer at {address} in {timeout:.0f} s",
-                    ) from None
-                time.sleep(0.5)
-        yield address
-    finally:
-        process.terminate()
+                _wait_for(process, address, timeout)
+                yield address
+            except BaseException:
+                _show_tail(log_path)
+                raise
+            finally:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+
+
+def _wait_for(process: subprocess.Popen, address: str, timeout: float) -> None:
+    """Until the gallery answers at `address`."""
+    deadline = time.monotonic() + timeout
+    while True:
+        if process.poll() is not None:
+            raise RuntimeError(
+                f"the gallery stopped as it started (exit {process.returncode})",
+            )
         try:
-            process.wait(timeout=10)
-        except subprocess.TimeoutExpired:
-            process.kill()
+            with urllib.request.urlopen(address, timeout=2):
+                return
+        except OSError:  # not listening yet
+            if time.monotonic() > deadline:
+                raise RuntimeError(
+                    f"the gallery didn't answer at {address} in {timeout:.0f} s",
+                ) from None
+            time.sleep(0.5)
+
+
+def _show_tail(log_path: Path, lines: int = 40) -> None:
+    """The end of the gallery's log, after a failure, to say why."""
+    try:
+        tail = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return
+    if tail:
+        print(
+            f"--- the gallery's last {min(lines, len(tail))} lines ---", file=sys.stderr
+        )
+        print("\n".join(tail[-lines:]), file=sys.stderr)
 
 
 # Run in the page: true once a demo has drawn. Dash marks components still
@@ -116,26 +157,32 @@ def running_gallery(timeout: float = 90.0) -> Iterator[str]:
 # drawn once its .main-svg exists (Plotly loads after the page). Graphs are
 # found by Dash's class and by Plotly's, so a renamed one doesn't let a
 # blank chart through.
-_DRAWN = """(demo) => {
+_DRAWN = """(demos) => {
     if (document.querySelector('[data-dash-is-loading="true"]')) return false;
-    const graphs = demo.querySelectorAll('.dash-graph, .js-plotly-plot');
-    return [...graphs].every((graph) => graph.querySelector('.main-svg'));
+    return demos.every((demo) => {
+        const graphs = demo.querySelectorAll('.dash-graph, .js-plotly-plot');
+        return [...graphs].every((graph) => graph.querySelector('.main-svg'));
+    });
 }"""
 
 
-def _settle(page, selector: str, timeout_ms: int = 30_000) -> None:
-    """Wait until the element at `selector` has drawn and stopped changing
-    size (charts animate in, grids lay out their rows)."""
-    demo = page.wait_for_selector(selector, timeout=timeout_ms)
+def _settle(page, selectors: list[str], timeout_ms: int = 30_000) -> None:
+    """Wait until every demo on the page has drawn and stopped changing size
+    (charts animate in, grids lay out their rows). The page's demos are
+    watched together, and the network once a page, not once a demo: half
+    the time it took demo by demo, for the same pictures."""
+    demos = [
+        page.wait_for_selector(selector, timeout=timeout_ms) for selector in selectors
+    ]
     page.wait_for_load_state("networkidle", timeout=timeout_ms)
-    page.wait_for_function(_DRAWN, arg=demo, timeout=timeout_ms)
+    page.wait_for_function(_DRAWN, arg=demos, timeout=timeout_ms)
     previous = None
-    for _ in range(20):  # at most about 6 s
-        box = demo.bounding_box()
-        if box is not None and box == previous:
+    for _ in range(30):  # at most about 6 s
+        boxes = [demo.bounding_box() for demo in demos]
+        if None not in boxes and boxes == previous:
             return
-        previous = box
-        page.wait_for_timeout(300)
+        previous = boxes
+        page.wait_for_timeout(200)
 
 
 def shoot(
@@ -194,8 +241,7 @@ def _photograph(
             page = context.new_page()
             for entry in entries:
                 page.goto(f"{base}{entry.href}")
-                for name in entry.examples:
-                    _settle(page, f"#gallery-demo-{name}")
+                _settle(page, [f"#gallery-demo-{name}" for name in entry.examples])
                 if entry.slug == SHOWCASE:
                     # The whole page first, as it opens: photographing an
                     # element scrolls the gallery's pane to it.
@@ -203,12 +249,19 @@ def _photograph(
                     page.screenshot(path=str(target), animations="disabled")
                     written.append(target)
                 for name in entry.examples:
+                    demo = page.locator(f"#gallery-demo-{name}")
                     target = out / shot_name(name, theme)
-                    page.locator(f"#gallery-demo-{name}").screenshot(
-                        path=str(target),
-                        animations="disabled",
-                    )
+                    demo.screenshot(path=str(target), animations="disabled")
                     written.append(target)
+                # The home page's card: the first example at one pixel per
+                # CSS pixel, a quarter of the full picture's pixels.
+                target = out / thumb_name(entry.examples[0], theme)
+                page.locator(f"#gallery-demo-{entry.examples[0]}").screenshot(
+                    path=str(target),
+                    animations="disabled",
+                    scale="css",
+                )
+                written.append(target)
                 print(f"{theme}: {entry.name}", flush=True)
         finally:
             context.close()
@@ -323,6 +376,30 @@ footer { margin-top: 48px; font-size: 13px; color: var(--muted); }
 
 # Chooses the theme before the page draws (no flash): the reader's own
 # choice, kept in the browser, else their system's. The button switches it.
+# Keeps the side navigation where the reader left it: each page is a page of
+# its own, so it would open at its top. Its scroll is kept for the tab
+# (sessionStorage), and the page's own link is brought into view if it isn't.
+NAV_SCRIPT = """\
+(function () {
+  var nav = document.querySelector("nav"), key = "sifti-site-nav";
+  if (!nav) return;
+  try {
+    var kept = sessionStorage.getItem(key);
+    if (kept !== null) nav.scrollTop = Number(kept);
+  } catch (problem) {}
+  var here = nav.querySelector('[aria-current="page"]');
+  if (here) {
+    var link = here.getBoundingClientRect(), frame = nav.getBoundingClientRect();
+    if (link.top < frame.top || link.bottom > frame.bottom) {
+      here.scrollIntoView({block: "center"});
+    }
+  }
+  addEventListener("pagehide", function () {
+    try { sessionStorage.setItem(key, String(nav.scrollTop)); } catch (problem) {}
+  });
+})();
+"""
+
 THEME_SCRIPT = """\
 (function () {
   var key = "sifti-site-theme", root = document.documentElement, stored = null;
@@ -346,29 +423,43 @@ def _escape(text: str) -> str:
     return html.escape(text, quote=True)
 
 
-def _pictures(name: str, prefix: str, shots: Path | None, alt: str) -> str:
+def _pictures(
+    name: str,
+    prefix: str,
+    shots: Path | None,
+    alt: str,
+    *,
+    card: bool = False,
+) -> str:
     """An example's picture in both themes (the page's theme shows one), or
-    a placeholder where none was taken."""
+    a placeholder where none was taken. card: the small one, for the home
+    page. Each picture carries its size, so the page is laid out before
+    the pictures arrive, and they load as they scroll into view."""
+    naming, scale = (thumb_name, 1) if card else (shot_name, SCALE)
     if shots is None or not all(
-        (shots / shot_name(name, theme)).exists() for theme in THEMES
+        (shots / naming(name, theme)).exists() for theme in THEMES
     ):
         return (
-            '<div class="missing">No picture yet: run the gallery to see this '
-            "one.</div>"
+            '<div class="missing">No picture yet (<code>poe site-render</code> '
+            "takes them).</div>"
         )
-    return "".join(
-        f'<img class="shot-{theme}" src="{prefix}shots/{shot_name(name, theme)}" '
-        f'alt="{_escape(alt)}" loading="lazy" '
-        f'width="{_width(shots / shot_name(name, theme))}">'
-        for theme in THEMES
-    )
+    pictures = []
+    for theme in THEMES:
+        width, height = _size(shots / naming(name, theme), scale)
+        pictures.append(
+            f'<img class="shot-{theme}" src="{prefix}shots/{naming(name, theme)}" '
+            f'alt="{_escape(alt)}" width="{width}" height="{height}" '
+            'loading="lazy" decoding="async">',
+        )
+    return "".join(pictures)
 
 
-def _width(picture: Path) -> int:
-    """A PNG's width in CSS pixels (its pixels over SCALE), read from its
-    header, so the page shows it at the size it was on screen."""
-    header = picture.read_bytes()[16:20]
-    return max(1, int.from_bytes(header, "big") // SCALE)
+def _size(picture: Path, scale: int = SCALE) -> tuple[int, int]:
+    """A PNG's size in CSS pixels (its pixels over the scale it was taken
+    at), read from its header, so the page shows it as it was on screen."""
+    header = picture.read_bytes()[16:24]
+    width, height = int.from_bytes(header[:4], "big"), int.from_bytes(header[4:], "big")
+    return max(1, width // scale), max(1, height // scale)
 
 
 def _frame(title: str, body: str, *, prefix: str, current: str | None) -> str:
@@ -411,6 +502,7 @@ def _frame(title: str, body: str, *, prefix: str, current: str | None) -> str:
 </header>
 <div class="frame">
 <nav>{''.join(nav)}</nav>
+<script>{NAV_SCRIPT}</script>
 <main>
 {body}
 <footer>{_footer()}</footer>
@@ -448,7 +540,7 @@ def home_page(shots: Path | None) -> str:
     for category in CATEGORIES:
         cards = []
         for entry in (entry for entry in CATALOG if entry.category == category):
-            thumb = _pictures(entry.examples[0], "", shots, entry.name)
+            thumb = _pictures(entry.examples[0], "", shots, entry.name, card=True)
             cards.append(
                 f'<a class="card" href="components/{entry.slug}.html">'
                 f'<div class="thumb">{thumb}</div>'
@@ -517,7 +609,11 @@ def missing_shots(shots: Path) -> list[str]:
         for entry in CATALOG
         for name in entry.examples
         for theme in THEMES
-    ] + [page_shot_name(SHOWCASE, theme) for theme in THEMES]
+    ]
+    wanted += [
+        thumb_name(entry.examples[0], theme) for entry in CATALOG for theme in THEMES
+    ]
+    wanted += [page_shot_name(SHOWCASE, theme) for theme in THEMES]
     # Each once: an example can be on more than one page.
     return [name for name in dict.fromkeys(wanted) if not (shots / name).exists()]
 
@@ -584,6 +680,11 @@ def main(arguments: list[str] | None = None) -> None:
         action="store_true",
         help="build even with pictures missing, showing placeholders",
     )
+    parser.add_argument(
+        "--open",
+        action="store_true",
+        help="open the site in a browser once it's built",
+    )
     chosen = parser.parse_args(arguments)
     # `shots` alone writes straight into --out; the others use the site's
     # shots/, unless told where.
@@ -595,8 +696,16 @@ def main(arguments: list[str] | None = None) -> None:
         written = shoot(shots, address=chosen.address, only=chosen.only)
         print(f"{len(written)} pictures in {shots}")
     if chosen.step in ("build", "all"):
+        missing = missing_shots(shots) if chosen.placeholders else []
         index = build(chosen.out, shots, strict=not chosen.placeholders)
         print(f"The site: {index}")
+        if missing:
+            print(
+                f"{len(missing)} pictures missing, shown as placeholders: "
+                "`poe site-render` takes them.",
+            )
+        if chosen.open:
+            webbrowser.open(index.resolve().as_uri())
 
 
 if __name__ == "__main__":

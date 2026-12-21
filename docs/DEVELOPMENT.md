@@ -60,6 +60,10 @@ that need them, and add to `PROMISES` when an extra gains something to check.
 | `poe lint-fix` | ruff, fixing what it can (import order, mostly) |
 | `poe archive` | pack the last commit as `../<repository>.zip`, to send |
 | `poe test` | pytest, across every core |
+| `poe lock-check` | fails if `poetry.lock` doesn't match `pyproject.toml` (run `poetry lock`) |
+| `poe check` | lock-check, format-check, lint, and test: what CI runs |
+| `poe ready` | `poe check`, and the gallery site's pages written: before a release |
+| `poe docs` | the gallery site's pages, written and opened (see "The gallery site") |
 
 CI also runs the tests with Mantine Components 2.x (see below). Tools are in
 Poetry's `dev` group, so apps depending on sifti never install them.
@@ -111,20 +115,26 @@ demo in headless Chromium, in each theme; `build` writes the pages from
 the gallery's catalog, so their text is the gallery's own.
 
 ```bash
-poetry run poe site                                       # both steps: site/index.html
-poetry run python tools/gallery_site.py shots --only tally-pie --out /tmp/shots
-poetry run python tools/gallery_site.py build --placeholders   # no pictures needed
+poetry run poe docs           # write the pages from the pictures taken, and open them
+poetry run poe site           # the same, without opening them (seconds)
+poetry run poe site-render    # photograph every example first (a minute or two)
+poetry run python tools/gallery_site.py shots --only tally-pie --out site/shots
 ```
 
-`build` refuses to write the site with a picture missing, naming it;
-`--placeholders` writes it anyway, with a note in each missing picture's
-place. The site uses relative links only, so `site/index.html` opens from
+Photographing takes a while (a page at a time, waiting for each one's
+charts to finish drawing), so it's done when wanted: the pictures stay in
+`site/shots/` (ignored by git) between runs, and `poe site` and `poe docs`
+write the pages from whatever is there, with a placeholder for each
+picture missing and a count of them. Re-render after changing how a
+component looks. The gallery's own output goes to a log, shown only if
+something fails. Without `--placeholders`, as the Pages workflow builds
+it, `build` refuses to write the site with a picture missing, naming it. The site uses relative links only, so `site/index.html` opens from
 disk as it will on Pages. The README shows one component's whole page
 (`SHOWCASE` in the tool), linked from the deployed site; a test checks the
 README names a picture the site makes.
 
 Pushing a version tag runs `.github/workflows/pages.yml`, which runs `poe
-site` and deploys `site/`, so the site shows the release on PyPI. Run it
+site-render` (every picture taken afresh) and deploys `site/`, so the site shows the release on PyPI. Run it
 by hand from the Actions tab to rebuild it from a branch. Once per
 repository, Pages must deploy from Actions, and Pages' environment
 (`github-pages`) must let version tags deploy (by default only the default

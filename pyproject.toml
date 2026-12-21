@@ -5,7 +5,7 @@ build-backend = "poetry.core.masonry.api"
 
 [project]
 name = "sifti"
-version = "0.42.0"
+version = "0.42.1"
 description = "SIFT interfaces: general Dash components, charts, themes, and translations."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -171,8 +171,16 @@ lint-fix = "ruff check --fix src tests examples tools/gallery_site.py"
 # `pytest` still runs in one process, for debugging.
 test = "pytest -n auto"
 test-browser = "pytest -n auto tests/browser"  # needs `poe setup` once
-site = "python tools/gallery_site.py all --out site"  # the gallery site, in site/
-check = ["format-check", "lint", "test"]
+# The gallery site, in site/: `site` writes the pages from the pictures
+# already taken (seconds), `site-render` photographs everything first (a
+# minute or two; the Pages workflow runs it), `docs` writes and opens it.
+site = "python tools/gallery_site.py build --placeholders --out site"
+site-render = "python tools/gallery_site.py all --out site"
+docs = "python tools/gallery_site.py build --placeholders --open --out site"
+lock-check = "poetry check --lock"  # poetry.lock matches pyproject.toml
+check = ["lock-check", "format-check", "lint", "test"]
+# Before a release: everything CI checks, and the site's pages built.
+ready = ["check", "site"]
 release = ["require-clean", "require-changelog", "check", "tag"]  # all, then tag
 
 [tool.poe.tasks.require-clean]

@@ -279,3 +279,45 @@ def test_the_chart_draws_with_plotly():
     texts = [annotation.text for annotation in figure.layout.annotations]
     assert any("Northland state media" in text for text in texts)
     assert "Shelling reported" in texts
+
+
+def test_the_legend_sits_above_the_plot_clear_of_the_dates():
+    """Below the plot, the legend ran into the collection strip's dates (the
+    gallery's pictures showed it); above, where the template puts every
+    chart's legend, with room kept for it."""
+    pytest.importorskip("plotly")
+    from sifti.drift import DriftChart
+    from sifti.style import LEGEND_SPACE
+
+    days, ribbons = sample()
+    figure = DriftChart(days, ribbons, top_label="state media", bottom_label="rest")
+    template = figure.layout.template.layout.legend
+    # The chart leaves the legend where the template puts it: on the top edge.
+    assert figure.layout.legend.y is None and figure.layout.legend.yanchor is None
+    assert (template.y, template.yanchor) == (1.0, "bottom")
+    without = DriftChart(days, ribbons.iloc[0:0], top_label="a", bottom_label="b")
+    assert figure.layout.margin.t == without.layout.margin.t + LEGEND_SPACE
+
+
+def test_borders_set_the_drift_apart_from_the_legend_strip_and_dates():
+    """A line in the page's text color along the ceiling and the floor, and
+    one between the collection strip's bars and its dates (Scott: they ran
+    together)."""
+    pytest.importorskip("plotly")
+    from sifti.drift import DriftChart
+    from sifti.theme import DARK, LIGHT, Theme, use_theme
+
+    days, ribbons = sample()
+    for app in (LIGHT, DARK):
+        with use_theme(Theme(app=app)):
+            figure = DriftChart(days, ribbons, top_label="a", bottom_label="b")
+        edges = {
+            shape.y0
+            for shape in figure.layout.shapes
+            if shape.type == "line"
+            and shape.y0 == shape.y1
+            and shape.line.color == app.text
+        }
+        assert {1, -1} <= edges, app.name
+        strip_axis = figure.layout.xaxis2
+        assert strip_axis.showline and strip_axis.linecolor == app.text

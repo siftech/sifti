@@ -8,6 +8,34 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.42.1 (2026-12-21)
+
+### Changed
+
+- DriftChart's legend sits above the plot, as every sifti chart's does:
+  below, it ran into the collection strip's dates. Lines in the page's
+  text color (near black, or near white on a dark page) run along the
+  ceiling and the floor, setting the drift apart from the legend and the
+  strip, and along the strip's foot, setting its bars apart from the
+  dates.
+- The gallery site: `poe site` writes the pages from the pictures already
+  taken (seconds), `poe site-render` photographs everything first (as the
+  Pages workflow does), and `poe docs` writes the pages and opens them.
+  Photographing waits once per page rather than once per example (about
+  half the time), keeps the gallery's output in a log shown only on
+  failure, and takes a small picture of each component for the home
+  page's cards. Pictures carry their sizes, so pages are laid out before
+  they arrive, and the side navigation keeps its place from page to page.
+- `poe check` (and so `poe release`) fails when `poetry.lock` doesn't match
+  `pyproject.toml` (`poe lock-check`). `poe ready` runs `poe check` and
+  writes the site's pages: what to run before a release.
+
+### Added
+
+- A test that every link from the README and docs/ into the repository
+  leads to a file that's there, and every `#section` to a heading that
+  exists, the gallery's links into the guides included.
+
 ## 0.42.0 (2026-12-21)
 
 ### Added

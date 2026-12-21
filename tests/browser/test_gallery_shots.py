@@ -27,9 +27,16 @@ def test_a_components_demo_is_photographed_in_each_theme(browser, tmp_path):
         tmp_path / gallery_site.shot_name("tally_pie_basic", theme)
         for theme in gallery_site.THEMES
     )
-    assert set(written) == {light, dark}
+    cards = {
+        tmp_path / gallery_site.thumb_name("tally_pie_basic", theme)
+        for theme in gallery_site.THEMES
+    }
+    assert set(written) == {light, dark} | cards
     # Pictures, drawn (not blank), and different in each theme.
     for picture in (light, dark):
         assert picture.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
-        assert gallery_site._width(picture) > 100
+        assert gallery_site._size(picture)[0] > 100
     assert light.read_bytes() != dark.read_bytes()
+    # The card is the same picture at a quarter of the pixels.
+    card = tmp_path / gallery_site.thumb_name("tally_pie_basic", "light")
+    assert gallery_site._size(card, 1) == gallery_site._size(light)

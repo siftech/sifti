@@ -44,6 +44,9 @@ def drift(serve, page):
     """The gallery's drift chart, drawn; returns the page."""
     from sifti.gallery.catalog import example
 
+    # Room for the whole chart, strip and legend included: the mouse can only
+    # reach what's inside the window.
+    page.set_viewport_size({"width": 1280, "height": 1000})
     page.goto(
         serve(html.Div(example("drift_chart_basic").draw(), style={"width": "1100px"}))
     )
@@ -128,20 +131,44 @@ def test_hovering_a_right_edge_label_fades_the_other_ribbons(drift):
     assert_emphasized(drift, None)
 
 
+# Where on the screen a point of a ribbon's center line is drawn, from
+# Plotly's own axes: the middle of a ribbon's hover line (its center).
+POINT_ON_A_RIBBON = """(nth) => {
+    const graph = document.querySelector('.js-plotly-plot');
+    const layout = graph._fullLayout;
+    const lines = graph.data.filter(
+        (trace) => trace.legendgroup && trace.hoverinfo === 'text');
+    const trace = lines[nth % lines.length];
+    let index = Math.floor(trace.y.length / 2);
+    while (trace.y[index] === null && index < trace.y.length - 1) index++;
+    const box = graph.getBoundingClientRect();
+    return {
+        x: box.left + layout.xaxis._offset + layout.xaxis.d2p(trace.x[index]),
+        y: box.top + layout.yaxis._offset + layout.yaxis.d2p(trace.y[index]),
+    };
+}"""
+
+# The group of the trace Plotly reports hovered, or null.
+HOVERED = """() => {
+    const hovered = document.querySelector('.js-plotly-plot')._hoverdata || [];
+    const point = hovered[0];
+    return (point && point.data && point.data.legendgroup) || null;
+}"""
+
+
 def test_hovering_a_ribbon_fades_the_others_and_leaving_restores_them(drift):
-    # Plotly's own hover, on a point of a ribbon's hover line, as the mouse
-    # over the ribbon would: it reports plotly_hover, then plotly_unhover.
-    group = drift.evaluate(
-        """() => {
-            const graph = document.querySelector('.js-plotly-plot');
-            graph.dispatchEvent(new MouseEvent('mouseover', {bubbles: true}));
-            const index = graph.data.findIndex(
-                (trace) => trace.legendgroup && trace.hoverinfo === 'text');
-            const point = graph.data[index].y.findIndex((y) => y !== null);
-            Plotly.Fx.hover(graph, [{curveNumber: index, pointNumber: point}]);
-            return graph.data[index].legendgroup;
-        }""",
-    )
+    """The mouse over a ribbon, as a person moves it: Plotly reports the
+    hover (plotly_hover), and the mouse leaving the chart unhovers it."""
+    group = None
+    for nth in range(4):  # a point Plotly gives to a ribbon, not a pole
+        spot = drift.evaluate(POINT_ON_A_RIBBON, nth)
+        drift.mouse.move(spot["x"] - 1, spot["y"])
+        drift.mouse.move(spot["x"], spot["y"])
+        drift.wait_for_timeout(150)
+        group = drift.evaluate(HOVERED)
+        if group:
+            break
+    assert group, "Plotly reported no ribbon hovered at any of the points tried"
     assert_emphasized(drift, group)
-    drift.evaluate("() => Plotly.Fx.unhover(document.querySelector('.js-plotly-plot'))")
+    drift.mouse.move(2, 2)  # off the chart: Plotly unhovers
     assert_emphasized(drift, None)

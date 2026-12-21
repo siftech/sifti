@@ -23,6 +23,12 @@ break things, so such entries start with **Breaking:** and say what to change.
   page from it. Each demo in the gallery has an id (`gallery-demo-<example>`)
   for the pictures.
 
+### Changed
+
+- `poe test` and `poe test-browser` run the tests across every core
+  (pytest-xdist, a new development dependency): about twice as fast. Plain
+  `pytest` still runs in one process, for debugging.
+
 ### Fixed
 
 - The gallery's props tables described some arguments with prose about

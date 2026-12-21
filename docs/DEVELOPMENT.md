@@ -26,6 +26,19 @@ poetry run poe test-browser          # just these; `poe check` runs them too
 
 Without the browser they skip, saying so. CI runs them in their own job.
 
+**The tests run in parallel:** `poe test` and `poe test-browser` spread
+them across every core (pytest-xdist's `-n auto`), each test wherever a
+worker is free: about 20 s for everything on an M-series Mac, against 45 s
+in one process. Each worker is a process of its own, with its own Chromium
+for the browser tests, so a test can't rely on what another left behind
+(none does: each test file also passes alone). Plain `pytest` runs in one
+process, which reads better when debugging a failure:
+
+```bash
+poetry run pytest tests/test_gallery.py -x       # one file, one process
+poetry run pytest -n 0                           # everything, one process
+```
+
 **Each extra must work on its own,** though development installs them all:
 `tests/test_extras.py` runs each extra's promises in a fresh Python with every
 other extra's packages blocked, except those the extra's own packages depend
@@ -41,7 +54,7 @@ that need them, and add to `PROMISES` when an extra gains something to check.
 | `poe lint` | ruff: unused and undefined names, import order, likely bugs, outdated syntax |
 | `poe lint-fix` | ruff, fixing what it can (import order, mostly) |
 | `poe archive` | pack the last commit as `../<repository>.zip`, to send |
-| `poe test` | pytest |
+| `poe test` | pytest, across every core |
 
 CI also runs the tests with Mantine Components 2.x (see below). Tools are in
 Poetry's `dev` group, so apps depending on sifti never install them.

@@ -697,21 +697,38 @@ SHARED = {
 }
 
 
+# Where an argument's description can start: the docstring's start, after a
+# sentence or clause ("Arguments: x: ...; y: ...", even one closing a
+# parenthesis), a bullet ("* x: ..."), or an opening parenthesis.
+_STARTS = r"(?:^|[.;:] |\.\) |\* |\()"
+# How one description names several arguments: "x, y:", "x / y:", "x and y:".
+_JOINED = r"(?:, | / | and )"
+
+
 def _described(name: str, docstring: str) -> str:
-    """What `docstring` says of the argument `name`, in either of the ways
-    sifti's docstrings say it: "name: what it is" (or "name, other: what
-    they are"), up to its semicolon or the end of its sentence; or "`name`,
-    what it is", up to the clause's end."""
-    names = rf"(?:\w+, )*{re.escape(name)}(?:, \w+)*"
-    found = re.search(rf"(?:^|[.;:(] |\b){names}: (.+?)(?:;|\. |\.$|$)", docstring)
+    """What `docstring` says of the argument `name`, in the ways sifti's
+    docstrings say it: "name: what it is" (or "name, other: what they
+    are"), up to its semicolon or the end of its sentence; "`name`, what it
+    is", up to the clause's end; or "`name` is what it is".
+
+    Each counts only where a description can start (_STARTS). Elsewhere the
+    same shape is prose about something else: "Click data: [x, color]"
+    describes a click, not `data`; "{name: ...}" sketches a mapping;
+    "sifti.theme:" names a module; "with `data`, the column ..." describes
+    another argument."""
+    names = rf"(?:\w+{_JOINED})*{re.escape(name)}(?:{_JOINED}\w+)*"
+    found = re.search(rf"{_STARTS}(?:{names}): (.+?)(?:;|\. |\.$|$)", docstring)
     if found is None:
         found = re.search(
-            rf"`{re.escape(name)}`, (.+?)(?:;|\)| \(|, |\. |\.$|$)",
+            # Also after "then" or "and", listing ("then `left`, the app's
+            # pieces; then `right`, ..."), never after "with" or "at".
+            rf"(?:{_STARTS}|then |and )`{re.escape(name)}`, "
+            rf"(.+?)(?:;|\)| \(|, |\. |\.$|$)",
             docstring,
         )
     if found is None:  # "`name` is what it is."
         found = re.search(
-            rf"`{re.escape(name)}` (?:is|are) (.+?)(?:;|\. |\.$|$)",
+            rf"{_STARTS}`{re.escape(name)}` (?:is|are) (.+?)(?:;|\. |\.$|$)",
             docstring,
         )
     return found.group(1).strip() if found else ""

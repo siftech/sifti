@@ -169,7 +169,7 @@ def DivergingChart(
     positive); as_percent: bars as percentages of each category's total (else counts);
     symmetric: centers zero by giving both sides the same range; bar_thickness: each
     bar's thickness, as a fraction of its row; corner_radius: the bars' rounded corners,
-    in pixels.
+    in pixels; category: the column naming each row's category.
     """
     theme = current_theme(style.get("theme"))
     if counts.empty:

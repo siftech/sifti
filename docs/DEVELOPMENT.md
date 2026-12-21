@@ -81,6 +81,49 @@ tag. Both refuse to run with uncommitted changes (`poe require-clean`), since
 the checks read the working files while the tag marks the last commit: a
 clean tree makes them describe the same thing. Packages depending on sifti pin these tags.
 
+## The gallery site
+
+[The gallery](https://siftech.github.io/sifti/) is also a static site on
+GitHub Pages: each component's page as the gallery app has it (what it's
+for, its import, its examples' code, its props), with pictures of the
+examples in the light and dark themes in place of working ones.
+`tools/gallery_site.py` makes it in two steps: `shots` starts the gallery
+(`python -m sifti.gallery`) on a free port and photographs each example's
+demo in headless Chromium, in each theme; `build` writes the pages from
+the gallery's catalog, so their text is the gallery's own.
+
+```bash
+poetry run poe site                                       # both steps: site/index.html
+poetry run python tools/gallery_site.py shots --only tally-pie --out /tmp/shots
+poetry run python tools/gallery_site.py build --placeholders   # no pictures needed
+```
+
+`build` refuses to write the site with a picture missing, naming it;
+`--placeholders` writes it anyway, with a note in each missing picture's
+place. The site uses relative links only, so `site/index.html` opens from
+disk as it will on Pages. The README shows one component's whole page
+(`SHOWCASE` in the tool), linked from the deployed site; a test checks the
+README names a picture the site makes.
+
+Pushing a version tag runs `.github/workflows/pages.yml`, which runs `poe
+site` and deploys `site/`, so the site shows the release on PyPI. Run it
+by hand from the Actions tab to rebuild it from a branch. Once per
+repository, Pages must deploy from Actions, and Pages' environment
+(`github-pages`) must let version tags deploy (by default only the default
+branch may):
+
+```bash
+gh api -X POST repos/siftech/sifti/pages -f build_type=workflow
+gh api -X POST repos/siftech/sifti/environments/github-pages/deployment-branch-policies \
+  -f name='v*' -f type=tag
+```
+
+(Or in Settings: Pages, "Source: GitHub Actions"; then Environments,
+github-pages, "Add deployment branch or tag rule", a Tag, `v*`.) Without
+the tag rule, the deploy job fails with "Tag "v0.42.0" is not allowed to
+deploy to github-pages due to environment protection rules"; add the rule
+and re-run the failed job.
+
 ## Mantine Components 2.x and 3.x
 
 sifti supports both (the README says why).

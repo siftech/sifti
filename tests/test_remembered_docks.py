@@ -40,7 +40,7 @@ def sheets(**options):
             Sheet("inspect", "Inspect", "inspector", kind="dock", side="right"),
             Sheet("theme", "Theme", "theme chooser", kind="modal"),
         ],
-        group="arakni",
+        group="workbench",
         opened=["chat"],
         left_width=600,
         right_width=480,
@@ -69,27 +69,29 @@ def drawn(group):
 def test_a_group_remembers_only_when_asked():
     plain = sheets()
     assert "remember" not in plain.state
-    assert open_docks_key("arakni") not in profiles.registered_preferences()
+    assert open_docks_key("workbench") not in profiles.registered_preferences()
     remembering = sheets(remember=True)
-    assert remembering.state["remember"] == "arakni"
+    assert remembering.state["remember"] == "workbench"
     registered = profiles.registered_preferences()
-    assert registered[open_docks_key("arakni")].label == "Open docks"
-    assert registered[dock_widths_key("arakni")].browser is True
-    assert not registered[open_docks_key("arakni")].browser
+    assert registered[open_docks_key("workbench")].label == "Open docks"
+    assert registered[dock_widths_key("workbench")].browser is True
+    assert not registered[open_docks_key("workbench")].browser
 
 
 def test_each_person_sees_the_docks_they_left_open_and_how_wide():
     group = sheets(remember=True)
     with use_owner(ROSA):
-        set_preference(open_docks_key("arakni"), {"left": "tools", "right": "inspect"})
-        set_preference(dock_widths_key("arakni"), {"left": 720})
+        set_preference(
+            open_docks_key("workbench"), {"left": "tools", "right": "inspect"}
+        )
+        set_preference(dock_widths_key("workbench"), {"left": 720})
         state, left, right = drawn(group)
         assert state["docks"] == {"left": "tools", "right": "inspect"}
         assert [pane.hidden for pane in left.children] == [True, False]
         assert left.hidden is False and right.hidden is False
         assert left.style == {"width": 720} and right.style == {"width": 480}
         assert left.to_plotly_json()["props"]["data-sifti-widths"] == (
-            "sifti.sheets.arakni.widths"
+            "sifti.sheets.workbench.widths"
         )
         buttons = {
             button.id["sheet"]: button.variant
@@ -122,7 +124,10 @@ def test_opening_and_closing_docks_is_saved_for_a_remembering_group():
     )
     with use_owner(ROSA):
         assert save_remembered_docks(before, after) is True
-        assert preference(open_docks_key("arakni")) == {"left": "tools", "right": None}
+        assert preference(open_docks_key("workbench")) == {
+            "left": "tools",
+            "right": None,
+        }
     with use_owner(None):
         assert save_remembered_docks(before, after) is False
 
@@ -137,7 +142,7 @@ def test_the_page_saves_widths_through_the_preference_route():
     sheets(remember=True)
     client = server.test_client()
     headers = {"X-Forwarded-User": "u-1842", profiles.PREFERENCE_HEADER: "1"}
-    key = dock_widths_key("arakni")
+    key = dock_widths_key("workbench")
     answer = client.post(
         profiles.PREFERENCE_ROUTE,
         json={"key": key, "value": {"left": 640, "right": 480}},
@@ -148,7 +153,7 @@ def test_the_page_saves_widths_through_the_preference_route():
         assert preference(key) == {"left": 640, "right": 480}
     # Only preferences the page may save, with allowed values, and the header.
     for body in (
-        {"key": open_docks_key("arakni"), "value": {"left": "tools"}},
+        {"key": open_docks_key("workbench"), "value": {"left": "tools"}},
         {"key": key, "value": {"left": 20}},
         {"key": key, "value": {"middle": 500}},
         {"key": "sifti.theme", "value": "dark"},

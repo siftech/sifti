@@ -191,7 +191,8 @@ def RankChart(
     either); nonzero: leaves out zeros; scale: multiplies the values first (-1 flips a
     scale, 100 makes percents); labels_inside: labels start inside their bars, saving
     width in narrow layouts; outline: the bars' full-color outline (they're tinted so
-    labels stay readable); hover_text: a line of hover detail per category.
+    labels stay readable); hover_text: a line of hover detail per category; category:
+    the column naming each bar's category; value: the column of the values ranked.
     """
     theme = current_theme(style.get("theme"))
     frame = ranking_frame(data, category=category, value=value)
@@ -486,7 +487,9 @@ def LogOddsChart(
     significance="p") is at most this; correction: "haldane" adds 0.5 to every cell
     (zero-count rows get finite, conservative estimates), "zeros" only to rows with a
     zero cell, "none" leaves those rows without log odds; label_significance: marks
-    significant terms with sifti's significance dots.
+    significant terms with sifti's significance dots; name: the target's name, in the
+    side labels ("More in ...") and as its side's key in side_payload; reference_name:
+    the reference's name, in the side labels and as its side's key in side_payload.
     """
     single_payload(options.get("click_payload"), side_payload)
     clashing = sorted(_LOG_ODDS_SETS & set(options))

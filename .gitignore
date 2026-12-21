@@ -16,3 +16,6 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .cache/
+
+# The gallery site (poe site), built by the Pages workflow
+/site/

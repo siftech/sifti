@@ -23,7 +23,19 @@ pip install sifti           # the base: themes, dates, translations (pandas, Num
 pip install "sifti[all]"    # Dash components, charts, stats, Mantine, the server
 ```
 
-To see every component working, with the code that drew it:
+Every component, the code that drew it, and what it takes, in light and
+dark: [the gallery](https://siftech.github.io/sifti/).
+
+<p align="center">
+  <a href="https://siftech.github.io/sifti/components/effect-plane.html">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://siftech.github.io/sifti/shots/page-effect-plane-dark.png">
+      <img alt="EffectPlane's page in the sifti gallery: its example, drawn, beside the gallery's side navigation" src="https://siftech.github.io/sifti/shots/page-effect-plane-light.png" width="720">
+    </picture>
+  </a>
+</p>
+
+To try them working, run the gallery yourself:
 
 ```bash
 pip install "sifti[gallery]"

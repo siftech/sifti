@@ -51,6 +51,31 @@ def test_every_entry_page_draws(entry):
     assert "This example failed" not in seen
 
 
+def find_id(component, wanted):
+    """The component in a tree with id `wanted`, or None."""
+    if isinstance(component, (list, tuple)):
+        return next(
+            (found for each in component if (found := find_id(each, wanted))),
+            None,
+        )
+    if not hasattr(component, "to_plotly_json"):
+        return None
+    props = component.to_plotly_json().get("props", {})
+    if props.get("id") == wanted:
+        return component
+    return find_id(list(props.values()), wanted)
+
+
+def test_each_demo_alone_has_an_id_for_the_sites_pictures():
+    tally = next(entry for entry in CATALOG if entry.name == "TallyPie")
+    page = pages.page_for(tally.href)
+    for name in tally.examples:
+        demo = find_id(page, f"gallery-demo-{name}")
+        assert demo is not None, name
+        # Just the demo: no tabs, no padding, nothing else photographed.
+        assert "style" not in demo.to_plotly_json()["props"]
+
+
 def test_props_come_from_the_signature_and_what_the_docstring_says():
     drift = next(entry for entry in CATALOG if entry.name == "DriftChart")
     found = {prop.name: prop for prop in catalog.props(drift)}
@@ -89,6 +114,33 @@ def test_the_docstring_reader_finds_shared_and_single_clauses():
     assert catalog._described("left", prose) == "its pieces"
     stated = "Axis titles are hidden. `plotly_options` is passed straight on."
     assert catalog._described("plotly_options", stated) == "passed straight on"
+
+
+def test_the_docstring_reader_takes_lists_and_bullets_but_not_prose():
+    """Descriptions start where a docstring describes an argument; the same
+    shapes elsewhere are about something else. (0.41.0 described TallyPie's
+    `data` as "the slice label", from "Click data: the slice label".)"""
+    described = catalog._described
+    bullets = (
+        "Draws a grid. * before / after: things at either end. "
+        "* pagination and page_size: pages of rows."
+    )
+    assert described("after", bullets) == "things at either end"
+    assert described("page_size", bullets) == "pages of rows"
+    listed = "then `left`, the app's pieces; then `right`, at the far end."
+    assert described("right", listed) == "at the far end"
+    closing = 'The label. ("percent" is a form.) number: how it reads.'
+    assert described("number", closing) == "how it reads"
+    # Prose with the same shapes describes something else.
+    for name, prose in (
+        ("data", "Hover keeps the text. Click data: the slice label."),
+        ("name", "side_payload={name: ..., other: ...} gives each a payload."),
+        ("theme", "scale: color stops (sifti.theme: DEFAULT_SCALE, ...)."),
+        ("data", "value: with `data`, the column whose values are counted."),
+        ("width", "It scrolls on its own, at `width`, beside the content."),
+        ("number", 'and "full" (the name and the number: for large rings).'),
+    ):
+        assert described(name, prose) == "", prose
 
 
 def test_home_lists_every_component_and_other_paths_are_not_found():

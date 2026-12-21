@@ -141,7 +141,15 @@ def _example(name: str, index: int) -> Any:
                         dmc.TabsTab("Code", value="code"),
                     ],
                 ),
-                dmc.TabsPanel(html.Div(demo, style={"paddingTop": 12}), value="demo"),
+                dmc.TabsPanel(
+                    # The demo alone carries an id, so the gallery's site
+                    # (tools/gallery_site.py) can photograph just it.
+                    html.Div(
+                        html.Div(demo, id=f"gallery-demo-{name}"),
+                        style={"paddingTop": 12},
+                    ),
+                    value="demo",
+                ),
                 dmc.TabsPanel(
                     html.Div(
                         CodeView(shown.code, "python", max_height=None),

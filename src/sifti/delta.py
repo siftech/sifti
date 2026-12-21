@@ -138,7 +138,10 @@ def DeltaChart(
     leaves out categories that didn't change; label: "delta" writes the change beside
     each arrow, "value" the new value, None nothing; direction_colors: the colors of
     decreases and increases, (decrease, increase); ranking: a score per category
-    deciding which rows `top` keeps (higher first), instead of the largest changes.
+    deciding which rows `top` keeps (higher first), instead of the largest changes;
+    category: the column naming each row's category; name: the value's name, in the
+    hover text and as its side's key in side_payload; baseline_name: the baseline's
+    name, in the hover text and as its side's key in side_payload.
     """
     # Each point's payload: per category, or per side (arrows / dots).
     single_payload(click_payload, side_payload)

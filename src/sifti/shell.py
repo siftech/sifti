@@ -403,7 +403,7 @@ def SideNav(  # noqa: N802  (a component, named like one)
     html.Div).
 
     Arguments: sections: (heading, links) pairs, links as BarLinks takes them (None: no
-    heading).
+    heading); width: its width (pixels, or any CSS width).
     """
     from dash import html
 

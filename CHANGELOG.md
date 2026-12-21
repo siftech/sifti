@@ -8,6 +8,37 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.42.0 (2026-12-21)
+
+### Added
+
+- The gallery as a static site on GitHub Pages,
+  https://siftech.github.io/sifti/: every component's page, with pictures
+  of each example in the light and dark themes (the reader's choice, kept
+  in their browser), its code, and its props. `tools/gallery_site.py`
+  photographs the gallery in headless Chromium and writes the pages from
+  its catalog; `poe site` runs both; `.github/workflows/pages.yml` builds
+  and deploys the site on each version tag. The README shows a component's
+  page from it. Each demo in the gallery has an id (`gallery-demo-<example>`)
+  for the pictures.
+
+### Fixed
+
+- The gallery's props tables described some arguments with prose about
+  something else: TallyPie's `data` as "the slice label" (from "Click data:
+  the slice label"), several charts' `name` from `{name: ...}` sketches,
+  ScoreRing's `theme` from "sifti.theme:". A description now starts only
+  where a docstring describes an argument: the docstring's start, after a
+  sentence or clause, a bullet, or a parenthesis. Bullets naming two
+  arguments ("before / after:", "pagination and page_size:") count for
+  both. The eleven arguments this left undescribed (DeltaChart's
+  `category`, `name`, `baseline_name`; DivergingChart's and RankChart's
+  `category`; RankChart's `value`; LogOddsChart's `name` and
+  `reference_name`; SideNav's `width`; TimelineDensity's `bin` and
+  `marginal`) are described in their docstrings.
+- The remembered-docks tests name their dock group generically, as sifti
+  names nothing built on it.
+
 ## 0.41.0 (2026-12-20)
 
 ### Changed

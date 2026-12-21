@@ -769,7 +769,10 @@ def TimelineDensity(
     marginal_gap: the space between the map and the marginal, as a share of the width;
     marginal_bounds: where the marginal's density is reflected, (low, high) (default:
     the data's range); marginal_zero_line: a dotted line at zero in the marginal;
-    marginal_baseline: the marginal curve's own axis along its left edge.
+    marginal_baseline: the marginal curve's own axis along its left edge; bin: the time
+    bins counted in, "day", "week", "month", or "auto" (one picked from the span);
+    marginal: a column right of the map with the values' distribution over the time
+    range.
     """
     theme = current_theme(style.get("theme"))
     dated, undated_count = dated_rows(data, time)

@@ -1,0 +1,53 @@
+# The gallery as a static site on GitHub Pages (https://siftech.github.io/sifti/):
+# on each version tag, the gallery is started and photographed in the light
+# and dark themes, the pages are written from its catalog
+# (tools/gallery_site.py, `poe site`), and the site is deployed. Built from
+# the tag, so the site shows the release on PyPI. Run it by hand from the
+# Actions tab to rebuild the site from any branch or tag.
+#
+# Once per repository (docs/DEVELOPMENT.md, "The gallery site"): Pages set to
+# deploy from GitHub Actions, and the github-pages environment allowing v*
+# tags to deploy.
+name: Pages
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time; a newer tag's waits rather than cancels.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install "poetry>=2.2"
+      - run: poetry install --all-extras
+      - run: poetry run playwright install --with-deps chromium
+      - run: poetry run poe site
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

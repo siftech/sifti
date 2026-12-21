@@ -28,6 +28,9 @@ break things, so such entries start with **Breaking:** and say what to change.
 - `poe test` and `poe test-browser` run the tests across every core
   (pytest-xdist, a new development dependency): about twice as fast. Plain
   `pytest` still runs in one process, for debugging.
+- The server tests' client is on httpx2, which Starlette's test client now
+  prefers (httpx warned), and Dash's pytest plugin, unused, is turned off
+  (its old-style hook warned in every worker).
 
 ### Fixed
 
@@ -46,7 +49,7 @@ break things, so such entries start with **Breaking:** and say what to change.
 - The remembered-docks tests name their dock group generically, as sifti
   names nothing built on it.
 - Test modules have names of their own (pytest imports each by its file
-  name), and a test keeps them so.
+  name), and a test keeps them so (`tests/test_pytest_setup.py`).
 
 ## 0.41.0 (2026-12-20)
 

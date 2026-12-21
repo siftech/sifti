@@ -39,6 +39,11 @@ poetry run pytest tests/test_gallery.py -x       # one file, one process
 poetry run pytest -n 0                           # everything, one process
 ```
 
+Dash's own pytest plugin (`dash.testing`, registered wherever Dash is
+installed) is turned off in `pyproject.toml` (`-p no:dash`): sifti's browser
+tests have their own fixtures, and its deprecation warnings showed up once
+per worker. A test keeps it so while no test needs its fixtures.
+
 **Each extra must work on its own,** though development installs them all:
 `tests/test_extras.py` runs each extra's promises in a fresh Python with every
 other extra's packages blocked, except those the extra's own packages depend

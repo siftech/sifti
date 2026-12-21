@@ -417,6 +417,8 @@
   // entry under the mouse), no Dash callback, and the figure Dash holds is
   // unchanged. Plotly has no event for hovering a legend entry, so entries
   // and labels are watched here; traces report themselves (plotly_hover).
+  // Labels follow their group out of sight too: hidden while a legend click
+  // has hidden every trace of the group, shown again with them.
   var EMPHASIS_FADE = 0.2;
 
   function wantsEmphasis(graph) {
@@ -464,12 +466,38 @@
       }
     });
     var notes = (graph.layout && graph.layout.annotations) || [];
+    var hidden = hiddenGroups(graph);
     graph.querySelectorAll(".annotation").forEach(function (element) {
       var note = notes[Number(element.getAttribute("data-index"))];
       if (note && note.name) {
         fade(element, !!group && note.name !== group);
+        // A label follows its group out of sight, too: hidden while every
+        // trace of the group is (a legend click), shown again with them.
+        element.style.display = hidden[note.name] ? "none" : "";
       }
     });
+  }
+
+  // The groups whose every trace is hidden (Plotly's visible: "legendonly",
+  // as a legend click leaves it, or false): {group: true}.
+  function hiddenGroups(graph) {
+    var shown = {};
+    var hidden = {};
+    (graph.data || []).forEach(function (trace) {
+      var group = trace.legendgroup;
+      if (!group) {
+        return;
+      }
+      if (trace.visible === "legendonly" || trace.visible === false) {
+        hidden[group] = true;
+      } else {
+        shown[group] = true;
+      }
+    });
+    Object.keys(shown).forEach(function (group) {
+      delete hidden[group];
+    });
+    return hidden;
   }
 
   // The group a legend entry or a label stands for, or null.
@@ -513,6 +541,11 @@
     graph.on("plotly_afterplot", function () {
       applyEmphasis(graph);
     });
+    // A legend click (or double-click) restyles the traces' visibility.
+    graph.on("plotly_restyle", function () {
+      applyEmphasis(graph);
+    });
+    applyEmphasis(graph); // a chart drawn with a group already hidden
   }
 
   document.addEventListener("mouseover", function (event) {

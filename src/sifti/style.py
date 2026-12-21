@@ -365,8 +365,10 @@ def set_emphasis(figure: go.Figure, emphasis: bool = True) -> go.Figure:
     (sifti.js), hovering a trace, its legend entry, or a label named for its
     group (an annotation whose `name` is the group's) fades every other
     legend group to a fifth of its opacity, until the mouse leaves. Traces
-    and labels without a group (a chart's frame) stay as they are. For
-    charts with several series that cross: DriftChart's ribbons."""
+    and labels without a group (a chart's frame) stay as they are. Labels
+    named for a group also hide while a legend click has hidden every trace
+    of the group. For charts with several series that cross: DriftChart's
+    ribbons."""
     existing = figure.layout.meta if isinstance(figure.layout.meta, dict) else {}
     sifti_meta = {**existing.get("sifti", {}), "emphasis": emphasis}
     figure.update_layout(meta={**existing, "sifti": sifti_meta})

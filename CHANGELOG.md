@@ -17,8 +17,9 @@ break things, so such entries start with **Breaking:** and say what to change.
   label named for its legend group fades every other group (traces,
   legend entries, labels) to a fifth, until the mouse leaves, and again
   after any redraw (as Dash records the chart's hoverData); traces and
-  labels without a group stay. DriftChart asks for it, and names its
-  right-edge labels and peak keys for their ribbons.
+  labels without a group stay. Labels named for a group also hide while a
+  legend click has hidden the group's traces. DriftChart asks for it, and
+  names its right-edge labels and peak keys for their ribbons.
 
 ### Fixed
 

@@ -366,7 +366,7 @@ DriftChart(
   by label.
 - **Hover and the legend:** hovering a ribbon, its legend entry, or its
   label fades the other ribbons (`set_emphasis`); clicking a legend entry
-  hides or shows its ribbon (Plotly's own).
+  hides or shows its ribbon (Plotly's own), and its label with it.
 
 The frames' columns are in the module's notes: `days` has `collected`,
 `top_total`, `top_engaged`, `bottom_total`, `bottom_engaged`; `ribbons` has

@@ -172,3 +172,42 @@ def test_hovering_a_ribbon_fades_the_others_and_leaving_restores_them(drift):
     assert_emphasized(drift, group)
     drift.mouse.move(2, 2)  # off the chart: Plotly unhovers
     assert_emphasized(drift, None)
+
+
+# Each named label's group and whether it's shown: [[group, shown], ...].
+LABELS_SHOWN = """() => {
+    const graph = document.querySelector('.js-plotly-plot');
+    const notes = graph.layout.annotations || [];
+    return [...graph.querySelectorAll('.annotation')]
+        .map((element) => [notes[Number(element.getAttribute('data-index'))],
+                           getComputedStyle(element).display !== 'none'])
+        .filter(([note]) => note && note.name)
+        .map(([note, shown]) => [note.name, shown]);
+}"""
+
+
+def test_a_ribbon_hidden_from_the_legend_takes_its_labels_with_it(drift):
+    """Clicking a legend entry hides its ribbon (Plotly's own) and, with it,
+    the ribbon's right-edge label or peak key; clicking again brings both
+    back."""
+    entry = drift.locator(".legend .traces").nth(0)
+    group = drift.evaluate(
+        "() => document.querySelectorAll('.legend .traces')[0].__data__[0].trace.legendgroup",
+    )
+    assert all(shown for _, shown in drift.evaluate(LABELS_SHOWN))
+    entry.click()
+    drift.wait_for_function(
+        """(group) => document.querySelector('.js-plotly-plot').data
+            .filter((trace) => trace.legendgroup === group)
+            .every((trace) => trace.visible === 'legendonly')""",
+        arg=group,
+    )
+    labels = drift.evaluate(LABELS_SHOWN)
+    assert any(name == group for name, _ in labels)  # it has a label to hide
+    for name, shown in labels:
+        assert shown == (name != group), (name, shown)
+    entry.click()
+    drift.wait_for_function(
+        """() => [...document.querySelectorAll('.js-plotly-plot .annotation')]
+            .every((element) => getComputedStyle(element).display !== 'none')""",
+    )

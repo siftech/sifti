@@ -40,7 +40,7 @@ How it reads:
   at their peak. The legend sits above the plot.
 - Hovering a ribbon, its legend entry, or its label fades the others
   (sifti.style.set_emphasis, done in the page by sifti.js); clicking a
-  legend entry hides or shows its ribbon.
+  legend entry hides or shows its ribbon, and its label with it.
 
 The geometry (drift_geometry) is worked out apart from plotly, so it can be
 tested, and drawn by other means, without a figure.

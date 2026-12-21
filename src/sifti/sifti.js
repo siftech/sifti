@@ -448,6 +448,15 @@
       return;
     }
     graph._siftiEmphasized = group;
+    applyEmphasis(graph);
+  }
+
+  // The chart's emphasis, put on what's drawn now: again after each Plotly
+  // redraw (plotly_afterplot), which replaces the drawn traces, entries, and
+  // labels with fresh ones (Dash can redraw a graph as its hoverData
+  // changes; so do zooming and legend clicks).
+  function applyEmphasis(graph) {
+    var group = graph._siftiEmphasized || null;
     graph.querySelectorAll(".trace, .legend .traces").forEach(function (element) {
       var trace = drawnTrace(element);
       if (trace && trace.legendgroup) {
@@ -500,6 +509,9 @@
     });
     graph.on("plotly_unhover", function () {
       emphasize(graph, null);
+    });
+    graph.on("plotly_afterplot", function () {
+      applyEmphasis(graph);
     });
   }
 

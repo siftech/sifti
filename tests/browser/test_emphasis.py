@@ -4,6 +4,8 @@ or its right-edge label fades every other ribbon (its traces, legend entry,
 and labels) to a fifth; the chart's frame (the poles, the strip) stays; the
 mouse leaving puts everything back."""
 
+import time
+
 import pytest
 
 pytest.importorskip("plotly")
@@ -60,13 +62,39 @@ def faded_groups(page):
     return groups
 
 
-def assert_emphasized(page, group):
-    groups = faded_groups(page)
-    assert groups.get(None, {False}) == {False}  # the frame never fades
-    for each, faded in groups.items():
-        if each is None:
-            continue
-        assert faded == {group is not None and each != group}, (each, faded)
+def mismatches(page, group):
+    """How the page differs from `group` emphasized (None: none faded)."""
+    found = []
+    for each, faded in faded_groups(page).items():
+        wanted = {each is not None and group is not None and each != group}
+        if faded != wanted:
+            found.append((each, sorted(faded)))
+    return found
+
+
+def assert_emphasized(page, group, within=2.0):
+    """`group` emphasized (the frame never faded), allowing a moment for a
+    redraw: Plotly can redraw a chart as it's hovered (Dash setting its
+    hoverData), and sifti.js reapplies the emphasis after each redraw."""
+    deadline = time.monotonic() + within
+    while mismatches(page, group) and time.monotonic() < deadline:
+        page.wait_for_timeout(100)
+    wrong = mismatches(page, group)
+    if wrong:
+        # Say what sifti.js saw: whether it listened to the chart's hover
+        # events, and which group it thinks is hovered.
+        seen = page.evaluate(
+            """() => {
+                const graph = document.querySelector('.js-plotly-plot');
+                return {heard: !!graph._siftiEmphasisHeard,
+                        emphasized: graph._siftiEmphasized === undefined
+                            ? 'never set' : graph._siftiEmphasized};
+            }""",
+        )
+        raise AssertionError(
+            f"wanted {group!r} emphasized; differing (group, faded): {wrong}; "
+            f"sifti.js: {seen}",
+        )
 
 
 def ribbon_groups(page):

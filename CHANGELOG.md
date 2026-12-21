@@ -38,6 +38,8 @@ break things, so such entries start with **Breaking:** and say what to change.
   `marginal`) are described in their docstrings.
 - The remembered-docks tests name their dock group generically, as sifti
   names nothing built on it.
+- Test modules have names of their own (pytest imports each by its file
+  name), and a test keeps them so.
 
 ## 0.41.0 (2026-12-20)
 

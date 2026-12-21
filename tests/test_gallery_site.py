@@ -1,7 +1,7 @@
 """tools/gallery_site.py, the gallery as a static site: its pages say what
 the gallery's do, every link and picture it names is there, it refuses to
 build with pictures missing, and the README's pictures are ones it makes.
-(Taking the pictures needs a browser: tests/browser/test_gallery_site.py.)"""
+(Taking the pictures needs a browser: tests/browser/test_gallery_shots.py.)"""
 
 import html
 import importlib.util

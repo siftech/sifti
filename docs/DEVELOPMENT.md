@@ -121,8 +121,9 @@ poetry run poe site-render    # photograph every example first (a minute or two)
 poetry run python tools/gallery_site.py shots --only tally-pie --out site/shots
 ```
 
-Photographing takes a while (a page at a time, waiting for each one's
-charts to finish drawing), so it's done when wanted: the pictures stay in
+Photographing takes a while, though four photographers work at once
+(`--workers`, each with its own Chromium; most of the time is waiting for
+pages to finish drawing, and the waits overlap), so it's done when wanted: the pictures stay in
 `site/shots/` (ignored by git) between runs, and `poe site` and `poe docs`
 write the pages from whatever is there, with a placeholder for each
 picture missing and a count of them. Re-render after changing how a

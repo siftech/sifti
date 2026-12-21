@@ -40,3 +40,26 @@ def test_a_components_demo_is_photographed_in_each_theme(browser, tmp_path):
     # The card is the same picture at a quarter of the pixels.
     card = tmp_path / gallery_site.thumb_name("tally_pie_basic", "light")
     assert gallery_site._size(card, 1) == gallery_site._size(light)
+
+
+def test_photographers_at_once_take_every_picture_each_once(browser, tmp_path):
+    """Several photographers, each a Chromium in a thread of its own (the
+    fixture's session is this thread's, so they start their own), share the
+    jobs: every picture taken, none twice."""
+    written = gallery_site.shoot(
+        tmp_path,
+        only=["tally-pie", "bar-chart"],
+        workers=2,
+    )
+    examples = ["tally_pie_basic", "bar_chart_grouped", "bar_chart_horizontal"]
+    expected = {
+        tmp_path / gallery_site.shot_name(name, theme)
+        for name in examples
+        for theme in gallery_site.THEMES
+    } | {
+        tmp_path / gallery_site.thumb_name(name, theme)
+        for name in ("tally_pie_basic", "bar_chart_grouped")
+        for theme in gallery_site.THEMES
+    }
+    assert sorted(written) == sorted(expected)  # each once
+    assert all(picture.is_file() for picture in expected)

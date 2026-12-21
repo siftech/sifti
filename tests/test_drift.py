@@ -302,7 +302,7 @@ def test_the_legend_sits_above_the_plot_clear_of_the_dates():
 def test_borders_set_the_drift_apart_from_the_legend_strip_and_dates():
     """A line in the page's text color along the ceiling and the floor, and
     one between the collection strip's bars and its dates (Scott: they ran
-    together)."""
+    together), each spanning the data alone, not the labels' room beyond."""
     pytest.importorskip("plotly")
     from sifti.drift import DriftChart
     from sifti.theme import DARK, LIGHT, Theme, use_theme
@@ -311,13 +311,24 @@ def test_borders_set_the_drift_apart_from_the_legend_strip_and_dates():
     for app in (LIGHT, DARK):
         with use_theme(Theme(app=app)):
             figure = DriftChart(days, ribbons, top_label="a", bottom_label="b")
-        edges = {
-            shape.y0
+        # The data's days: the strip's bars, one a day.
+        strip = next(trace for trace in figure.data if trace.type == "bar")
+        dates = pd.DatetimeIndex(pd.to_datetime(list(strip.x)))
+        borders = [
+            shape
             for shape in figure.layout.shapes
             if shape.type == "line"
             and shape.y0 == shape.y1
             and shape.line.color == app.text
-        }
-        assert {1, -1} <= edges, app.name
-        strip_axis = figure.layout.xaxis2
-        assert strip_axis.showline and strip_axis.linecolor == app.text
+        ]
+        ceiling_and_floor = {shape.y0: shape for shape in borders if shape.y0 != 0}
+        assert set(ceiling_and_floor) == {1, -1}, app.name
+        for shape in ceiling_and_floor.values():
+            assert pd.Timestamp(shape.x0) == dates[0]
+            assert pd.Timestamp(shape.x1) == dates[-1]
+        (foot,) = [shape for shape in borders if shape.y0 == 0]
+        assert foot.yref.startswith("y2")  # the strip's, under its bars
+        assert pd.Timestamp(foot.x0) < dates[0] and pd.Timestamp(foot.x1) > dates[-1]
+        assert pd.Timestamp(foot.x1) - pd.Timestamp(foot.x0) < (
+            dates[-1] - dates[0] + pd.Timedelta(days=2)
+        )

@@ -17,14 +17,16 @@ break things, so such entries start with **Breaking:** and say what to change.
   text color (near black, or near white on a dark page) run along the
   ceiling and the floor, setting the drift apart from the legend and the
   strip, and along the strip's foot, setting its bars apart from the
-  dates.
+  dates; each spans the data alone, not the room kept for labels.
 - The gallery site: `poe site` writes the pages from the pictures already
   taken (seconds), `poe site-render` photographs everything first (as the
   Pages workflow does), and `poe docs` writes the pages and opens them.
-  Photographing waits once per page rather than once per example (about
-  half the time), keeps the gallery's output in a log shown only on
-  failure, and takes a small picture of each component for the home
-  page's cards. Pictures carry their sizes, so pages are laid out before
+  Four photographers work at once (`--workers`), each with its own
+  Chromium, sharing the pages: most of a picture's time is waiting for its
+  page to draw, and the waits overlap. Each waits once per page rather
+  than once per example, the gallery's output goes to a log shown only on
+  failure, and each component gets a small picture for the home page's
+  cards. Pictures carry their sizes, so pages are laid out before
   they arrive, and the side navigation keeps its place from page to page.
 - `poe check` (and so `poe release`) fails when `poetry.lock` doesn't match
   `pyproject.toml` (`poe lock-check`). `poe ready` runs `poe check` and

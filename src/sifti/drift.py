@@ -635,7 +635,7 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
         _ribbon(figure, dates, shape, page, measure, counted, top_label, bottom_label)
     _gaps(figure, geometry, theme)
     _strip(figure, geometry, theme, counted)
-    _borders(figure, theme)
+    _borders(figure, geometry.dates, theme)
     _labels(figure, geometry, theme)
     _events(figure, events, theme)
     figure.update_yaxes(
@@ -950,20 +950,41 @@ def _strip(figure: Any, geometry: DriftGeometry, theme: Any, counted: str) -> No
     )
 
 
-def _borders(figure: Any, theme: Any) -> None:
+def _borders(figure: Any, dates: pd.DatetimeIndex, theme: Any) -> None:
     """Lines in the page's text color (near black, or near white on a dark
     page) along the ceiling and the floor, setting the drift apart from the
     legend above and the collection strip below; and along the strip's
-    foot, setting its bars apart from the dates."""
+    foot, setting its bars apart from the dates. Each spans the data alone
+    (the plot runs on to the right, for the labels): the ceiling and floor
+    from the first day to the last, the strip's foot under its bars, half a
+    day past each end."""
+    if not len(dates):
+        return
     line = {"color": theme.app.text, "width": 1}
     for edge in (1, -1):  # the ceiling and the floor
-        figure.add_hline(y=edge, line=line, layer="above", row=1, col=1)
-    figure.update_xaxes(
-        showline=True,
-        linecolor=theme.app.text,
-        linewidth=1,
-        row=2,
-        col=1,
+        figure.add_shape(
+            type="line",
+            x0=dates[0],
+            x1=dates[-1],
+            y0=edge,
+            y1=edge,
+            xref="x",
+            yref="y",
+            line=line,
+            layer="above",
+        )
+    half_day = pd.Timedelta(hours=12)
+    figure.add_shape(
+        type="line",
+        x0=dates[0] - half_day,
+        x1=dates[-1] + half_day,
+        y0=0,
+        y1=0,
+        # The strip's own axes (make_subplots' second row: x2 shares x).
+        xref="x2",
+        yref="y2",
+        line=line,
+        layer="above",
     )
 
 

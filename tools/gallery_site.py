@@ -30,15 +30,18 @@ from __future__ import annotations
 
 import argparse
 import html
+import queue
 import shutil
 import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import urllib.request
 import webbrowser
 from collections.abc import Iterable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -48,6 +51,9 @@ THEMES = ("light", "dark")  # sifti's built-in themes, by registered name
 SITE_URL = "https://siftech.github.io/sifti/"  # where pages.yml deploys it
 # The component whose whole page (bar, navigation, demo) the README shows.
 SHOWCASE = "effect-plane"
+# Photographers at once (shoot(workers=), --workers): each a Chromium of its
+# own, a few hundred MB; four keeps a laptop, or CI's four-core runner, busy.
+WORKERS = 4
 VIEWPORT = {"width": 1280, "height": 860}
 # Pictures at twice the CSS pixels, so they stay sharp on high-density
 # screens; the pages show them at their CSS size.
@@ -192,79 +198,140 @@ def shoot(
     only: Iterable[str] | None = None,
     themes: Iterable[str] = THEMES,
     browser: Any = None,
+    workers: int = WORKERS,
 ) -> list[Path]:
     """Photograph each example's demo (and the showcase's whole page) in
     each theme, into `out`; returns the pictures written. `address`: a
     gallery already running (by default, one is started); `only`: these
-    components' slugs (by default, all); `browser`: a Playwright Chromium
-    already running (by default, one is launched). Playwright allows one
-    synchronous session per thread, so code already holding one (a test's
-    browser fixture) passes its browser in."""
+    components' slugs (by default, all).
+
+    `workers` photographers work at once, each with its own Chromium,
+    taking the next (component, theme) from one list: most of a picture's
+    time is waiting for its page to finish drawing, and the waits overlap.
+    `browser`: a Playwright Chromium already running, used alone, one page
+    at a time. Playwright allows one synchronous session per thread, so
+    code already holding one (a test's browser fixture) passes its browser
+    in; each photographer's thread has its own."""
     from sifti.gallery.catalog import CATALOG
 
     wanted = set(only) if only is not None else None
     entries = [entry for entry in CATALOG if wanted is None or entry.slug in wanted]
+    jobs = [(entry, theme) for theme in themes for entry in entries]
     out.mkdir(parents=True, exist_ok=True)
     with running_gallery() if address is None else _given(address) as base:
         if browser is not None:
-            return _photograph(browser, base, entries, themes, out)
-        from playwright.sync_api import sync_playwright
+            return _photograph(browser, base, jobs, out)
+        return _photograph_at_once(base, jobs, out, max(1, workers))
+
+
+def _photograph_at_once(
+    base: str,
+    jobs: list[tuple[Any, str]],
+    out: Path,
+    workers: int,
+) -> list[Path]:
+    """shoot()'s pictures, taken by `workers` photographers at once, each in
+    a thread of its own with its own Chromium, taking jobs from one queue
+    (so a slow page holds up no one else). The first failure stops the
+    rest, and is raised."""
+    from playwright.sync_api import sync_playwright
+
+    waiting: queue.Queue = queue.Queue()
+    for job in jobs:
+        waiting.put(job)
+    failed = threading.Event()
+
+    def photographer() -> list[Path]:
+        def next_jobs() -> Iterator[tuple[Any, str]]:
+            while not failed.is_set():
+                try:
+                    yield waiting.get_nowait()
+                except queue.Empty:
+                    return
 
         with sync_playwright() as playwright:
             launched = playwright.chromium.launch()
             try:
-                return _photograph(launched, base, entries, themes, out)
+                return _photograph(launched, base, next_jobs(), out)
+            except BaseException:
+                failed.set()
+                raise
             finally:
                 launched.close()
+
+    photographers = min(workers, len(jobs)) or 1  # no idle Chromium
+    with ThreadPoolExecutor(max_workers=photographers) as pool:
+        running = [pool.submit(photographer) for _ in range(photographers)]
+        # Each photographer's pictures; the first failure, raised, after the
+        # others have stopped.
+        return [picture for done in running for picture in done.result()]
 
 
 def _photograph(
     browser: Any,
     base: str,
-    entries: list[Any],
-    themes: Iterable[str],
+    jobs: Iterable[tuple[Any, str]],
     out: Path,
 ) -> list[Path]:
-    """shoot()'s pictures, taken with `browser` from the gallery at `base`."""
+    """Each job's pictures (a component, in a theme), taken with `browser`
+    from the gallery at `base`, a page per theme kept open between jobs."""
     written: list[Path] = []
-    for theme in themes:
-        context = browser.new_context(
-            viewport=VIEWPORT,
-            device_scale_factor=SCALE,
-            color_scheme=theme if theme in THEMES else None,
+    pages: dict[str, Any] = {}
+    try:
+        for entry, theme in jobs:
+            if theme not in pages:
+                pages[theme] = _themed_page(browser, base, theme)
+            written.extend(_photograph_entry(pages[theme], base, entry, theme, out))
+            print(f"{theme}: {entry.name}", flush=True)
+    finally:
+        for page in pages.values():
+            page.context.close()
+    return written
+
+
+def _themed_page(browser: Any, base: str, theme: str) -> Any:
+    """A page of its own context, drawn in `theme`: the gallery draws each
+    request in the theme its cookie names (sifti.theme.THEME_COOKIE), as a
+    person's choice in its theme menu would."""
+    context = browser.new_context(
+        viewport=VIEWPORT,
+        device_scale_factor=SCALE,
+        color_scheme=theme if theme in THEMES else None,
+    )
+    context.add_cookies([{"name": "sifti_theme", "value": theme, "url": base}])
+    return context.new_page()
+
+
+def _photograph_entry(
+    page: Any, base: str, entry: Any, theme: str, out: Path
+) -> list[Path]:
+    """One component's pictures in one theme: each example's demo, its card,
+    and, for the showcase, its whole page."""
+    written = []
+    page.goto(f"{base}{entry.href}")
+    _settle(page, [f"#gallery-demo-{name}" for name in entry.examples])
+    if entry.slug == SHOWCASE:
+        # The whole page first, as it opens: photographing an element
+        # scrolls the gallery's pane to it.
+        target = out / page_shot_name(entry.slug, theme)
+        page.screenshot(path=str(target), animations="disabled")
+        written.append(target)
+    for name in entry.examples:
+        target = out / shot_name(name, theme)
+        page.locator(f"#gallery-demo-{name}").screenshot(
+            path=str(target),
+            animations="disabled",
         )
-        try:
-            # The gallery draws each request in the theme its cookie names
-            # (sifti.theme.THEME_COOKIE), as a person's choice in its theme
-            # menu would.
-            context.add_cookies([{"name": "sifti_theme", "value": theme, "url": base}])
-            page = context.new_page()
-            for entry in entries:
-                page.goto(f"{base}{entry.href}")
-                _settle(page, [f"#gallery-demo-{name}" for name in entry.examples])
-                if entry.slug == SHOWCASE:
-                    # The whole page first, as it opens: photographing an
-                    # element scrolls the gallery's pane to it.
-                    target = out / page_shot_name(entry.slug, theme)
-                    page.screenshot(path=str(target), animations="disabled")
-                    written.append(target)
-                for name in entry.examples:
-                    demo = page.locator(f"#gallery-demo-{name}")
-                    target = out / shot_name(name, theme)
-                    demo.screenshot(path=str(target), animations="disabled")
-                    written.append(target)
-                # The home page's card: the first example at one pixel per
-                # CSS pixel, a quarter of the full picture's pixels.
-                target = out / thumb_name(entry.examples[0], theme)
-                page.locator(f"#gallery-demo-{entry.examples[0]}").screenshot(
-                    path=str(target),
-                    animations="disabled",
-                    scale="css",
-                )
-                written.append(target)
-                print(f"{theme}: {entry.name}", flush=True)
-        finally:
-            context.close()
+        written.append(target)
+    # The home page's card: the first example at one pixel per CSS pixel, a
+    # quarter of the full picture's pixels.
+    target = out / thumb_name(entry.examples[0], theme)
+    page.locator(f"#gallery-demo-{entry.examples[0]}").screenshot(
+        path=str(target),
+        animations="disabled",
+        scale="css",
+    )
+    written.append(target)
     return written
 
 
@@ -676,6 +743,12 @@ def main(arguments: list[str] | None = None) -> None:
         help="where the pictures are, or go (by default, the site's shots/)",
     )
     parser.add_argument(
+        "--workers",
+        type=int,
+        default=WORKERS,
+        help=f"photographers at once, each its own Chromium (default {WORKERS})",
+    )
+    parser.add_argument(
         "--placeholders",
         action="store_true",
         help="build even with pictures missing, showing placeholders",
@@ -693,7 +766,12 @@ def main(arguments: list[str] | None = None) -> None:
     else:
         shots = chosen.out if chosen.step == "shots" else chosen.out / "shots"
     if chosen.step in ("shots", "all"):
-        written = shoot(shots, address=chosen.address, only=chosen.only)
+        written = shoot(
+            shots,
+            address=chosen.address,
+            only=chosen.only,
+            workers=chosen.workers,
+        )
         print(f"{len(written)} pictures in {shots}")
     if chosen.step in ("build", "all"):
         missing = missing_shots(shots) if chosen.placeholders else []

@@ -332,3 +332,38 @@ def test_borders_set_the_drift_apart_from_the_legend_strip_and_dates():
         assert pd.Timestamp(foot.x1) - pd.Timestamp(foot.x0) < (
             dates[-1] - dates[0] + pd.Timedelta(days=2)
         )
+
+
+def test_the_date_axis_ends_where_the_data_does():
+    """Left to Plotly, the axis ran on past the last day, with ticks (a "May
+    2026" after the data ended) and the dashed middle line; now it spans
+    the data, half a day past each end for the strip's outer bars."""
+    pytest.importorskip("plotly")
+    from sifti.drift import DriftChart
+
+    days, ribbons = sample()
+    figure = DriftChart(days, ribbons, top_label="a", bottom_label="b")
+    strip = next(trace for trace in figure.data if trace.type == "bar")
+    dates = pd.to_datetime(list(strip.x))
+    half_day = pd.Timedelta(hours=12)
+    for axis in (figure.layout.xaxis, figure.layout.xaxis2):
+        start, end = (pd.Timestamp(value) for value in axis.range)
+        assert (start, end) == (dates.min() - half_day, dates.max() + half_day)
+
+
+def test_the_drift_chart_asks_for_emphasis_and_names_labels_for_their_ribbons():
+    """sifti.js fades the other ribbons as one is hovered (by trace, legend
+    entry, or label): the chart asks in its meta, and each label (the
+    right-edge ones and the peak keys) carries its ribbon's legend group."""
+    pytest.importorskip("plotly")
+    from sifti.drift import DriftChart
+
+    days, ribbons = sample()
+    figure = DriftChart(days, ribbons, top_label="a", bottom_label="b")
+    assert figure.layout.meta["sifti"]["emphasis"] is True
+    groups = {trace.legendgroup for trace in figure.data if trace.legendgroup}
+    named = [note for note in figure.layout.annotations if note.name]
+    assert named and {note.name for note in named} <= groups
+    for note in named:
+        key = note.name.removeprefix("ribbon-")
+        assert note.text.startswith(f"<b>{key}</b>")  # its own ribbon's label

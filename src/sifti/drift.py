@@ -37,7 +37,10 @@ How it reads:
 - Labels: each ribbon has a key number (its legend entry: the number and
   its label); ribbons reaching the right edge are labeled there (two lines,
   then "…", the whole label on hover); those ending earlier show their key
-  at their peak.
+  at their peak. The legend sits above the plot.
+- Hovering a ribbon, its legend entry, or its label fades the others
+  (sifti.style.set_emphasis, done in the page by sifti.js); clicking a
+  legend entry hides or shows its ribbon.
 
 The geometry (drift_geometry) is worked out apart from plotly, so it can be
 tested, and drawn by other means, without a figure.
@@ -73,6 +76,7 @@ from .style import (
     StyleKwargs,
     apply_style,
     extend_automatic_margin,
+    set_emphasis,
     with_legend_space,
 )
 from .theme import current_theme, mix, with_alpha
@@ -636,6 +640,13 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
     _gaps(figure, geometry, theme)
     _strip(figure, geometry, theme, counted)
     _borders(figure, geometry.dates, theme)
+    if len(dates):
+        # The dates the data covers, half a day past each end for the strip's
+        # outer bars: left to itself, Plotly ran the axis (its ticks, the
+        # dashed middle line) on past the last day. The right-edge labels
+        # live in the margin, not in the plot.
+        half_day = pd.Timedelta(hours=12)
+        figure.update_xaxes(range=[dates[0] - half_day, dates[-1] + half_day])
     _labels(figure, geometry, theme)
     _events(figure, events, theme)
     figure.update_yaxes(
@@ -663,6 +674,8 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
     # The legend (each ribbon's key and label) sits above the plot, where the
     # template puts every chart's: below, it ran into the strip's dates.
     figure.update_layout(showlegend=bool(geometry.ribbons), hovermode="closest")
+    # Hovering a ribbon, its legend entry, or its label fades the others.
+    set_emphasis(figure)
     room = extend_automatic_margin(style, r=170)
     return apply_style(figure, with_legend_space(room, bool(geometry.ribbons)))
 
@@ -1004,6 +1017,7 @@ def _labels(figure: Any, geometry: DriftGeometry, theme: Any) -> None:
             yref="y",
             text=f"<b>{shape.key}</b> {wrap_label(shape.label)}",
             hovertext=shape.label,
+            name=f"ribbon-{shape.key}",  # its ribbon's group, for emphasis
             showarrow=False,
             xanchor="left",
             xshift=8,
@@ -1018,6 +1032,7 @@ def _labels(figure: Any, geometry: DriftGeometry, theme: Any) -> None:
             y=float(shape.upper[shape.peak]),
             text=f"<b>{shape.key}</b>",
             hovertext=shape.label,
+            name=f"ribbon-{shape.key}",
             showarrow=False,
             yanchor="bottom",
             yshift=2,

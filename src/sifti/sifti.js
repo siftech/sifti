@@ -407,6 +407,129 @@
   document.addEventListener("pointerdown", noteDockWidths, true);
   document.addEventListener("mousedown", noteDockWidths, true);
 
+  // Emphasis on hover (sifti.style.set_emphasis; DriftChart asks for it): in
+  // a chart whose meta asks, hovering a trace, its legend entry, or a label
+  // named for its group (an annotation whose `name` is the group) fades every
+  // other legend group, its traces, entries, and labels, to EMPHASIS_FADE of
+  // their opacity, and leaving puts them back. Traces and labels without a
+  // group (the chart's frame) stay as they are. Only how the drawn SVG looks
+  // changes: no Plotly redraw (which would reset hovering and rebuild the
+  // entry under the mouse), no Dash callback, and the figure Dash holds is
+  // unchanged. Plotly has no event for hovering a legend entry, so entries
+  // and labels are watched here; traces report themselves (plotly_hover).
+  var EMPHASIS_FADE = 0.2;
+
+  function wantsEmphasis(graph) {
+    var meta = graph && graph.layout && graph.layout.meta;
+    return !!(meta && meta.sifti && meta.sifti.emphasis);
+  }
+
+  // The trace a drawn trace or legend entry stands for: Plotly binds each to
+  // its data (d3's __data__, [calcdata], whose first holds the trace).
+  function drawnTrace(element) {
+    var datum = element.__data__;
+    return (datum && datum[0] && datum[0].trace) || null;
+  }
+
+  // An element's opacity: faded (its own times EMPHASIS_FADE), or its own.
+  function fade(element, faded) {
+    if (element._siftiOwnOpacity === undefined) {
+      element._siftiOwnOpacity = element.style.opacity;
+    }
+    var own = element._siftiOwnOpacity;
+    element.style.opacity = faded
+      ? String((own === "" ? 1 : Number(own)) * EMPHASIS_FADE)
+      : own;
+  }
+
+  // Fade every group but `group` (null: none faded).
+  function emphasize(graph, group) {
+    if (graph._siftiEmphasized === group) {
+      return;
+    }
+    graph._siftiEmphasized = group;
+    graph.querySelectorAll(".trace, .legend .traces").forEach(function (element) {
+      var trace = drawnTrace(element);
+      if (trace && trace.legendgroup) {
+        fade(element, !!group && trace.legendgroup !== group);
+      }
+    });
+    var notes = (graph.layout && graph.layout.annotations) || [];
+    graph.querySelectorAll(".annotation").forEach(function (element) {
+      var note = notes[Number(element.getAttribute("data-index"))];
+      if (note && note.name) {
+        fade(element, !!group && note.name !== group);
+      }
+    });
+  }
+
+  // The group a legend entry or a label stands for, or null.
+  function hoveredGroup(graph, target) {
+    var entry = target.closest(".legend .traces");
+    if (entry) {
+      // Plotly binds each entry to its trace (d3's __data__); failing that,
+      // its text names the trace.
+      var trace = drawnTrace(entry);
+      if (!trace) {
+        var text = entry.querySelector(".legendtext");
+        var name = text ? text.textContent : null;
+        trace = (graph.data || []).filter(function (each) {
+          return each.name === name;
+        })[0];
+      }
+      return (trace && trace.legendgroup) || null;
+    }
+    var label = target.closest(".annotation");
+    if (label) {
+      var notes = (graph.layout && graph.layout.annotations) || [];
+      var note = notes[Number(label.getAttribute("data-index"))];
+      return (note && note.name) || null;
+    }
+    return null;
+  }
+
+  // A chart's traces report hovering themselves, once listened to.
+  function listenForHover(graph) {
+    if (graph._siftiEmphasisHeard || typeof graph.on !== "function") {
+      return;
+    }
+    graph._siftiEmphasisHeard = true;
+    graph.on("plotly_hover", function (event) {
+      var point = event && event.points && event.points[0];
+      emphasize(graph, (point && point.data && point.data.legendgroup) || null);
+    });
+    graph.on("plotly_unhover", function () {
+      emphasize(graph, null);
+    });
+  }
+
+  document.addEventListener("mouseover", function (event) {
+    var target = event.target;
+    var graph = target && target.closest ? target.closest(".js-plotly-plot") : null;
+    if (!graph || !wantsEmphasis(graph)) {
+      return;
+    }
+    listenForHover(graph);
+    var group = hoveredGroup(graph, target);
+    if (group) {
+      emphasize(graph, group);
+    }
+  });
+
+  document.addEventListener("mouseout", function (event) {
+    var target = event.target;
+    var graph = target && target.closest ? target.closest(".js-plotly-plot") : null;
+    if (!graph || !wantsEmphasis(graph) || !hoveredGroup(graph, target)) {
+      return;
+    }
+    // Leaving a legend entry or label for something that isn't the same one.
+    var into = event.relatedTarget;
+    var same = into && graph.contains(into) && hoveredGroup(graph, into);
+    if (same !== hoveredGroup(graph, target)) {
+      emphasize(graph, same || null);
+    }
+  });
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start);
   } else {

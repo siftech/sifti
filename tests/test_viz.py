@@ -6,7 +6,12 @@ pytest.importorskip("plotly")
 
 import plotly.graph_objects as go  # noqa: E402
 
-from sifti.style import apply_style, prefers_interactive, set_interactive
+from sifti.style import (
+    apply_style,
+    prefers_interactive,
+    set_emphasis,
+    set_interactive,
+)
 from sifti.theme import DARK, Theme
 
 
@@ -24,6 +29,16 @@ def test_interaction_preference_travels_with_the_figure():
     set_interactive(figure, False)
     assert not prefers_interactive(figure)
     assert not prefers_interactive(go.Figure(figure))  # survives copying
+
+
+def test_emphasis_is_asked_for_beside_other_preferences_in_the_meta():
+    figure = set_interactive(go.Figure(), True)
+    set_emphasis(figure)
+    # Beside the interaction preference, not in place of it.
+    assert figure.layout.meta["sifti"] == {"interactive": True, "emphasis": True}
+    set_emphasis(figure, False)
+    assert figure.layout.meta["sifti"]["emphasis"] is False
+    assert go.Figure(figure).layout.meta["sifti"]["emphasis"] is False  # copies
 
 
 def test_empty_polar_input_gives_a_figure_without_traces():
@@ -1048,3 +1063,33 @@ def test_scatter_charts_wrap_for_dash_and_pass_other_trendlines_on():
     assert type(graph).__name__ in ("Div", "Graph") or hasattr(graph, "children")
     plain = ScatterChart({"x": [1, 2, 3], "y": [3, 4, 6]}, x="x", y="y")
     assert len(plain.data) == 1  # no trendline unless asked
+
+
+def test_polar_labels_sit_on_their_spokes_however_wide_the_figure_is_drawn():
+    """Tangent labels at the circle's center, shifted out in pixels along
+    their spokes, as the marks are: a chart filling a wide panel scattered
+    its side labels when they were fractions of a width assumed square
+    (Scott, 2026-12-21: only the top one, "Russia", sat right)."""
+    import pandas as pd
+
+    from sifti.polar import PolarChart
+
+    poles = ["Russia", "Europe", "Trade", "Energy", "Ukraine"]
+    data = pd.DataFrame({"pole": poles, "share": [0.3, 0.2, 0.25, 0.1, 0.15]})
+    figure = PolarChart(data, r="share", theta="pole")
+    labels = {
+        note.text: note for note in figure.layout.annotations if note.text in poles
+    }
+    assert set(labels) == set(poles)
+    for note in labels.values():
+        # Anchored at the center, in the plot area's own terms, never a
+        # fraction of its width.
+        assert (note.xref, note.yref, note.x, note.y) == ("paper", "paper", 0.5, 0.5)
+    # Every label the same distance out, along its own spoke.
+    distances = {
+        round((note.xshift**2 + note.yshift**2) ** 0.5, 6) for note in labels.values()
+    }
+    assert len(distances) == 1
+    assert labels["Russia"].xshift == pytest.approx(0, abs=1e-9)
+    assert labels["Russia"].yshift > 0
+    assert labels["Europe"].xshift > 0  # clockwise from the top

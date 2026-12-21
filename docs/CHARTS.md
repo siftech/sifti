@@ -39,6 +39,11 @@ sifti's charts, and the conventions any chart built on sifti follows.
    has been applied, else `term`.
 7. **Interactivity.** Small charts with nothing to hover (gauges) call
    `set_interactive(figure, False)`. `WebGraph` follows that preference.
+   Charts whose series cross (the drift chart's ribbons) can call
+   `set_emphasis(figure)`: hovering a trace, its legend entry, or a label
+   named for its legend group (an annotation's `name`) fades every other
+   group to a fifth, until the mouse leaves (sifti.js, in the page; traces
+   and labels without a group stay as they are).
 8. **Click data.** Put each mark's identifying keys (concept or term, `doc_id`,
    ...) in `customdata`, and document the order in the docstring under
    "Click data:". Dash callbacks read `clickData["points"][0]["customdata"]`
@@ -351,11 +356,17 @@ DriftChart(
   where either pole has fewer than `min_documents` (10) in the height
   kernel's window. **Hatched:** gaps in collection (two or more days with
   nothing), never drawn as a dip to zero. A strip under the floor shows
-  what was collected each day; every other month is shaded.
-- **Labels:** each ribbon has a key number and a legend entry; ribbons
-  reaching the right edge are labeled there (two lines, then "…", the
-  whole label on hover), the others at their peak by their key. Colors:
-  a ribbon's `color` column, else the screen's concept colors by label.
+  what was collected each day; every other month is shaded. Lines in the
+  page's text color run along the ceiling, the floor, and the strip's foot,
+  over the data's days alone, and the date axis ends where the data does.
+- **Labels:** each ribbon has a key number and a legend entry (above the
+  plot); ribbons reaching the right edge are labeled there (two lines,
+  then "…", the whole label on hover), the others at their peak by their
+  key. Colors: a ribbon's `color` column, else the screen's concept colors
+  by label.
+- **Hover and the legend:** hovering a ribbon, its legend entry, or its
+  label fades the other ribbons (`set_emphasis`); clicking a legend entry
+  hides or shows its ribbon (Plotly's own).
 
 The frames' columns are in the module's notes: `days` has `collected`,
 `top_total`, `top_engaged`, `bottom_total`, `bottom_engaged`; `ribbons` has

@@ -4,7 +4,12 @@ import pytest
 
 pytest.importorskip("plotly")  # sifti's charts need plotly
 
-from sifti.polar import nice_radius, polar_label_positions, tangent_angle
+from sifti.polar import (
+    nice_radius,
+    polar_label_offsets,
+    polar_label_positions,
+    tangent_angle,
+)
 from sifti.style import resolve_margin
 
 
@@ -27,22 +32,31 @@ def test_tangent_labels_never_read_upside_down():
     ]
 
 
-def test_label_positions_sit_just_outside_the_circle_on_any_aspect():
-    margin = {"l": 30, "r": 30, "t": 30, "b": 30}
-    for width in (300, 400):  # square, then wider than tall
-        top, right = polar_label_positions(
-            [0, 90],
-            width=width,
+def test_label_offsets_sit_just_outside_the_circle_along_each_spoke():
+    """Pixels from the circle's center: the same however wide the figure
+    is drawn (a chart filling a wide panel scattered its side labels when
+    they were fractions of a width assumed square)."""
+    top, right, bottom, lower_left = polar_label_offsets(
+        [0, 90, 180, 225],
+        ring_radius=120,
+        gap=10,
+    )
+    assert top == pytest.approx((0, 130), abs=1e-9)
+    assert right == pytest.approx((130, 0), abs=1e-9)
+    assert bottom == pytest.approx((0, -130), abs=1e-9)
+    assert lower_left == pytest.approx((-130 / 2**0.5, -130 / 2**0.5))
+
+
+def test_label_positions_by_fractions_are_deprecated():
+    with pytest.warns(DeprecationWarning, match="polar_label_offsets"):
+        (top,) = polar_label_positions(
+            [0],
+            width=300,
             height=300,
-            margin=margin,
+            margin={"l": 30, "r": 30, "t": 30, "b": 30},
             gap=10,
         )
-        plot_width, plot_height = width - 60, 240
-        circle_radius = min(plot_width, plot_height) / 2
-        # Back to pixels from the center: circle radius plus the gap, both ways.
-        assert (top[1] - 0.5) * plot_height == pytest.approx(circle_radius + 10)
-        assert (right[0] - 0.5) * plot_width == pytest.approx(circle_radius + 10)
-        assert top[0] == pytest.approx(0.5) and right[1] == pytest.approx(0.5)
+    assert top == pytest.approx((0.5, 0.5 + 130 / 240))
 
 
 def test_margin_keyword_accepts_a_number_or_some_sides():

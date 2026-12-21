@@ -360,6 +360,19 @@ def set_interactive(figure: go.Figure, interactive: bool) -> go.Figure:
     return figure
 
 
+def set_emphasis(figure: go.Figure, emphasis: bool = True) -> go.Figure:
+    """Ask for emphasis on hover, in place; returns figure. In the page
+    (sifti.js), hovering a trace, its legend entry, or a label named for its
+    group (an annotation whose `name` is the group's) fades every other
+    legend group to a fifth of its opacity, until the mouse leaves. Traces
+    and labels without a group (a chart's frame) stay as they are. For
+    charts with several series that cross: DriftChart's ribbons."""
+    existing = figure.layout.meta if isinstance(figure.layout.meta, dict) else {}
+    sifti_meta = {**existing.get("sifti", {}), "emphasis": emphasis}
+    figure.update_layout(meta={**existing, "sifti": sifti_meta})
+    return figure
+
+
 def prefers_interactive(figure: go.Figure) -> bool:
     """The chart's recorded preference; charts that didn't say are interactive."""
     meta = figure.layout.meta

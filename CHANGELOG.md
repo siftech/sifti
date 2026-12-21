@@ -8,6 +8,28 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.42.2 (2026-12-21)
+
+### Added
+
+- Emphasis on hover: `sifti.style.set_emphasis(figure)` asks for it, and
+  sifti.js does it in the page. Hovering a trace, its legend entry, or a
+  label named for its legend group fades every other group (traces,
+  legend entries, labels) to a fifth, until the mouse leaves; traces and
+  labels without a group stay. DriftChart asks for it, and names its
+  right-edge labels and peak keys for their ribbons.
+
+### Fixed
+
+- PolarChart's tangent labels sat off to the sides in a chart filling a
+  wide panel (all but the top and bottom one): they were placed as
+  fractions of a width assumed square. They're placed as the marks are,
+  in pixels from the circle's center along their spokes,
+  `polar_label_offsets`. `polar_label_positions` is deprecated (it goes in
+  0.44.0).
+- DriftChart's date axis ended past the last day, with ticks (and the
+  dashed middle line) after the data; it ends where the data does.
+
 ## 0.42.1 (2026-12-21)
 
 ### Changed

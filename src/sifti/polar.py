@@ -9,6 +9,7 @@ are colored by category (color means one thing per chart; labels aren't marks).
 from __future__ import annotations
 
 import math
+import warnings
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Unpack
 
@@ -83,6 +84,32 @@ def tangent_angle(degrees_clockwise_from_top: float) -> float:
     return angle - 180
 
 
+def polar_label_offsets(
+    angles: Sequence[float],
+    *,
+    ring_radius: float,
+    gap: float,
+) -> list[tuple[float, float]]:
+    """Pixel offsets from the polar circle's center, just outside the circle,
+    for labels at `angles` (degrees clockwise from the top): (right, up).
+
+    In pixels, from the center (the plot area's middle, wherever the circle
+    is inscribed), so a label sits on its spoke however wide the figure is
+    drawn. A chart filling a panel is often much wider than tall, and its
+    width isn't known when the figure is built: fractions of the plot area's
+    width (polar_label_positions) put every label but the top and bottom
+    one off to the sides.
+    """
+    distance = ring_radius + gap
+    return [
+        (
+            distance * math.sin(math.radians(angle)),
+            distance * math.cos(math.radians(angle)),  # up is positive
+        )
+        for angle in angles
+    ]
+
+
 def polar_label_positions(
     angles: Sequence[float],
     *,
@@ -92,13 +119,21 @@ def polar_label_positions(
     gap: float,
 ) -> list[tuple[float, float]]:
     """Paper coordinates just outside the polar circle for labels at `angles`
-    (degrees clockwise from the top).
+    (degrees clockwise from the top), for a figure drawn exactly `width`
+    wide.
 
-    Plotly inscribes the polar circle in the plot area (the figure minus its
-    margins), so the circle's radius is half the plot area's shorter side.
-    Paper coordinates run 0..1 across the plot area on each axis, so the same
-    pixel distance is a different fraction horizontally and vertically.
+    Deprecated (since 0.42.2; goes in 0.44.0): a figure filling its panel
+    isn't drawn at a width known in advance, and then every label but the
+    top and bottom one lands off to the side. Use polar_label_offsets,
+    pixels from the center.
     """
+    warnings.warn(
+        "polar_label_positions is deprecated and goes in sifti 0.44.0: it's "
+        "right only for a figure drawn at exactly `width`; use "
+        "polar_label_offsets (pixel offsets from the circle's center).",
+        DeprecationWarning,
+        stacklevel=2,
+    )
     plot_width = max(width - margin["l"] - margin["r"], 1)
     plot_height = max(height - margin["t"] - margin["b"], 1)
     label_radius = min(plot_width, plot_height) / 2 + gap
@@ -112,6 +147,22 @@ def polar_label_positions(
             ),
         )
     return positions
+
+
+def _ring_radius(style: Mapping[str, Any], margin: Mapping[str, int]) -> float:
+    """The polar circle's radius in pixels: half the plot area's shorter side.
+    A figure without a set width fills its panel, which is taken to be at
+    least as wide as the chart is tall (so the height decides), as panels
+    are; give `w` for a chart narrower than its height."""
+    height = style["h"] if isinstance(style.get("h"), int) else DEFAULT_HEIGHT
+    width = style["w"] if isinstance(style.get("w"), int) else height
+    return (
+        min(
+            max(width - margin["l"] - margin["r"], 1),
+            max(height - margin["t"] - margin["b"], 1),
+        )
+        / 2
+    )
 
 
 def PolarChart(
@@ -339,28 +390,29 @@ def PolarChart(
         )
     else:
         angular_axis["showticklabels"] = False
-        height = style["h"] if isinstance(style.get("h"), int) else DEFAULT_HEIGHT
-        width = style["w"] if isinstance(style.get("w"), int) else height
-        positions = polar_label_positions(
+        offsets = polar_label_offsets(
             list(base_angle.values()),
-            width=width,
-            height=height,
-            margin=margin,
+            ring_radius=_ring_radius(style, margin),
             gap=gap,
         )
-        for text, tint, (x, y), angle in zip(
+        for text, tint, (right, up), angle in zip(
             label_texts,
             label_tints,
-            positions,
+            offsets,
             base_angle.values(),
             strict=True,
         ):
+            # At the circle's center (the plot area's middle), shifted out in
+            # pixels along its spoke, as the marks are: right however wide
+            # the figure is drawn.
             figure.add_annotation(
                 text=text,
-                x=x,
-                y=y,
+                x=0.5,
+                y=0.5,
                 xref="paper",
                 yref="paper",
+                xshift=right,
+                yshift=up,
                 xanchor="center",
                 yanchor="middle",
                 textangle=tangent_angle(angle),
@@ -369,8 +421,6 @@ def PolarChart(
             )
 
     if marks:
-        height = style["h"] if isinstance(style.get("h"), int) else DEFAULT_HEIGHT
-        width = style["w"] if isinstance(style.get("w"), int) else height
         _add_polar_marks(
             figure,
             marks,
@@ -378,11 +428,7 @@ def PolarChart(
             angles=base_angle,
             bar_width=bar_width if mode == "bars" else None,
             colors=color_of_series,
-            ring_radius=min(
-                max(width - margin["l"] - margin["r"], 1),
-                max(height - margin["t"] - margin["b"], 1),
-            )
-            / 2,
+            ring_radius=_ring_radius(style, margin),
             compared_with=marks_compared_with,
             theme=theme,
         )

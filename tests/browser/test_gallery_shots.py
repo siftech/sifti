@@ -20,8 +20,9 @@ _spec.loader.exec_module(gallery_site)
 
 
 def test_a_components_demo_is_photographed_in_each_theme(browser, tmp_path):
-    # `browser` only to skip without Chromium; shoot() launches its own.
-    written = gallery_site.shoot(tmp_path, only=["tally-pie"])
+    # The fixture's browser: Playwright allows one synchronous session per
+    # thread, and the fixture's is open.
+    written = gallery_site.shoot(tmp_path, only=["tally-pie"], browser=browser)
     light, dark = (
         tmp_path / gallery_site.shot_name("tally_pie_basic", theme)
         for theme in gallery_site.THEMES

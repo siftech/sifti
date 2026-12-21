@@ -16,8 +16,9 @@ break things, so such entries start with **Breaking:** and say what to change.
   https://siftech.github.io/sifti/: every component's page, with pictures
   of each example in the light and dark themes (the reader's choice, kept
   in their browser), its code, and its props. `tools/gallery_site.py`
-  photographs the gallery in headless Chromium and writes the pages from
-  its catalog; `poe site` runs both; `.github/workflows/pages.yml` builds
+  photographs the gallery in headless Chromium (its own, or one passed in:
+  Playwright allows one synchronous session per thread) and writes the
+  pages from its catalog; `poe site` runs both; `.github/workflows/pages.yml` builds
   and deploys the site on each version tag. The README shows a component's
   page from it. Each demo in the gallery has an id (`gallery-demo-<example>`)
   for the pictures.

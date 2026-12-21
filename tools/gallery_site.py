@@ -33,6 +33,7 @@ import urllib.request
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
 THEMES = ("light", "dark")  # sifti's built-in themes, by registered name
@@ -143,57 +144,74 @@ def shoot(
     address: str | None = None,
     only: Iterable[str] | None = None,
     themes: Iterable[str] = THEMES,
+    browser: Any = None,
 ) -> list[Path]:
     """Photograph each example's demo (and the showcase's whole page) in
     each theme, into `out`; returns the pictures written. `address`: a
     gallery already running (by default, one is started); `only`: these
-    components' slugs (by default, all)."""
-    from playwright.sync_api import sync_playwright
-
+    components' slugs (by default, all); `browser`: a Playwright Chromium
+    already running (by default, one is launched). Playwright allows one
+    synchronous session per thread, so code already holding one (a test's
+    browser fixture) passes its browser in."""
     from sifti.gallery.catalog import CATALOG
 
     wanted = set(only) if only is not None else None
     entries = [entry for entry in CATALOG if wanted is None or entry.slug in wanted]
     out.mkdir(parents=True, exist_ok=True)
-    written: list[Path] = []
     with running_gallery() if address is None else _given(address) as base:
+        if browser is not None:
+            return _photograph(browser, base, entries, themes, out)
+        from playwright.sync_api import sync_playwright
+
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch()
+            launched = playwright.chromium.launch()
             try:
-                for theme in themes:
-                    context = browser.new_context(
-                        viewport=VIEWPORT,
-                        device_scale_factor=SCALE,
-                        color_scheme=theme if theme in THEMES else None,
-                    )
-                    # The gallery draws each request in the theme its
-                    # cookie names (sifti.theme.THEME_COOKIE), as a person's
-                    # choice in its theme menu would.
-                    context.add_cookies(
-                        [{"name": "sifti_theme", "value": theme, "url": base}],
-                    )
-                    page = context.new_page()
-                    for entry in entries:
-                        page.goto(f"{base}{entry.href}")
-                        for name in entry.examples:
-                            _settle(page, f"#gallery-demo-{name}")
-                        if entry.slug == SHOWCASE:
-                            # The whole page first, as it opens: photographing
-                            # an element scrolls the gallery's pane to it.
-                            target = out / page_shot_name(entry.slug, theme)
-                            page.screenshot(path=str(target), animations="disabled")
-                            written.append(target)
-                        for name in entry.examples:
-                            target = out / shot_name(name, theme)
-                            page.locator(f"#gallery-demo-{name}").screenshot(
-                                path=str(target),
-                                animations="disabled",
-                            )
-                            written.append(target)
-                        print(f"{theme}: {entry.name}", flush=True)
-                    context.close()
+                return _photograph(launched, base, entries, themes, out)
             finally:
-                browser.close()
+                launched.close()
+
+
+def _photograph(
+    browser: Any,
+    base: str,
+    entries: list[Any],
+    themes: Iterable[str],
+    out: Path,
+) -> list[Path]:
+    """shoot()'s pictures, taken with `browser` from the gallery at `base`."""
+    written: list[Path] = []
+    for theme in themes:
+        context = browser.new_context(
+            viewport=VIEWPORT,
+            device_scale_factor=SCALE,
+            color_scheme=theme if theme in THEMES else None,
+        )
+        try:
+            # The gallery draws each request in the theme its cookie names
+            # (sifti.theme.THEME_COOKIE), as a person's choice in its theme
+            # menu would.
+            context.add_cookies([{"name": "sifti_theme", "value": theme, "url": base}])
+            page = context.new_page()
+            for entry in entries:
+                page.goto(f"{base}{entry.href}")
+                for name in entry.examples:
+                    _settle(page, f"#gallery-demo-{name}")
+                if entry.slug == SHOWCASE:
+                    # The whole page first, as it opens: photographing an
+                    # element scrolls the gallery's pane to it.
+                    target = out / page_shot_name(entry.slug, theme)
+                    page.screenshot(path=str(target), animations="disabled")
+                    written.append(target)
+                for name in entry.examples:
+                    target = out / shot_name(name, theme)
+                    page.locator(f"#gallery-demo-{name}").screenshot(
+                        path=str(target),
+                        animations="disabled",
+                    )
+                    written.append(target)
+                print(f"{theme}: {entry.name}", flush=True)
+        finally:
+            context.close()
     return written
 
 

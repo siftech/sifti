@@ -33,8 +33,10 @@ break things, so such entries start with **Breaking:** and say what to change.
   default (`volume_gap=0`, `marginal_gap=0`; they were 0.03 and 0.01).
 - `EffectPlane`'s reference lines are solid, 1.5 px, in the theme's muted
   text color (they were thin and dashed, and looked unfinished), and the
-  vertical line's label sits just inside the plot's top, beside the line:
-  above it, it overlapped the legend.
+  vertical line's label sits just inside the plot's top, beside the line
+  (above it, it overlapped the legend), and the horizontal line's inside
+  the plot's right end, just above the line, reading across (turned along
+  the plot's right edge, outside it, a long label was cut off).
 
 ### Removed
 

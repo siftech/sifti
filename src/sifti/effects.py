@@ -162,12 +162,13 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
 
     x_line, y_line: where the reference lines cross each axis (0, "like the
     rest", for effects; None for none), solid lines labeled x_line_label
-    (inside the plot's top, right of the vertical line) and y_line_label (at
-    the right of the horizontal one). Rows missing x or y aren't drawn.
+    (inside the plot's top, right of the vertical line) and y_line_label
+    (inside the plot's right end, just above the horizontal one). Rows missing x or y aren't drawn.
 
     Arguments: x_line_label: the label inside the plot's top, beside the vertical
     line (x at zero);
-    y_line_label: the label at the right of the horizontal line (y at zero).
+    y_line_label: the label inside the plot's right end, just above the
+    horizontal line (y at zero).
     """
     theme = current_theme(style.get("theme"))
     frame = data.dropna(subset=[x, y]).copy()
@@ -321,8 +322,9 @@ def _reference_lines(
     them it falls on (dashed, they looked unfinished). The vertical line's
     label sits just inside the plot's top edge, right of the line: above the
     plot it shared the strip where the legend goes, and overlapped it. The
-    horizontal line's label stands at the plot's right, turned to run along
-    the edge.
+    horizontal line's label sits just above the line at the plot's right end,
+    reading across: turned to run up the plot's right edge, outside it, a
+    long label ("reaches it like the rest") was cut off by the margin.
 
     The labels are annotations placed here, anchor by anchor, rather than
     through add_vline's annotation_position, so where they go is written in
@@ -352,13 +354,14 @@ def _reference_lines(
                 text=y_line_label,
                 font=font,
                 showarrow=False,
-                textangle=-90,
                 x=1,
                 xref="x domain",
-                xanchor="left",
+                xanchor="right",
+                xshift=-4,  # clear of the plot's edge
                 y=y_line,
                 yref="y",
-                yanchor="middle",
+                yanchor="bottom",
+                yshift=2,  # clear of the line
             )
 
 

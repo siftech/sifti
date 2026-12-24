@@ -160,9 +160,12 @@ def test_reference_lines_are_solid_and_the_top_label_stays_inside_the_plot():
     # At the plot's top edge, hanging down into it, right of the line.
     assert (top.yref, top.y, top.yanchor) == ("y domain", 1, "top")
     assert (top.xref, top.x, top.xanchor) == ("x", 0, "left")
-    # At the plot's right, turned along the edge, beside the horizontal line.
-    assert (right.xref, right.x, right.xanchor) == ("x domain", 1, "left")
-    assert (right.yref, right.y, right.textangle) == ("y", 0, -90)
+    # Inside the plot's right end, just above the horizontal line, reading
+    # across: turned along the edge, outside the plot, a long label was cut
+    # off by the right margin.
+    assert (right.xref, right.x, right.xanchor) == ("x domain", 1, "right")
+    assert (right.yref, right.y, right.yanchor) == ("y", 0, "bottom")
+    assert right.textangle is None
 
 
 def test_shares_are_percentages_with_lines_where_the_caller_puts_them():

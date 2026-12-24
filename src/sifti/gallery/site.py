@@ -150,7 +150,7 @@ def _wait_for(process: subprocess.Popen, address: str, timeout: float) -> None:
                 raise RuntimeError(
                     f"the gallery didn't answer at {address} in {timeout:.0f} s",
                 ) from None
-            time.sleep(0.5)
+            time.sleep(0.1)  # it answers within seconds: don't overshoot
 
 
 def _show_tail(log_path: Path, lines: int = 40) -> None:

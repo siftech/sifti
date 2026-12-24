@@ -38,6 +38,10 @@ break things, so such entries start with **Breaking:** and say what to change.
   the plot's right end, just above the line, reading across (turned along
   the plot's right edge, outside it, a long label was cut off).
 
+- `python -m sifti.gallery.site` notices the gallery it started is
+  answering sooner (it checks every 0.1 s, not 0.5 s). Its two browser
+  tests are one, sharing one gallery: about half the time.
+
 ### Removed
 
 - **Breaking:** `sifti.polar.polar_label_positions`, deprecated since

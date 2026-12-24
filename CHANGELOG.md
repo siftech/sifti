@@ -8,6 +8,15 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.44.1 (2026-12-24)
+
+### Changed
+
+- Quicker tests: the gallery's tests draw each example once, on its page,
+  as the gallery does (they drew every example twice, and were a quarter
+  of the suite's time). A failing example's error is named in the page
+  test's failure.
+
 ## 0.44.0 (2026-12-24)
 
 ### Added

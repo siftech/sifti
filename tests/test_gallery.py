@@ -35,20 +35,27 @@ def test_every_entry_is_in_a_category_and_imports():
     "name",
     sorted({name for entry in CATALOG for name in entry.examples}),
 )
-def test_every_example_runs_and_shows_its_own_code(name):
+def test_every_example_shows_its_own_code(name):
+    """What each example says and shows; whether it draws is the page
+    test's, below, which draws it as the gallery does (here as well, every
+    example was drawn twice: a quarter of the suite's time was the
+    gallery's)."""
     shown = catalog.example(name)
     assert shown.caption and not shown.caption.startswith('"')
     assert '"""' not in shown.code.split("\n")[0]  # the caption isn't repeated
     assert "def example():" in shown.code
-    assert shown.draw() is not None  # what the demo draws
 
 
-@pytest.mark.parametrize("entry", CATALOG, ids=lambda entry: entry.slug)
-def test_every_entry_page_draws(entry):
-    page = pages.page_for(entry.href)
-    seen = text_of(page)
-    assert entry.name in seen and f"from {entry.module} import {entry.name}" in seen
-    assert "This example failed" not in seen
+def pieces_of(component):
+    """A component tree's components, the tree's root first."""
+    if isinstance(component, (list, tuple)):
+        for each in component:
+            yield from pieces_of(each)
+        return
+    if not hasattr(component, "to_plotly_json"):
+        return
+    yield component
+    yield from pieces_of(list(component.to_plotly_json().get("props", {}).values()))
 
 
 def find_id(component, wanted):
@@ -66,14 +73,24 @@ def find_id(component, wanted):
     return find_id(list(props.values()), wanted)
 
 
-def test_each_demo_alone_has_an_id_for_the_sites_pictures():
-    tally = next(entry for entry in CATALOG if entry.name == "TallyPie")
-    page = pages.page_for(tally.href)
-    for name in tally.examples:
+@pytest.mark.parametrize("entry", CATALOG, ids=lambda entry: entry.slug)
+def test_every_entry_page_draws_each_example(entry):
+    """Each example drawn once, as the gallery draws it: on its page, which
+    shows a failing example's error in its place rather than failing."""
+    page = pages.page_for(entry.href)
+    seen = text_of(page)
+    assert entry.name in seen and f"from {entry.module} import {entry.name}" in seen
+    failures = [
+        str(alert.children)
+        for alert in pieces_of(page)
+        if getattr(alert, "title", None) == "This example failed"
+    ]
+    assert failures == [], f"examples on {entry.slug}'s page failed: {failures}"
+    for name in entry.examples:
         demo = find_id(page, f"gallery-demo-{name}")
-        assert demo is not None, name
-        # Just the demo: no tabs, no padding, nothing else photographed.
-        assert "style" not in demo.to_plotly_json()["props"]
+        assert demo is not None and demo.children is not None, name  # it drew
+        # Just the demo, for the site's pictures: no tabs, no padding.
+        assert "style" not in demo.to_plotly_json()["props"], name
 
 
 def test_props_come_from_the_signature_and_what_the_docstring_says():

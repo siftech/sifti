@@ -1,5 +1,5 @@
-"""A gallery as an app: a bar (the library's name, linking Home; a search
-box for components; the theme), the components down the side, by category,
+"""A gallery as an app: a bar (the library's logo, or its name, linking
+Home; a search box for components; a light and dark toggle), the components down the side, by category,
 and the page the address names.
 
     python -m sifti.gallery                 # sifti's, on http://localhost:8060
@@ -11,6 +11,7 @@ A library's own `python -m mylib.gallery` can be main("mylib.gallery:GALLERY").
 
 from __future__ import annotations
 
+import base64
 from functools import lru_cache
 from typing import Any
 
@@ -20,7 +21,7 @@ from pydantic_settings import SettingsConfigDict
 
 from sifti.gallery.core import Gallery, load_gallery
 from sifti.gallery.pages import page_for
-from sifti.mantine import ThemeChooser
+from sifti.mantine import ThemeToggle
 from sifti.notifications import NotificationCenter
 from sifti.server import ServerSettings, create_server, mount_dash, run
 from sifti.shell import AppBar, AppPage, SideNav
@@ -64,13 +65,31 @@ def search_box(gallery: Gallery) -> Any:
     )
 
 
+def bar_logo(gallery: Gallery) -> str | None:
+    """The gallery's logo for the bar, which is dark whatever the page's
+    theme: its "dark" logo, inlined as a data URI (the app serves no files of
+    the library's), or None without one."""
+    file = (gallery.logos or {}).get("dark")
+    if file is None or not file.exists():
+        return None
+    kinds = {".svg": "image/svg+xml", ".png": "image/png"}
+    kind = kinds.get(file.suffix.lower(), "application/octet-stream")
+    return f"data:{kind};base64,{base64.b64encode(file.read_bytes()).decode()}"
+
+
 def layout(gallery: Gallery) -> Any:
     """The frame: the bar, the side navigation, and the page, which follows
-    the address (no reload: the links and the search change it)."""
+    the address (no reload: the links and the search change it). The bar
+    shows the library's logo when it has one (the logo is its name, so the
+    name isn't repeated as text), and a toggle between the light and dark
+    themes, the two the static site pictures."""
+    logo = bar_logo(gallery)
     bar = AppBar(
-        gallery.name,
+        None if logo else gallery.name,
         left=[search_box(gallery)],
-        right=[ThemeChooser()],
+        right=[ThemeToggle()],
+        logo=logo,
+        logo_alt=gallery.name,
         href="/",
     )
     body = html.Div(

@@ -7,7 +7,6 @@ pytest.importorskip("plotly")  # sifti's charts need plotly
 from sifti.polar import (
     nice_radius,
     polar_label_offsets,
-    polar_label_positions,
     tangent_angle,
 )
 from sifti.style import resolve_margin
@@ -45,18 +44,6 @@ def test_label_offsets_sit_just_outside_the_circle_along_each_spoke():
     assert right == pytest.approx((130, 0), abs=1e-9)
     assert bottom == pytest.approx((0, -130), abs=1e-9)
     assert lower_left == pytest.approx((-130 / 2**0.5, -130 / 2**0.5))
-
-
-def test_label_positions_by_fractions_are_deprecated():
-    with pytest.warns(DeprecationWarning, match="polar_label_offsets"):
-        (top,) = polar_label_positions(
-            [0],
-            width=300,
-            height=300,
-            margin={"l": 30, "r": 30, "t": 30, "b": 30},
-            gap=10,
-        )
-    assert top == pytest.approx((0.5, 0.5 + 130 / 240))
 
 
 def test_margin_keyword_accepts_a_number_or_some_sides():

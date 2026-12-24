@@ -8,6 +8,39 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.44.0 (2026-12-24)
+
+### Added
+
+- `sifti.mantine.ThemeToggle(light="light", dark="dark")`: a light theme
+  and a dark one behind one button, a moon or a sun, with a tooltip; it
+  keeps the choice as `ThemeChooser` does, and takes the bar's colors on an
+  `AppBar`.
+- `AppBar(logo_alt=...)`: the logo's text for screen readers, for a logo
+  that is the brand's only name.
+- A gallery's app shows its dark logo in the bar, in place of the name, and
+  switches between the light and dark themes with `ThemeToggle` (the
+  four-theme chooser made the bar four lines tall). sifti's gallery shows
+  `TimelineDensity` with its volume strip, marginal, and inner title too.
+
+### Changed
+
+- **Breaking (looks):** `TimelineDensity` colors by the square root of its
+  counts by default (`emphasis="sqrt"`), lifting sparse regions that raw
+  counts left at the scale's dark end; its contour labels are off with it.
+  `emphasis="linear"` brings back raw counts and their labels.
+- `TimelineDensity`'s volume strip and marginal column meet the map by
+  default (`volume_gap=0`, `marginal_gap=0`; they were 0.03 and 0.01).
+- `EffectPlane`'s reference lines are solid, 1.5 px, in the theme's muted
+  text color (they were thin and dashed, and looked unfinished), and the
+  vertical line's label sits just inside the plot's top, beside the line:
+  above it, it overlapped the legend.
+
+### Removed
+
+- **Breaking:** `sifti.polar.polar_label_positions`, deprecated since
+  0.42.2: use `polar_label_offsets` (pixels from the circle's center).
+
 ## 0.43.0 (2026-12-21)
 
 ### Added

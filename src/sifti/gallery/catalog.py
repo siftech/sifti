@@ -185,7 +185,7 @@ CATALOG = (
             "Where a value falls over time, as a density in the theme's sequential scale."
         ),
         target="sifti.timeline.TimelineDensity",
-        examples=("timeline_density_basic",),
+        examples=("timeline_density_basic", "timeline_density_strips"),
         guide="CHARTS.md",
     ),
     Entry(

@@ -148,6 +148,23 @@ def test_effect_axes_are_symmetric_around_their_lines():
     assert label.text == "leans like the rest"
 
 
+def test_reference_lines_are_solid_and_the_top_label_stays_inside_the_plot():
+    """Above the plot, the vertical line's label shared the legend's strip
+    and overlapped its entries; dashed, the lines looked unfinished."""
+    figure = plane(x_line_label="leans like the rest", y_line_label="reaches")
+    for line in figure.layout.shapes:
+        assert line.line.dash is None  # solid
+        assert line.line.width == 1.5
+    top, right = figure.layout.annotations
+    assert top.text == "leans like the rest"
+    # At the plot's top edge, hanging down into it, right of the line.
+    assert (top.yref, top.y, top.yanchor) == ("y domain", 1, "top")
+    assert (top.xref, top.x, top.xanchor) == ("x", 0, "left")
+    # At the plot's right, turned along the edge, beside the horizontal line.
+    assert (right.xref, right.x, right.xanchor) == ("x domain", 1, "left")
+    assert (right.yref, right.y, right.textangle) == ("y", 0, -90)
+
+
 def test_shares_are_percentages_with_lines_where_the_caller_puts_them():
     shares = topics().assign(lean=[0.9, 0.4, 0.3, 0.6, 0.5, 0.5])
     figure = EffectPlane(

@@ -700,6 +700,15 @@ changes theme by being drawn again. Put it in a sheet:
 Sheet("theme", tr("Theme"), ThemeChooser(), kind="modal")
 ```
 
+For just a light and a dark theme, `ThemeToggle()` is one button on the
+bar: a moon while the page is light, a sun while it's dark, switching to
+the other (`ThemeToggle(light="narrow light", dark="amber on black")` for
+other pairs). It keeps the choice as the chooser does.
+
+```python
+AppBar("myapp", right=[ThemeToggle()])
+```
+
 Build the layout in a function (as `mount_dash`'s `layout=lambda: ...`), so
 each page load is drawn in its user's theme. `mount_dash` installs what it
 needs (`install_theme`): every request, callbacks included, is drawn in its

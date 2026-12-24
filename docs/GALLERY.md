@@ -135,9 +135,13 @@ both. With `--placeholders`, `build` writes the pages from whatever pictures
 The site uses relative links only, so it works from disk and under any
 path.
 
-For the site's bar and tab, give the gallery its logos:
+For the bars and the site's tab, give the gallery its logos:
 `logos={"light": path, "dark": path, "mark": path}` (files in your
-repository; the site copies them). Without them, the bar shows its name.
+repository; the site copies them). The app's bar, which is always dark,
+shows the dark logo in place of the name; the site's shows the logo for its
+theme. Without them, both bars show the name. The app's bar switches
+between the light and dark themes (`ThemeToggle`), the two the site
+pictures.
 For a README picture, give `site_url` (where you publish it) and
 `showcase` (an entry's slug): the site also pictures that entry's whole
 page, as `shots/page-<slug>-light.png` and `-dark.png`.

@@ -60,6 +60,7 @@ UNSIZED = 12  # every point's diameter, without a size column
 FILL_OPACITY = 0.45
 LABELS = 14  # points labeled, at most
 AXIS_ROOM = 1.15  # an effects axis reaches this far past its farthest point
+REFERENCE_LINE_WIDTH = 1.5  # px: the lines at even odds, solid
 
 
 def point_sizes(values: Sequence[float] | pd.Series) -> list[float]:
@@ -160,11 +161,12 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
     bound. hover: more columns for each point's hover text.
 
     x_line, y_line: where the reference lines cross each axis (0, "like the
-    rest", for effects; None for none), labeled x_line_label (at the top of
-    the vertical line) and y_line_label (at the right of the horizontal
-    one). Rows missing x or y aren't drawn.
+    rest", for effects; None for none), solid lines labeled x_line_label
+    (inside the plot's top, right of the vertical line) and y_line_label (at
+    the right of the horizontal one). Rows missing x or y aren't drawn.
 
-    Arguments: x_line_label: the label at the top of the vertical line (x at zero);
+    Arguments: x_line_label: the label inside the plot's top, beside the vertical
+    line (x at zero);
     y_line_label: the label at the right of the horizontal line (y at zero).
     """
     theme = current_theme(style.get("theme"))
@@ -314,33 +316,50 @@ def _reference_lines(
     x_line_label: str | None,
     y_line_label: str | None,
 ) -> None:
-    """The lines a point is read against, dashed, each labeled where it
-    leaves the plot (the vertical at the top, the horizontal at the right)."""
-    line = {"color": theme.app.border, "width": 1, "dash": "dash"}
+    """The lines a point is read against: solid and a little heavy, in the
+    theme's muted text color, since every point is read by which side of
+    them it falls on (dashed, they looked unfinished). The vertical line's
+    label sits just inside the plot's top edge, right of the line: above the
+    plot it shared the strip where the legend goes, and overlapped it. The
+    horizontal line's label stands at the plot's right, turned to run along
+    the edge.
+
+    The labels are annotations placed here, anchor by anchor, rather than
+    through add_vline's annotation_position, so where they go is written in
+    sifti and can be tested.
+    """
+    line = {"color": theme.app.muted_text, "width": REFERENCE_LINE_WIDTH}
     font = {"color": theme.app.muted_text, "size": 11}
-
-    def labeled(text: str | None, **placement: Any) -> dict[str, Any]:
-        # No label, no annotation (an empty one would still take a hover).
-        if not text:
-            return {}
-        return {"annotation_text": text, "annotation_font": font, **placement}
-
     if x_line is not None:
-        figure.add_vline(
-            x=x_line,
-            line=line,
-            **labeled(x_line_label, annotation_position="top"),
-        )
+        figure.add_vline(x=x_line, line=line)
+        if x_line_label:  # no label, no annotation (an empty one takes a hover)
+            figure.add_annotation(
+                text=x_line_label,
+                font=font,
+                showarrow=False,
+                x=x_line,
+                xref="x",
+                xanchor="left",
+                xshift=4,  # clear of the line
+                y=1,
+                yref="y domain",
+                yanchor="top",
+            )
     if y_line is not None:
-        figure.add_hline(
-            y=y_line,
-            line=line,
-            **labeled(
-                y_line_label,
-                annotation_position="right",
-                annotation_textangle=-90,
-            ),
-        )
+        figure.add_hline(y=y_line, line=line)
+        if y_line_label:
+            figure.add_annotation(
+                text=y_line_label,
+                font=font,
+                showarrow=False,
+                textangle=-90,
+                x=1,
+                xref="x domain",
+                xanchor="left",
+                y=y_line,
+                yref="y",
+                yanchor="middle",
+            )
 
 
 def _hover(

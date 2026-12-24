@@ -554,7 +554,9 @@ def test_density_payload_stays_small_however_many_rows():
             "score": rng.uniform(-1, 1, rows),
         },
     )
-    figure = TimelineDensity(data, value="score")
+    # Linear emphasis, so the map's z holds raw counts to add up (the default,
+    # "sqrt", colors their square roots).
+    figure = TimelineDensity(data, value="score", emphasis="linear")
     assert len(figure.to_json()) < 500_000  # raw points would be ~7 MB
     counted = np.asarray(figure.data[0].z)[1:-1, 1:-1]  # inside the edge copies
     assert int(counted.sum()) == rows  # every row counted
@@ -1093,3 +1095,43 @@ def test_polar_labels_sit_on_their_spokes_however_wide_the_figure_is_drawn():
     assert labels["Russia"].xshift == pytest.approx(0, abs=1e-9)
     assert labels["Russia"].yshift > 0
     assert labels["Europe"].xshift > 0  # clockwise from the top
+
+
+def test_density_defaults_lift_sparse_regions_and_join_the_strips_to_the_map():
+    """Square-root emphasis by default (raw counts left most of a map at the
+    scale's dark end), and the volume strip and marginal column touch the
+    map unless a gap is asked for."""
+    import numpy as np
+    import pandas as pd
+
+    from sifti.timeline import TimelineDensity
+
+    rng = np.random.default_rng(1)
+    rows = 400
+    data = pd.DataFrame(
+        {
+            "published_date": pd.Timestamp("2014-01-01", tz="UTC")
+            + pd.to_timedelta(rng.integers(0, 120, rows), unit="D"),
+            "score": rng.uniform(-1, 1, rows),
+        },
+    )
+    figure = TimelineDensity(data, value="score", volume=True, marginal=True)
+    raw = TimelineDensity(data, value="score", emphasis="linear")
+    counted = np.asarray(raw.data[0].z, dtype=float)
+    assert np.allclose(np.asarray(figure.data[0].z, dtype=float), np.sqrt(counted))
+    assert figure.layout.yaxis.domain[1] == figure.layout.yaxis2.domain[0]
+    assert figure.layout.xaxis.domain[1] == figure.layout.xaxis2.domain[0]
+    apart = TimelineDensity(
+        data,
+        value="score",
+        volume=True,
+        volume_gap=0.03,
+        marginal=True,
+        marginal_gap=0.01,
+    )
+    assert apart.layout.yaxis2.domain[0] - apart.layout.yaxis.domain[1] == (
+        pytest.approx(0.03)
+    )
+    assert apart.layout.xaxis2.domain[0] - apart.layout.xaxis.domain[1] == (
+        pytest.approx(0.01)
+    )

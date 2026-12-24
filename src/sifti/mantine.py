@@ -566,6 +566,10 @@ THEME_CHOOSER = "sifti-theme-chooser"  # pattern-matching id types, by name
 THEME_CHOSEN = "sifti-theme-chosen"
 THEME_RELOAD = "sifti-theme-reload"
 THEME_SWATCH = "sifti-theme-swatch"  # one of a theme's colors, as a dot
+THEME_TOGGLE = "sifti-theme-toggle"  # ThemeToggle's button, by name
+THEME_TOGGLE_TARGET = "sifti-theme-toggle-target"  # the theme it switches to
+THEME_TOGGLED = "sifti-theme-toggled"
+THEME_TOGGLE_RELOAD = "sifti-theme-toggle-reload"
 
 
 def theme_label(name: str) -> str:
@@ -639,6 +643,97 @@ def ThemeChooser(
     )
 
 
+def ThemeToggle(
+    light: str = "light",
+    dark: str = "dark",
+    *,
+    name: str = "toggle",
+    size: str = "lg",
+) -> Any:
+    """A light theme and a dark one, a button to switch between them: a moon
+    while the user's theme is anything but `dark` (to switch to it), a sun
+    while it's `dark` (to switch to `light`), with a tooltip saying which.
+    For an app offering just the two, where ThemeChooser's list of every
+    registered theme would be more than it needs. Switching keeps the
+    choice for the user (sifti.theme.set_user_theme: a cookie) and reloads
+    the page, as ThemeChooser does, with the same needs: install_theme
+    (mount_dash does it) and sifti's own callbacks. On an AppBar it takes
+    the bar's colors. Build it in a layout function, so it shows each
+    user's own theme.
+
+    Arguments: light, dark: the two themes, by registered name; name: the
+    toggle's key, for a page with more than one; size: Mantine's ActionIcon
+    size.
+    """
+    from dash import dcc, html
+
+    from .i18n import tr
+    from .theme import default_theme_name, theme_named, user_theme_name
+
+    theme_named(light), theme_named(dark)  # an unknown name fails here
+    in_dark = (user_theme_name() or default_theme_name()) == dark
+    target = light if in_dark else dark
+    hint = (
+        tr("Switch to the light theme") if in_dark else tr("Switch to the dark theme")
+    )
+    return html.Div(
+        [
+            dmc.Tooltip(
+                dmc.ActionIcon(
+                    Icon("tabler:sun" if in_dark else "tabler:moon", width=18),
+                    id={"type": THEME_TOGGLE, "name": name},
+                    variant="subtle",
+                    color="gray",
+                    size=size,
+                    n_clicks=0,
+                ),
+                label=hint,
+                withArrow=True,
+            ),
+            dcc.Store(id={"type": THEME_TOGGLE_TARGET, "name": name}, data=target),
+            dcc.Store(id={"type": THEME_TOGGLED, "name": name}),
+            dcc.Store(id={"type": THEME_TOGGLE_RELOAD, "name": name}),
+        ],
+        className="sifti-theme-toggle",
+    )
+
+
+def _register_theme_toggle() -> None:
+    """The toggle's two callbacks, on sifti's own list, as the chooser's:
+    the theme kept (the server sets the cookie), then the page reloaded."""
+    import dash
+    from dash import MATCH, Input, Output, State
+
+    from . import theme as themes
+    from .callbacks import sifti_callback, sifti_clientside_callback
+
+    @sifti_callback(
+        Output({"type": THEME_TOGGLED, "name": MATCH}, "data"),
+        Input({"type": THEME_TOGGLE, "name": MATCH}, "n_clicks"),
+        State({"type": THEME_TOGGLE_TARGET, "name": MATCH}, "data"),
+        prevent_initial_call=True,
+    )
+    def _theme_toggled(clicks: int | None, target: str | None) -> Any:
+        if not clicks or not target:
+            return dash.no_update
+        themes.set_user_theme(target)
+        return target
+
+    sifti_clientside_callback(
+        """
+        function (toggled) {
+            if (toggled) {
+                window.location.reload();  // drawn again, in the other theme
+            }
+            return window.dash_clientside.no_update;
+        }
+        """,
+        Output({"type": THEME_TOGGLE_RELOAD, "name": MATCH}, "data"),
+        Input({"type": THEME_TOGGLED, "name": MATCH}, "data"),
+        prevent_initial_call=True,
+    )
+
+
 def _register_theme_chooser() -> None:
     """The chooser's two callbacks, on sifti's own list: the choice kept
     (the server sets the cookie), then the page reloaded (in the browser,
@@ -677,6 +772,7 @@ def _register_theme_chooser() -> None:
 
 try:
     _register_theme_chooser()
+    _register_theme_toggle()
 except ImportError:  # no Dash: nothing to choose with
     pass
 
@@ -767,10 +863,15 @@ __all__ = [
     "ScoreRing",
     "StreamedReply",
     "THEME_CHOOSER",
+    "THEME_TOGGLE",
+    "THEME_TOGGLED",
+    "THEME_TOGGLE_RELOAD",
+    "THEME_TOGGLE_TARGET",
     "THEME_CHOSEN",
     "THEME_RELOAD",
     "THEME_SWATCH",
     "ThemeChooser",
+    "ThemeToggle",
     "USER_MENU_TRIGGER",
     "UserMenu",
     "_attachments_callback",

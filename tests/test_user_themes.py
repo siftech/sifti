@@ -173,7 +173,8 @@ def test_choosing_keeps_the_choice_then_reloads_the_page(monkeypatch):
     entries = [
         entry
         for entry in registered_callbacks()
-        if "theme" in str(entry.first_output.component_id)
+        if entry.first_output.component_id.get("type")
+        in ("sifti-theme-chosen", "sifti-theme-reload")
     ]
     chosen, reload = entries
     assert not chosen.clientside and reload.clientside
@@ -188,3 +189,62 @@ def test_choosing_keeps_the_choice_then_reloads_the_page(monkeypatch):
         assert chosen.function(None) is dash.no_update
     finally:
         themes._chosen_name.reset(token)
+
+
+def test_the_toggle_offers_the_other_of_two_themes(offering_choices, monkeypatch):
+    """A moon (to go dark) unless the user's theme is the dark one, then a
+    sun (to go light); the theme it would switch to is kept beside it."""
+    pytest.importorskip("dash")
+    pytest.importorskip("dash_mantine_components")
+    from sifti import users
+    from sifti.mantine import ThemeToggle
+
+    def toggle_for(cookie):
+        monkeypatch.setattr(users, "_callback_headers", lambda: cookie)
+        toggle = ThemeToggle()
+        (button,) = chooser_pieces(toggle, "ActionIcon")
+        (icon,) = chooser_pieces(button, "DashIconify")
+        (tooltip,) = chooser_pieces(toggle, "Tooltip")
+        (target,) = [
+            store
+            for store in chooser_pieces(toggle, "Store")
+            if store.id["type"] == "sifti-theme-toggle-target"
+        ]
+        return button, icon.icon, tooltip.label, target.data
+
+    button, icon, hint, target = toggle_for({"cookie": "sifti_theme=dark"})
+    assert button.id == {"type": "sifti-theme-toggle", "name": "toggle"}
+    assert (icon, hint, target) == (
+        "tabler:sun",
+        "Switch to the light theme",
+        "light",
+    )
+    _, icon, hint, target = toggle_for({})  # no choice: the default, light
+    assert (icon, hint, target) == ("tabler:moon", "Switch to the dark theme", "dark")
+    # Any other theme counts as "not dark": the toggle offers the dark one.
+    _, icon, _, target = toggle_for({"cookie": "sifti_theme=amber on black"})
+    assert (icon, target) == ("tabler:moon", "dark")
+    with pytest.raises(KeyError, match="no theme named 'dusk'"):
+        ThemeToggle(dark="dusk")
+
+
+def test_toggling_keeps_the_other_theme_then_reloads_the_page(monkeypatch):
+    dash = pytest.importorskip("dash")
+    pytest.importorskip("dash_mantine_components")
+    import sifti.mantine  # noqa: F401  (registers the toggle's callbacks)
+    from sifti.callbacks import registered_callbacks
+
+    entries = [
+        entry
+        for entry in registered_callbacks()
+        if entry.first_output.component_id.get("type")
+        in ("sifti-theme-toggled", "sifti-theme-toggle-reload")
+    ]
+    toggled, reload = entries
+    assert not toggled.clientside and reload.clientside
+    assert "window.location.reload()" in reload.arguments[0]
+    kept = []
+    monkeypatch.setattr(themes, "set_user_theme", lambda name: kept.append(name))
+    assert toggled.function(1, "dark") == "dark" and kept == ["dark"]
+    assert toggled.function(0, "dark") is dash.no_update  # drawn, not clicked
+    assert toggled.function(1, None) is dash.no_update

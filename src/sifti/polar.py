@@ -9,11 +9,9 @@ are colored by category (color means one thing per chart; labels aren't marks).
 from __future__ import annotations
 
 import math
-import warnings
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, Unpack
 
-import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
@@ -97,8 +95,8 @@ def polar_label_offsets(
     is inscribed), so a label sits on its spoke however wide the figure is
     drawn. A chart filling a panel is often much wider than tall, and its
     width isn't known when the figure is built: fractions of the plot area's
-    width (polar_label_positions) put every label but the top and bottom
-    one off to the sides.
+    width (the removed polar_label_positions) put every label but the top
+    and bottom one off to the sides.
     """
     distance = ring_radius + gap
     return [
@@ -108,45 +106,6 @@ def polar_label_offsets(
         )
         for angle in angles
     ]
-
-
-def polar_label_positions(
-    angles: Sequence[float],
-    *,
-    width: int,
-    height: int,
-    margin: Mapping[str, int],
-    gap: float,
-) -> list[tuple[float, float]]:
-    """Paper coordinates just outside the polar circle for labels at `angles`
-    (degrees clockwise from the top), for a figure drawn exactly `width`
-    wide.
-
-    Deprecated (since 0.42.2; goes in 0.44.0): a figure filling its panel
-    isn't drawn at a width known in advance, and then every label but the
-    top and bottom one lands off to the side. Use polar_label_offsets,
-    pixels from the center.
-    """
-    warnings.warn(
-        "polar_label_positions is deprecated and goes in sifti 0.44.0: it's "
-        "right only for a figure drawn at exactly `width`; use "
-        "polar_label_offsets (pixel offsets from the circle's center).",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    plot_width = max(width - margin["l"] - margin["r"], 1)
-    plot_height = max(height - margin["t"] - margin["b"], 1)
-    label_radius = min(plot_width, plot_height) / 2 + gap
-    positions = []
-    for angle in angles:
-        radians = np.radians(angle)
-        positions.append(
-            (
-                0.5 + label_radius * np.sin(radians) / plot_width,
-                0.5 + label_radius * np.cos(radians) / plot_height,
-            ),
-        )
-    return positions
 
 
 def _ring_radius(style: Mapping[str, Any], margin: Mapping[str, int]) -> float:

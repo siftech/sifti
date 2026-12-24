@@ -175,6 +175,65 @@ def test_the_gallery_is_ready_for_sifti(monkeypatch):
     assert [str(problem) for problem in check_app(checked)] == []
 
 
+def test_the_bar_shows_the_logo_and_a_light_and_dark_toggle(tmp_path):
+    """The bar is dark: its logo is the gallery's dark one, inlined, in place
+    of the name (the logo is the name); the four-theme chooser made the bar
+    four lines tall, so two themes and one toggle, as the site has."""
+    pytest.importorskip("pydantic_settings")
+    import base64
+    from dataclasses import replace
+
+    from sifti.gallery import app as gallery
+    from sifti.gallery.catalog import SIFTI
+
+    def bar_of(chosen):
+        (bar,) = [
+            piece
+            for piece in walk(gallery.layout(chosen))
+            if type(piece).__name__ == "Header"
+        ]
+        return bar
+
+    bar = bar_of(SIFTI)
+    pieces = list(walk(bar))
+    kinds = [type(piece).__name__ for piece in pieces]
+    assert "ActionIcon" in kinds and "RadioGroup" not in kinds  # the toggle
+    (image,) = [piece for piece in pieces if type(piece).__name__ == "Img"]
+    assert image.src.startswith("data:image/svg+xml;base64,")
+    assert (
+        base64.b64decode(image.src.split(",", 1)[1]) == SIFTI.logos["dark"].read_bytes()
+    )
+    assert image.alt == "sifti"
+    assert not [
+        piece
+        for piece in pieces
+        if getattr(piece, "className", "") == "sifti-bar-brand-name"
+    ]
+    # Without a logo file (a library without one, or not in a checkout),
+    # the name, as before.
+    plain = replace(SIFTI, logos={"dark": tmp_path / "missing.svg"})
+    names = [
+        piece.children
+        for piece in walk(bar_of(plain))
+        if getattr(piece, "className", "") == "sifti-bar-brand-name"
+    ]
+    assert names == ["sifti"]
+
+
+def walk(component):
+    """A component and everything inside it, children and component props."""
+    yield component
+    props = (
+        component.to_plotly_json().get("props", {})
+        if hasattr(component, "to_plotly_json")
+        else {}
+    )
+    for value in props.values():
+        for each in value if isinstance(value, (list, tuple)) else [value]:
+            if hasattr(each, "to_plotly_json"):
+                yield from walk(each)
+
+
 def test_examples_with_callbacks_bring_their_own_sets_for_the_gallery():
     sets = catalog.example_callbacks()
     names = {each.name for each in sets}

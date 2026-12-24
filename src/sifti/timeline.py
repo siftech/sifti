@@ -668,12 +668,12 @@ def TimelineDensity(
     bin: TimeBin = "auto",
     value_bins: int = 60,
     contours: int = 20,
-    emphasis: Literal["linear", "sqrt", "log"] = "linear",
+    emphasis: Literal["linear", "sqrt", "log"] = "sqrt",
     normalize: Literal["bin", "documents"] | None = None,
     collected: Any = None,
     volume: bool = False,
     volume_height: float = 0.14,
-    volume_gap: float = 0.03,
+    volume_gap: float = 0.0,
     trend: Literal["median", "mean"] | None = None,
     trend_min_count: int = 5,
     show_contour_labels: bool = True,
@@ -688,7 +688,7 @@ def TimelineDensity(
     note_undated: bool = True,
     marginal: bool = False,
     marginal_width: float = 0.05,
-    marginal_gap: float = 0.01,
+    marginal_gap: float = 0.0,
     marginal_bounds: tuple[float, float] | None = None,
     marginal_zero_line: bool = True,
     marginal_baseline: bool = True,
@@ -706,9 +706,12 @@ def TimelineDensity(
       snapped to 0.25, 0.5, 0.75, or 1.0 (like the polar charts), so values
       bunched near neutral get room to show their shape. Values beyond the
       range aren't drawn; the chart notes how many.
-    * Gain: emphasis="sqrt" or "log" compresses counts before coloring, lifting
-      sparse regions toward the middle of the scale ("log" most); contour
-      labels then switch off, since bands no longer show raw counts.
+    * Gain: emphasis="sqrt" (the default) or "log" compresses counts before
+      coloring, lifting sparse regions toward the middle of the scale ("log"
+      most), since a few dense spots would otherwise leave most of the map
+      at the scale's dark end; contour labels then switch off, since bands
+      no longer show raw counts. emphasis="linear" colors raw counts, and
+      labels the contours with them.
       contours sets how many bands; bin and value_bins the grid's coarseness.
     * normalize: None counts rows; "bin" makes each time bin's column sum to
       1 (the mix of values in that bin, whatever its volume); "documents"
@@ -718,7 +721,7 @@ def TimelineDensity(
       attention still shows. Contour labels switch off (bands no longer show
       counts).
     * volume=True adds a strip above the map (volume_height of the height,
-      volume_gap below it), styled as the marginal: a filled curve of when
+      volume_gap below it: none by default, so the strip sits on the map), styled as the marginal: a filled curve of when
       items were collected (`collected`, or the map's own rows when not
       given), on the same time axis, scaled to items per time bin: the
       collection's cadence, to read the map against. marginal_baseline
@@ -738,8 +741,8 @@ def TimelineDensity(
       curve in a neutral color, on the map's own value axis, with a tick at
       the mean (solid), and a dotted line at zero (marginal_zero_line), so
       the two aren't confused; marginal_baseline draws the curve's own axis
-      along the column's left edge, and marginal_gap (of the width; 0 for
-      none) separates the column from the map. Its density is reflected at
+      along the column's left edge, and marginal_gap (of the width; none by
+      default, so the column meets the map) separates the column from the map. Its density is reflected at
       marginal_bounds (default: the data's own range), so it doesn't sag at
       the ends; RegardTimeline uses -1 to 1. Stacked timelines line up when all have
       the column, or none.
@@ -758,7 +761,8 @@ def TimelineDensity(
     Arguments: value: the column of values the map shows the density of; coverage: with
     value_range="auto", the share of values the symmetric range fits; value_bins: how
     many bins the value axis is counted in; contours: how many color bands; emphasis:
-    "linear", or "sqrt" or "log" to lift sparse regions toward the middle of the scale;
+    "sqrt" (the default) or "log" lifts sparse regions toward the middle of the scale,
+    "linear" colors raw counts;
     volume: a strip above the map of how many items were collected over time;
     volume_height: the volume strip's share of the height; volume_gap: the space below
     the volume strip, as a share of the height; trend: "mean" or "median" draws the

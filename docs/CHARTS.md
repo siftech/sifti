@@ -310,8 +310,10 @@ EffectPlane(
 - **Labels** on the significant points first, strongest first, then the
   largest: `labels=14` in all.
 - **Lines** at `x_line` and `y_line` (0, "like the rest", by default; None
-  for none), labeled where they leave the plot. Effect axes are symmetric
-  around them, at least ±1.
+  for none), solid, in the theme's muted text color. The vertical line's
+  label sits just inside the plot's top, right of the line, clear of the
+  legend; the horizontal line's stands at the plot's right. Effect axes are
+  symmetric around them, at least ±1.
 - **Shares** instead of effects: `percent=True`, with the lines wherever
   the share means "like the rest" (`x_line=0.5`).
 

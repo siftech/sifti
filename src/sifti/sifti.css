@@ -570,3 +570,10 @@
 .ag-row .sifti-pin:focus-visible {
   visibility: visible;
 }
+
+/* ThemeToggle on the bar: its sun or moon in the bar's colors. (Mantine
+   sets an ActionIcon's colors in its own style attribute.) */
+.sifti-bar .sifti-theme-toggle .mantine-ActionIcon-root {
+  --ai-color: var(--sifti-bar-text) !important;
+  --ai-hover: var(--sifti-bar-hover) !important;
+}

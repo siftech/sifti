@@ -197,6 +197,7 @@ def AppBar(
     right: Sequence[Any] = (),
     *,
     logo: str | None = None,
+    logo_alt: str = "",
     href: str | None = "/",
     tone: str = "dark",
     theme: Theme | None = None,
@@ -214,7 +215,9 @@ def AppBar(
     BarMenu, menu_group, BarLinks, and UserMenu(tone=...) given the same
     tone.
 
-    Arguments: href: where the brand links (None: no link).
+    Arguments: href: where the brand links (None: no link); logo_alt: the
+    logo's text for screen readers, needed when the logo is the brand's
+    only name (a wordmark, with no `brand` beside it).
     """
     from dash import html
 
@@ -223,7 +226,7 @@ def AppBar(
         options["id"] = id
     pieces: list[Any] = []
     if logo:
-        pieces.append(html.Img(src=logo, alt="", className=f"{BAR_BRAND}-logo"))
+        pieces.append(html.Img(src=logo, alt=logo_alt, className=f"{BAR_BRAND}-logo"))
     if brand is not None:
         pieces.append(
             html.Span(brand, className=f"{BAR_BRAND}-name")

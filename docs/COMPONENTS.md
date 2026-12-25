@@ -609,6 +609,10 @@ def layout():  # a layout function: each page load gets its own user
 - **`AppBar(brand, left, right)`** draws the brand at the left (text, or a
   component; `logo=` an image's address before it; linking to `href=`,
   default `/`, or `None`), then `left`, then `right` at the far end.
+  `logo_height=` sizes the logo (26 pixels by default; up to 32 fits the
+  bar without making it taller), and `logo_margin_left=` sets the space
+  from the bar's left edge to the logo (16 pixels by default; `0` is
+  flush).
 - **Its tone:** `tone="dark"` (the default) draws it in sifti's dark theme
   on any page; `tone="theme"` follows the page's theme; any registered
   theme's name draws it in that theme (`register_theme`). Mantine's

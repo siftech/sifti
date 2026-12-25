@@ -198,6 +198,8 @@ def AppBar(
     *,
     logo: str | None = None,
     logo_alt: str = "",
+    logo_height: int | str | None = None,
+    logo_margin_left: int | str | None = None,
     href: str | None = "/",
     tone: str = "dark",
     theme: Theme | None = None,
@@ -217,7 +219,12 @@ def AppBar(
 
     Arguments: href: where the brand links (None: no link); logo_alt: the
     logo's text for screen readers, needed when the logo is the brand's
-    only name (a wordmark, with no `brand` beside it).
+    only name (a wordmark, with no `brand` beside it); logo_height: the
+    logo's height (pixels, or CSS), 26 pixels when None. The bar has 32
+    pixels of room inside its padding, so a logo up to 32 leaves its
+    height alone; logo_margin_left: the space between the bar's left edge
+    and the logo (pixels, or CSS; 0 sets it flush), the bar's own padding
+    (16 pixels) when None.
     """
     from dash import html
 
@@ -225,8 +232,20 @@ def AppBar(
     if id is not None:
         options["id"] = id
     pieces: list[Any] = []
+    style = bar_variables(tone, theme)
     if logo:
-        pieces.append(html.Img(src=logo, alt=logo_alt, className=f"{BAR_BRAND}-logo"))
+        pieces.append(
+            html.Img(
+                src=logo,
+                alt=logo_alt,
+                className=f"{BAR_BRAND}-logo",
+                # Unset, sifti.css's height holds (an app's CSS can change it).
+                style={"height": logo_height} if logo_height is not None else None,
+            ),
+        )
+        if logo_margin_left is not None:
+            # The logo comes first, so the bar's left padding is its margin.
+            style = {**style, "paddingLeft": logo_margin_left}
     if brand is not None:
         pieces.append(
             html.Span(brand, className=f"{BAR_BRAND}-name")
@@ -247,7 +266,7 @@ def AppBar(
     return html.Header(
         children,
         className=_classes(BAR_CLASS, className),
-        style=bar_variables(tone, theme),
+        style=style,
         **options,
     )
 

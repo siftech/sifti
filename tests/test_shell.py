@@ -103,6 +103,18 @@ def test_a_logo_comes_before_the_name_and_no_link_when_asked():
     assert name.children == "ATLAS"
 
 
+def test_the_logos_height_and_margin_are_sifti_css_unless_given():
+    plain = AppBar("ATLAS", logo="/assets/logo.svg")
+    assert plain.children[0].children[0].style is None  # sifti.css's 26px
+    assert "paddingLeft" not in plain.style  # the bar's own 16px
+    bar = AppBar(logo="/assets/logo.svg", logo_height=32, logo_margin_left=0)
+    assert bar.children[0].children[0].style == {"height": 32}
+    assert bar.style["paddingLeft"] == 0  # flush with the bar's left edge
+    assert bar.style["--sifti-bar-bg"]  # the tone's colors kept
+    # Without a logo, there's no logo margin to set.
+    assert "paddingLeft" not in AppBar("ATLAS", logo_margin_left=0).style
+
+
 def test_a_dark_bar_takes_siftis_dark_theme_on_any_page():
     bar = AppBar("SIFTI", theme=Theme(app=LIGHT))
     assert bar.style["--sifti-bar-bg"] == DARK.surface

@@ -8,6 +8,15 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.45.0 (2026-12-25)
+
+### Added
+
+- `AppBar(logo_height=..., logo_margin_left=...)`: the logo's height
+  (26 pixels by default, as before; up to 32 fits the bar without making it
+  taller) and the space from the bar's left edge to the logo (the bar's
+  16-pixel padding by default; `0` sets the logo flush). Pixels or CSS.
+
 ## 0.44.1 (2026-12-24)
 
 ### Changed

@@ -30,6 +30,7 @@ from .findings import (
     diverging_findings,
     omnibus_sentence,
 )
+from .glyphs import gathered
 from .i18n import tr
 from .significance import (
     COMPARISONS,
@@ -284,23 +285,24 @@ def DivergingChart(
     if not in_labels:
         compared_with = _balance_comparison(significance, baseline)
         drawn = False
-        for value in bottom_to_top:
-            mark = marks.get(value)
-            if mark is not None:
-                # Just left of the plot, beside the bar's label.
-                drawn |= draw_significance(
-                    figure,
-                    mark,
-                    x=0,
-                    y=value,
-                    xref="paper",
-                    yref="y",
-                    dx=-SIGNIFICANCE_COLUMN_SPACE / 2,
-                    show_direction=show_direction,
-                    show_untested=show_untested,
-                    compared_with=compared_with,
-                    theme=theme,
-                )
+        with gathered(figure):
+            for value in bottom_to_top:
+                mark = marks.get(value)
+                if mark is not None:
+                    # Just left of the plot, beside the bar's label.
+                    drawn |= draw_significance(
+                        figure,
+                        mark,
+                        x=0,
+                        y=value,
+                        xref="paper",
+                        yref="y",
+                        dx=-SIGNIFICANCE_COLUMN_SPACE / 2,
+                        show_direction=show_direction,
+                        show_untested=show_untested,
+                        compared_with=compared_with,
+                        theme=theme,
+                    )
         if drawn:
             # Invisible ticks push the labels left, opening a column for the
             # marks between the plot and its labels.

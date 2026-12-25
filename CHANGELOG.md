@@ -8,6 +8,25 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.46.0 (2026-12-25)
+
+### Added
+
+- `sifti.glyphs.gathered(figure)`: shapes and annotations added through
+  `sifti.glyphs.add_shape` and `add_annotation` inside it are set on the
+  figure in one step when it ends. Plotly checks every annotation again
+  each time one is added, so marks added one at a time cost time growing
+  with the square of their count.
+
+### Changed
+
+- Faster charts with many significance marks: the box, rank, log-odds,
+  diverging, delta, and polar charts gather their marks (a comparison page
+  with 384 spent most of a second adding them).
+- `holds_lists` answers at once for columns whose type can't hold lists
+  (pandas' string type, numbers, booleans, dates), without reading every
+  cell.
+
 ## 0.45.0 (2026-12-25)
 
 ### Added

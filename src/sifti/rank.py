@@ -33,6 +33,7 @@ from .colors import (
     explicit_colors,
 )
 from .findings import Finding, attach_findings, log_odds_findings
+from .glyphs import gathered
 from .i18n import tr
 from .significance import Mark
 from .stats import log_odds_ratios, significance_stars
@@ -345,23 +346,24 @@ def RankChart(
         legend_on_top=bool(mode == "both" and side_labels),
     )
     drawn = False
-    for key in keys:
-        mark = (marks or {}).get(key)
-        if mark is not None:
-            # In a column just left of the plot, the same distance from every
-            # bar, however long its label.
-            drawn |= draw_significance(
-                figure,
-                mark,
-                x=0,
-                y=key,
-                xref="paper",
-                yref="y",
-                dx=-SIGNIFICANCE_COLUMN_SPACE / 2,
-                show_direction=False,
-                show_untested=False,
-                theme=theme,
-            )
+    with gathered(figure):
+        for key in keys:
+            mark = (marks or {}).get(key)
+            if mark is not None:
+                # In a column just left of the plot, the same distance from every
+                # bar, however long its label.
+                drawn |= draw_significance(
+                    figure,
+                    mark,
+                    x=0,
+                    y=key,
+                    xref="paper",
+                    yref="y",
+                    dx=-SIGNIFICANCE_COLUMN_SPACE / 2,
+                    show_direction=False,
+                    show_untested=False,
+                    theme=theme,
+                )
     if drawn:
         if labels_inside:
             # Labels start at the plot's edge: widen the margin for the column.

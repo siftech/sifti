@@ -23,7 +23,7 @@ from .colors import (
     current_concept_colors,
     explicit_colors,
 )
-from .glyphs import GLYPH_HEIGHT, GLYPH_WIDTH
+from .glyphs import GLYPH_HEIGHT, GLYPH_WIDTH, gathered
 from .significance import Mark
 from .style import (
     DEFAULT_HEIGHT,
@@ -449,31 +449,32 @@ def _add_polar_marks(
     # Center the glyph just inside the ring, clear of the labels outside it.
     distance = max(ring_radius - GLYPH_HEIGHT / 2 - 3, 0)
     spread_degrees = math.degrees((GLYPH_WIDTH + 2) / distance) if distance else 0
-    for series_index, name in enumerate(series_names):
-        step = bar_width if bar_width is not None else spread_degrees
-        offset = (series_index - (len(series_names) - 1) / 2) * step
-        for category, base in angles.items():
-            mark = marks.get((name, str(category)))
-            if mark is None:
-                continue
-            angle = math.radians(base + offset)  # clockwise from the top
-            draw_significance(
-                figure,
-                mark,
-                x=0.5,
-                y=0.5,
-                xref="paper",
-                yref="paper",
-                dx=distance * math.sin(angle),
-                dy=distance * math.cos(angle),  # up is positive
-                # Dots alone: the bar already shows direction, and an upright
-                # triangle reads oddly on a ring of bars pointing every way.
-                show_direction=False,
-                show_untested=False,
-                compared_with=compared_with,
-                theme=theme,
-                color=colors.get(name),
-            )
+    with gathered(figure):
+        for series_index, name in enumerate(series_names):
+            step = bar_width if bar_width is not None else spread_degrees
+            offset = (series_index - (len(series_names) - 1) / 2) * step
+            for category, base in angles.items():
+                mark = marks.get((name, str(category)))
+                if mark is None:
+                    continue
+                angle = math.radians(base + offset)  # clockwise from the top
+                draw_significance(
+                    figure,
+                    mark,
+                    x=0.5,
+                    y=0.5,
+                    xref="paper",
+                    yref="paper",
+                    dx=distance * math.sin(angle),
+                    dy=distance * math.cos(angle),  # up is positive
+                    # Dots alone: the bar already shows direction, and an upright
+                    # triangle reads oddly on a ring of bars pointing every way.
+                    show_direction=False,
+                    show_untested=False,
+                    compared_with=compared_with,
+                    theme=theme,
+                    color=colors.get(name),
+                )
 
 
 def _label_margin(

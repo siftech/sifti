@@ -16,10 +16,18 @@ are holes (even-odd fill), so they show whatever lies behind: the page, a
 dark background, a bar. Positions all follow from three numbers (the dot
 radius, the air between dots, and the center height), so changing the dot
 or triangle size keeps every level aligned.
+
+A chart marking many results draws them inside gathered(figure), which sets
+the shapes and annotations on the figure in one step at the end: plotly
+checks every annotation again each time one is added, so marks added one at
+a time cost time growing with the square of their count (384 marks on a
+comparison page took most of a second).
 """
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import plotly.graph_objects as go
@@ -136,10 +144,11 @@ def add_glyph(
     (dx, dy) pixels (dy positive = up), with an optional hover text.
 
     The glyph is a shape, which can't carry hover; a transparent annotation
-    of the same size on top of it does. Charts only draw glyphs for
-    significant results (typically tens), so this stays light.
+    of the same size on top of it does. Inside gathered(figure), both wait to
+    be set with the rest.
     """
-    figure.add_shape(
+    add_shape(
+        figure,
         type="path",
         path=glyph_path(level, direction, dx=dx, dy=dy),
         xref=xref,
@@ -154,7 +163,8 @@ def add_glyph(
         layer="above",
     )
     if hover:
-        figure.add_annotation(
+        add_annotation(
+            figure,
             x=x,
             y=y,
             xref=xref,
@@ -168,3 +178,49 @@ def add_glyph(
             hovertext=hover,
             bgcolor="rgba(0,0,0,0)",
         )
+
+
+# Each figure gathering its marks (by id): its shapes and its annotations.
+_gathering: dict[int, tuple[list[dict[str, Any]], list[dict[str, Any]]]] = {}
+
+
+@contextmanager
+def gathered(figure: go.Figure) -> Iterator[go.Figure]:
+    """Shapes and annotations added through add_shape and add_annotation
+    (glyphs, placeholders) inside, set on the figure in one step when the
+    block ends (see the module's notes). Nested, the outermost sets them."""
+    key = id(figure)
+    if key in _gathering:
+        yield figure
+        return
+    shapes: list[dict[str, Any]] = []
+    annotations: list[dict[str, Any]] = []
+    _gathering[key] = (shapes, annotations)
+    try:
+        yield figure
+    finally:
+        del _gathering[key]
+    # Reached only when the block ended well: one assignment each, checked
+    # once by plotly.
+    if shapes:
+        figure.layout.shapes = (*figure.layout.shapes, *shapes)
+    if annotations:
+        figure.layout.annotations = (*figure.layout.annotations, *annotations)
+
+
+def add_shape(figure: go.Figure, **shape: Any) -> None:
+    """figure.add_shape, waiting inside gathered(figure)."""
+    waiting = _gathering.get(id(figure))
+    if waiting is None:
+        figure.add_shape(**shape)
+    else:
+        waiting[0].append(shape)
+
+
+def add_annotation(figure: go.Figure, **annotation: Any) -> None:
+    """figure.add_annotation, waiting inside gathered(figure)."""
+    waiting = _gathering.get(id(figure))
+    if waiting is None:
+        figure.add_annotation(**annotation)
+    else:
+        waiting[1].append(annotation)

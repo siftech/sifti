@@ -24,6 +24,7 @@ from .clicks import (
     with_payloads,
 )
 from .findings import Finding, attach_findings
+from .glyphs import gathered
 from .i18n import tr
 from .significance import Mark
 from .style import StyleKwargs, apply_style, fit_rows
@@ -291,22 +292,23 @@ def DeltaChart(
         },
     )
     drawn = False
-    for name in rows["category"].astype(str):
-        mark = (marks or {}).get(name)
-        if mark is not None:
-            # In a column just left of the plot, beside each row's label.
-            drawn |= draw_significance(
-                figure,
-                mark,
-                x=0,
-                y=name,
-                xref="paper",
-                yref="y",
-                dx=-SIGNIFICANCE_COLUMN_SPACE / 2,
-                show_direction=False,
-                show_untested=False,
-                theme=theme,
-            )
+    with gathered(figure):
+        for name in rows["category"].astype(str):
+            mark = (marks or {}).get(name)
+            if mark is not None:
+                # In a column just left of the plot, beside each row's label.
+                drawn |= draw_significance(
+                    figure,
+                    mark,
+                    x=0,
+                    y=name,
+                    xref="paper",
+                    yref="y",
+                    dx=-SIGNIFICANCE_COLUMN_SPACE / 2,
+                    show_direction=False,
+                    show_untested=False,
+                    theme=theme,
+                )
     if drawn:
         # Invisible ticks push the labels left, opening the column for them.
         figure.update_yaxes(

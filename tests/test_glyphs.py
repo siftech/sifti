@@ -81,3 +81,62 @@ def test_higher_points_up_and_lower_points_down_in_plotly_pixels():
     # Plotly pixel offsets run upward, so an up triangle's point is its top.
     assert apex_y(glyph_path(1, "higher")) == pytest.approx(GLYPH_HEIGHT / 2)
     assert apex_y(glyph_path(1, "lower")) == pytest.approx(-GLYPH_HEIGHT / 2)
+
+
+def test_gathered_marks_are_set_at_once_as_if_added_one_by_one(monkeypatch):
+    import plotly.graph_objects as go
+
+    from sifti.glyphs import add_annotation, add_glyph, gathered
+
+    def draw(figure):
+        for level in (1, 2, 3):
+            add_glyph(
+                figure,
+                level=level,
+                direction="higher",
+                x=level,
+                y=0,
+                xref="x",
+                yref="paper",
+                color="#000",
+                hover=f"q at level {level}",
+            )
+        add_annotation(figure, x=0, y=0, text="ref", showarrow=False)
+
+    one_by_one = go.Figure()
+    draw(one_by_one)
+    together = go.Figure()
+    together.add_annotation(x=9, y=9, text="already there")
+    calls = []
+    for method in ("add_shape", "add_annotation"):
+        monkeypatch.setattr(
+            together,
+            method,
+            lambda *arguments, name=method, **options: calls.append(name),
+        )
+    with gathered(together):
+        with gathered(together):  # nested: the outer one sets them
+            draw(together)
+        assert calls == [] and len(together.layout.annotations) == 1  # waiting
+    assert calls == []  # never one at a time
+    assert len(together.layout.shapes) == len(one_by_one.layout.shapes) == 3
+    texts = [annotation.text for annotation in together.layout.annotations]
+    assert texts[0] == "already there"  # kept, then the new ones in order
+    assert texts[1:] == [
+        annotation.text for annotation in one_by_one.layout.annotations
+    ]
+
+
+def test_a_failed_gathering_sets_nothing():
+    import plotly.graph_objects as go
+    import pytest
+
+    from sifti.glyphs import add_shape, gathered
+
+    figure = go.Figure()
+    with pytest.raises(RuntimeError), gathered(figure):
+        add_shape(figure, type="line", x0=0, x1=1, y0=0, y1=1)
+        raise RuntimeError("the chart failed")
+    assert figure.layout.shapes == ()
+    add_shape(figure, type="line", x0=0, x1=1, y0=0, y1=1)  # not gathering now
+    assert len(figure.layout.shapes) == 1

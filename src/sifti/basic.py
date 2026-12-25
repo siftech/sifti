@@ -29,7 +29,7 @@ from .findings import (
     box_findings,
     omnibus_sentence,
 )
-from .glyphs import add_glyph
+from .glyphs import add_annotation, add_glyph, gathered
 from .i18n import tr
 from .significance import (
     COMPARISONS,
@@ -626,9 +626,11 @@ def _mark_categories(
     """Mark each category just below the plot, above its label; True if any
     mark was drawn."""
     drawn = False
-    for name in order:
-        mark = marks.get(name)
-        if mark is not None:
+    with gathered(figure):
+        for name in order:
+            mark = marks.get(name)
+            if mark is None:
+                continue
             drawn |= draw_significance(
                 figure,
                 mark,
@@ -694,7 +696,8 @@ def draw_significance(
         )
         return True
     if show_untested and not mark.tested:
-        figure.add_annotation(
+        add_annotation(
+            figure,
             x=x,
             y=y,
             xref=xref,

@@ -8,15 +8,13 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
-## 0.49.0 (2026-12-26)
+## 0.50.0 (2026-12-26)
+
+The grid's row menus and roomier filter row, which reached `main` after
+0.49.0 was tagged and published.
 
 ### Added
 
-- `sifti.grid.action_column(field, action=, header=, width=)`: a button in
-  each row whose `field` holds its label (none where it's empty); a click
-  sets the grid's `cellRendererData` (the column's action, the row's id)
-  for a callback, leaving the row's selection alone. sifti.js's
-  `SiftiAction` renderer; `.sifti-grid-action` in sifti.css.
 - `sifti.grid.menu_column(field, prompt=, header=, width=)`: a small menu
   (the browser's own select, never clipped by the grid) in each row whose
   `field` holds its choices; a choice sets `cellRendererData` (its value,
@@ -26,6 +24,18 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 - The filter row is 40 px tall (`FILTER_PX`), its boxes 26 px, so there's
   room above and below them and they don't read as the next row.
+
+## 0.49.0 (2026-12-26)
+
+### Added
+
+- `sifti.grid.action_column(field, action=, header=, width=)`: a button in
+  each row whose `field` holds its label (none where it's empty); a click
+  sets the grid's `cellRendererData` (the column's action, the row's id)
+  for a callback, leaving the row's selection alone. sifti.js's
+  `SiftiAction` renderer; `.sifti-grid-action` in sifti.css.
+- The lifecycle's Plotly loading takes only properties each trace type
+  has, and never fails a start (0.48.0's fix).
 
 ## 0.48.0 (2026-12-26)
 

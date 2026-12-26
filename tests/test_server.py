@@ -74,9 +74,26 @@ def test_mantine_styles_are_always_added_once():
     ]
 
 
+class DiskcacheManager:
+    """Dash's, as far as sifti uses it: made with a cache, starting jobs."""
+
+    def __init__(self, cache):
+        self.cache = cache
+        self.started = []
+
+    def call_job_fn(self, key, job_fn, args, context):
+        self.started.append((key, job_fn, args, context))
+        return 1234
+
+
 def test_background_managers_by_choice(tmp_path):
+    import functools
+    import os
+
+    from sifti.lifecycle import bound_job
+
     made = []
-    dash = types.SimpleNamespace(DiskcacheManager=lambda cache: ("manager", cache))
+    dash = types.SimpleNamespace(DiskcacheManager=DiskcacheManager)
     sys.modules["diskcache"] = types.SimpleNamespace(
         Cache=lambda path: made.append(path) or path,
     )
@@ -84,7 +101,13 @@ def test_background_managers_by_choice(tmp_path):
         manager = server.background_manager(dash, True, ".cache", tmp_path)
     finally:
         del sys.modules["diskcache"]
-    assert manager == ("manager", str(tmp_path / ".cache"))  # under the app
+    assert manager.cache == str(tmp_path / ".cache")  # under the app
+    # Each job bound to this (the server's) process: gone when it is.
+    job = object()
+    assert manager.call_job_fn("key", job, ("args",), {}) == 1234
+    ((key, started, args, _),) = manager.started
+    assert isinstance(started, functools.partial) and started.func is bound_job
+    assert started.args == (job, os.getpid()) and (key, args) == ("key", ("args",))
     assert server.background_manager(dash, False, ".cache", tmp_path) is None
     own = object()
     assert server.background_manager(dash, own, ".cache", tmp_path) is own

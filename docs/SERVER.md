@@ -193,6 +193,22 @@ them deliberately with `status=` if they're needed.
   side of fork", with no Python error; UMAP and clustering in a background
   callback, for instance). Values already set are left alone. Linux and
   containers are unaffected.
+- **Nothing outlives the server** (`sifti.lifecycle`), so a stopped app
+  never leaves a process holding its port ("Address already in use"):
+  - with reloading, the process the reloader starts to serve exits once the
+    reloader is gone (`run` records the reloader's process id; a daemon
+    thread checks every second);
+  - open requests get 5 seconds at shutdown (uvicorn's
+    `timeout_graceful_shutdown`), and threads still running 5 seconds after
+    that (`create_server(shutdown_grace=5)`) are logged, each with its
+    Python stack, and the process exits without them. `None` waits on them
+    as Python does;
+  - each background job exits once the server process that started it is
+    gone (Dash never ends one when its server stops, and a forked job
+    holds the server's port);
+  - Plotly's classes, which it loads on first use under Python's import
+    lock, are loaded when the Dash app is made, not by a request thread
+    (`load_plotly`).
 
 ## Users
 

@@ -1,0 +1,255 @@
+"""Keeping a server's processes from outliving it.
+
+A Dash app under uvicorn can leave a process behind, still holding the
+server's port, so the next start fails with "Address already in use":
+
+- With reloading (`debug`), uvicorn's reloader opens the port and passes it
+  to a process it starts to do the serving. Stopping the reloader (Ctrl-C)
+  doesn't always end that process: if it hangs on its way out, it stays,
+  orphaned, port and all. One was found a day later, a single request
+  thread blocked on a lock forever, which kept Python from exiting.
+- Background callbacks run in processes forked from the serving one; each
+  inherits its copy of the port, and Dash never ends them when the server
+  stops.
+
+So sifti binds each to the life of the process that started it:
+
+- `exit_with_parent()`: a daemon thread checks every second that the
+  process's parent is still the one it started with, and exits the process
+  (at once, `os._exit`) when it isn't. The reloader's serving process does
+  so (`run` records the reloader's process id for it, `watch_reloader`
+  reads it), and so does each background job (`bound_job`, from sifti's
+  background manager).
+- `exit_after_shutdown()`: once a server has shut down, threads still
+  running after a grace period (5 seconds) are logged, each with its
+  Python stack, so whatever hung can be found and fixed, and the process
+  exits without them. `create_server` arranges it after the app's
+  shutdown.
+
+Exiting at once skips Python's cleanup (atexit handlers, flushing files
+other than logs), which is the point: whatever would have been cleaned up
+is what's stuck. Logs are flushed first.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import sys
+import threading
+import time
+import traceback
+from collections.abc import Callable
+from typing import Any
+
+logger = logging.getLogger(__name__)
+
+# The environment variable naming the reloader's process id, for the
+# serving process it starts (set by run when reloading).
+PARENT_VARIABLE = "SIFTI_SERVER_PARENT"
+WATCH_INTERVAL = 1.0  # seconds between checks that the parent is there
+SHUTDOWN_GRACE = 5.0  # seconds after shutdown before stuck threads are let go
+GRACEFUL_SHUTDOWN = 5  # seconds uvicorn waits for open requests at shutdown
+
+
+def hard_exit(code: int = 0) -> None:
+    """Exit now: logs flushed, nothing else waited for."""
+    logging.shutdown()
+    os._exit(code)
+
+
+def exit_with_parent(
+    parent: int | None = None,
+    *,
+    interval: float = WATCH_INTERVAL,
+    on_exit: Callable[[], Any] | None = None,
+) -> threading.Thread | None:
+    """Exit this process once its parent is gone: a daemon thread checks
+    every `interval` seconds that the parent is still `parent` (default: the
+    parent now), and calls `on_exit` (default: hard_exit) when it isn't.
+    None, and nothing watched, when there's no parent to watch (already
+    orphaned) or the parent given isn't this process's."""
+    current = os.getppid()
+    parent = current if parent is None else parent
+    if parent <= 1 or current != parent:
+        return None
+
+    def watch() -> None:
+        while True:
+            time.sleep(interval)
+            if os.getppid() != parent:
+                logger.warning(
+                    "Process %d: its parent (%d) is gone; exiting",
+                    os.getpid(),
+                    parent,
+                )
+                (on_exit or hard_exit)()
+                return
+
+    thread = threading.Thread(target=watch, name="sifti-parent-watch", daemon=True)
+    thread.start()
+    return thread
+
+
+def watch_reloader(**options: Any) -> threading.Thread | None:
+    """In a reloader's serving process (PARENT_VARIABLE naming its parent),
+    exit once the reloader is gone; elsewhere, nothing."""
+    named = os.environ.get(PARENT_VARIABLE, "")
+    if not named.isdigit():
+        return None
+    return exit_with_parent(int(named), **options)
+
+
+def bound_job(job: Callable[..., Any], server: int, *args: Any, **kwargs: Any) -> Any:
+    """Run a background job bound to the server process that started it
+    (`server`, its process id): it exits once the server is gone."""
+    exit_with_parent(server)
+    return job(*args, **kwargs)
+
+
+# ------------------------------------------------------------ shutdown
+
+
+def lingering_threads() -> list[threading.Thread]:
+    """Threads that keep Python from exiting: alive, not daemons, and
+    neither the main thread nor this one."""
+    here = threading.current_thread()
+    main = threading.main_thread()
+    return [
+        thread
+        for thread in threading.enumerate()
+        if thread.is_alive()
+        and not thread.daemon
+        and thread is not here
+        and thread is not main
+    ]
+
+
+def thread_stacks(threads: list[threading.Thread]) -> str:
+    """Each thread's name and where it is (its Python stack), for a log."""
+    frames = sys._current_frames()
+    parts = []
+    for thread in threads:
+        frame = frames.get(thread.ident) if thread.ident is not None else None
+        stack = "".join(traceback.format_stack(frame)) if frame else "  (no frame)\n"
+        parts.append(f"Thread {thread.name!r}:\n{stack}")
+    return "\n".join(parts)
+
+
+def exit_after_shutdown(
+    grace: float = SHUTDOWN_GRACE,
+    *,
+    on_exit: Callable[[], Any] | None = None,
+    poll: float = 0.1,
+) -> threading.Thread:
+    """After a server's shutdown: wait up to `grace` seconds for its threads
+    to finish; any still running are logged with their stacks, and
+    `on_exit` (default: hard_exit) called. A daemon thread does the
+    waiting, so a clean exit doesn't wait for it."""
+
+    def wait() -> None:
+        deadline = time.monotonic() + grace
+        while time.monotonic() < deadline:
+            if not lingering_threads():
+                return
+            time.sleep(poll)
+        stuck = lingering_threads()
+        if not stuck:
+            return
+        logger.error(
+            "%d thread(s) still running %.0f s after shutdown; exiting without "
+            "them, so the port is freed. Where each is stuck:\n%s",
+            len(stuck),
+            grace,
+            thread_stacks(stuck),
+        )
+        (on_exit or hard_exit)()
+
+    thread = threading.Thread(target=wait, name="sifti-shutdown-watch", daemon=True)
+    thread.start()
+    return thread
+
+
+def exit_after_lifespan(server: Any, grace: float | None = SHUTDOWN_GRACE) -> None:
+    """Arrange exit_after_shutdown for after `server`'s (a FastAPI or
+    Starlette app's) shutdown, around whatever lifespan it already has.
+    grace=None: nothing arranged."""
+    if grace is None:
+        return
+    from contextlib import asynccontextmanager
+
+    inner = server.router.lifespan_context
+
+    @asynccontextmanager
+    async def lifespan(app: Any) -> Any:
+        async with inner(app) as state:
+            yield state
+        exit_after_shutdown(grace)
+
+    server.router.lifespan_context = lifespan
+
+
+# -------------------------------------------------------------- loading
+
+# A figure touching what sifti's charts draw: its traces and their nested
+# parts, and the layout's. Plotly loads each of these classes the first
+# time it's used (through modules' __getattr__), which takes Python's
+# import lock; done here, at startup, a request thread never has to.
+_WARM_FIGURE = {
+    "data": [
+        {
+            "type": kind,
+            "marker": {"line": {"width": 1}, "colorbar": {"title": {"text": "x"}}},
+            "line": {"width": 1},
+            "textfont": {"size": 10},
+            "hoverlabel": {"font": {"size": 10}},
+        }
+        for kind in ("scatter", "scattergl", "bar", "histogram")
+    ]
+    + [
+        {"type": "scatter3d", "marker": {"line": {"width": 1}}, "line": {"width": 1}},
+        {"type": "heatmap", "colorbar": {"title": {"text": "x"}}},
+        {"type": "choropleth", "colorbar": {"title": {"text": "x"}}},
+        {"type": "barpolar", "marker": {"line": {"width": 1}}},
+    ],
+    "layout": {
+        "title": {"text": "x", "font": {"size": 12}},
+        "font": {"size": 12},
+        "margin": {"l": 0},
+        "legend": {"font": {"size": 10}, "title": {"text": "x"}},
+        "hoverlabel": {"font": {"size": 10}},
+        "xaxis": {
+            "title": {"text": "x", "font": {"size": 10}},
+            "tickfont": {"size": 9},
+        },
+        "yaxis": {
+            "title": {"text": "x", "font": {"size": 10}},
+            "tickfont": {"size": 9},
+        },
+        "xaxis2": {"title": {"text": "x"}},
+        "yaxis2": {"title": {"text": "x"}},
+        "scene": {
+            "xaxis": {"title": {"text": "x"}},
+            "yaxis": {"title": {"text": "x"}},
+            "zaxis": {"title": {"text": "x"}},
+            "camera": {"eye": {"x": 1, "y": 1, "z": 1}},
+        },
+        "polar": {"radialaxis": {"visible": True}, "angularaxis": {"visible": True}},
+        "geo": {"showframe": False},
+        "coloraxis": {"colorbar": {"title": {"text": "x"}}},
+        "annotations": [{"text": "x", "font": {"size": 10}}],
+        "shapes": [{"type": "line", "line": {"width": 1}}],
+    },
+}
+
+
+def load_plotly() -> bool:
+    """Load, at startup, the Plotly classes sifti's charts use (see
+    _WARM_FIGURE), so request threads find them loaded. False without
+    Plotly."""
+    try:
+        import plotly.graph_objects as go
+    except ImportError:
+        return False
+    go.Figure(_WARM_FIGURE)
+    return True

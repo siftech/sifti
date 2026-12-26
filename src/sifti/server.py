@@ -43,6 +43,15 @@ from pathlib import Path
 from typing import Any, TypeVar, overload
 
 from ._optional import require
+from .lifecycle import (
+    GRACEFUL_SHUTDOWN,
+    PARENT_VARIABLE,
+    SHUTDOWN_GRACE,
+    bound_job,
+    exit_after_lifespan,
+    load_plotly,
+    watch_reloader,
+)
 
 logger = logging.getLogger("sifti")
 
@@ -71,6 +80,7 @@ def create_server(
     status: Mapping[str, Any] | Callable[[], Mapping[str, Any]] | None = None,
     status_route: str | None = "/status",
     handle_errors: bool = True,
+    shutdown_grace: float | None = SHUTDOWN_GRACE,
 ) -> Any:
     """A FastAPI server, with a status route.
 
@@ -91,6 +101,12 @@ def create_server(
 
     With settings holding features, enabled_features() is set here already,
     so features can gate API routers, which go in before mount_dash.
+
+    shutdown_grace: seconds after the server shuts down before threads
+    still running are logged, with their stacks, and the process exits
+    without them (sifti.lifecycle), so a hung request can't keep the port;
+    None to wait on them as Python does. In a reloader's serving process,
+    the process also exits once the reloader is gone.
     """
     fastapi = require("fastapi", extra="server")
     if settings is not None and getattr(settings, "features", None) is not None:
@@ -120,6 +136,8 @@ def create_server(
 
     if handle_errors:
         add_error_handler(server, settings=settings)
+    exit_after_lifespan(server, shutdown_grace)
+    watch_reloader()  # a reloader's serving process: gone with the reloader
     return server
 
 
@@ -312,6 +330,8 @@ def mount_dash(
     if manager is not None:
         options["background_callback_manager"] = manager
     app = dash.Dash(**options)
+    # Plotly's classes loaded now, not by a request thread (sifti.lifecycle).
+    load_plotly()
     from .callbacks import install, install_callbacks
 
     install(app)  # sifti's own callbacks (chat attachments, sheets)
@@ -487,13 +507,24 @@ def run(
     ensure_fork_safety()
     if settings is not None:
         export_settings(settings)
+    reload = bool(chosen(debug, settings, "debug", False))
+    if reload:
+        # The reloader (this process) starts a process to serve; it reads
+        # this, and exits once the reloader is gone (create_server's
+        # watch_reloader), rather than keep the port it was handed.
+        os.environ[PARENT_VARIABLE] = str(os.getpid())
+    else:
+        os.environ.pop(PARENT_VARIABLE, None)
     uvicorn.run(
         app,
         host=chosen(host, settings, "host", "localhost"),
         port=int(chosen(port, settings, "port", 8000)),
         log_level=chosen(log_level, settings, "log_level", "info"),
-        reload=bool(chosen(debug, settings, "debug", False)),
+        reload=reload,
         factory=True,
+        # Open requests get this long at shutdown (uvicorn waits forever
+        # otherwise); create_server's shutdown_grace covers threads after.
+        timeout_graceful_shutdown=GRACEFUL_SHUTDOWN,
     )
 
 
@@ -1219,7 +1250,8 @@ def background_manager(
     base: Path,
 ) -> Any:
     """The background callback manager: diskcache in cache_dir (True), the
-    one given, or none (False)."""
+    one given, or none (False). sifti's own (True) binds each job to the
+    server process that started it (bound_manager)."""
     if background is False or background is None:
         return None
     if background is not True:
@@ -1228,7 +1260,22 @@ def background_manager(
     folder = Path(cache_dir)
     if not folder.is_absolute():
         folder = base / folder
-    return dash.DiskcacheManager(diskcache.Cache(str(folder)))
+    return bound_manager(dash.DiskcacheManager)(diskcache.Cache(str(folder)))
+
+
+def bound_manager(manager_class: type) -> type:
+    """A background callback manager class whose jobs exit once the server
+    process that started them is gone (sifti.lifecycle.bound_job): Dash
+    never ends a job when its server stops, and a forked job holds the
+    server's port."""
+
+    class BoundManager(manager_class):  # type: ignore[misc, valid-type]
+        def call_job_fn(self, key: Any, job_fn: Any, *args: Any, **kwargs: Any) -> Any:
+            bound = functools.partial(bound_job, job_fn, os.getpid())
+            return super().call_job_fn(key, bound, *args, **kwargs)
+
+    BoundManager.__name__ = f"Bound{manager_class.__name__}"
+    return BoundManager
 
 
 def provided(dmc: Any, layout: Any) -> Any:

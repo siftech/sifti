@@ -8,6 +8,29 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.48.0 (2026-12-26)
+
+### Added
+
+- `sifti.lifecycle`: nothing outlives the server, so a stopped app never
+  leaves a process holding its port ("Address already in use"):
+  - with reloading, the serving process exits once the reloader is gone
+    (`run` exports `SIFTI_SERVER_PARENT`; `watch_reloader`,
+    `exit_with_parent`, a daemon thread checking every second);
+  - `create_server(shutdown_grace=5)`: threads still running 5 seconds
+    after shutdown are logged with their Python stacks, and the process
+    exits without them (`exit_after_shutdown`, around the app's own
+    lifespan);
+  - background jobs from sifti's manager exit once the server process that
+    started them is gone (`bound_manager`, `bound_job`);
+  - Plotly's lazily loaded classes are loaded when the Dash app is made
+    (`load_plotly`), so request threads never take the import lock for them.
+
+### Changed
+
+- `run` gives open requests 5 seconds at shutdown
+  (`timeout_graceful_shutdown`), where uvicorn waited forever.
+
 ## 0.47.0 (2026-12-25)
 
 ### Added

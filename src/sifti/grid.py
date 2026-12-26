@@ -12,9 +12,11 @@
         row_id="claim_id",
     )
 
-A row can carry a button (`action_column`): its label in a field, none
-where the field is empty; a click sets the grid's `cellRendererData`, the
-column's action and the row's id, for a callback to act on that row.
+A row can carry a button (`action_column`: its label in a field, none
+where the field is empty) or a small menu (`menu_column`: its choices in a
+field, none where there are none); a click, or a choice, sets the grid's
+`cellRendererData`, the action and the row's id, for a callback to act on
+that row.
 
 Built on Dash AG Grid: install with `pip install 'sifti[grid]'`. The grid's
 colors and font come from sifti's theme (dark ones included), through AG
@@ -42,7 +44,10 @@ from dash import dcc, html  # noqa: E402  (must follow the require() checks abov
 # Sizes, in pixels, that a page-fitting height is worked out from.
 LINE_PX = 20  # a text cell's line height
 CELL_PAD_PX = 5  # a text cell's padding above and below
-HEADER_PX = 30  # the column headers' row (and the filter row, when shown)
+HEADER_PX = 30  # the column headers' row
+# The filter row, when shown: taller than the headers, so its boxes (26 px,
+# sifti.css) have room above and below and don't read as the next row.
+FILTER_PX = 40
 PAGING_PX = 48  # AG Grid's page controls, below the rows
 BORDER_PX = 2  # the grid's own border, top and bottom
 # A row's height beyond its lines: the padding, plus the cell's and row's
@@ -62,9 +67,12 @@ MUTED_ROW = "sifti-grid-muted"
 # you type: a listener in the page, not a Dash callback, which Dash would hand
 # only to the first app that starts in a process.
 GRID_SEARCH = "sifti-grid-search"
-# A row's button (action_column): sifti.js's cell renderer, and its class.
+# A row's button (action_column) and menu (menu_column): sifti.js's cell
+# renderers, and their classes.
 ACTION_RENDERER = "SiftiAction"
 ACTION_CLASS = "sifti-grid-action"
+MENU_RENDERER = "SiftiMenu"
+MENU_CLASS = "sifti-grid-menu"
 
 # How much a hovered or selected row leans from the surface toward the text
 # color: enough to see, not enough to compete with the text.
@@ -180,6 +188,35 @@ def action_column(
         "headerName": header,
         "cellRenderer": ACTION_RENDERER,
         "cellRendererParams": {"action": action or field, "className": ACTION_CLASS},
+        "width": width,
+        "maxWidth": width,
+        "resizable": False,
+        "filter": False,
+        "sortable": False,
+        "suppressHeaderMenuButton": True,
+        "cellStyle": {"display": "flex", "alignItems": "center"},
+    }
+
+
+def menu_column(
+    field: str,
+    *,
+    prompt: str = "⋯",
+    header: str = "",
+    width: int = 120,
+) -> dict[str, Any]:
+    """A column of small menus, one in each row whose `field` holds its
+    choices: a list of {"value", "label"} (or of strings, each its own value
+    and label); rows with none have no menu. Each menu shows `prompt` until
+    a choice is made; a choice sets the grid's cellRendererData (its value,
+    and the row's id under the grid's row_id), and the menu shows `prompt`
+    again. The menu is the browser's own, so it's never clipped by the
+    grid. Never filtered."""
+    return {
+        "field": field,
+        "headerName": header,
+        "cellRenderer": MENU_RENDERER,
+        "cellRendererParams": {"prompt": prompt, "className": MENU_CLASS},
         "width": width,
         "maxWidth": width,
         "resizable": False,
@@ -370,7 +407,7 @@ def Grid(
     if not hover:
         options["suppressRowHoverHighlight"] = True
     if filters:
-        options["floatingFiltersHeight"] = HEADER_PX
+        options["floatingFiltersHeight"] = FILTER_PX
     if selection is not None:
         options["rowSelection"] = _row_selection(selection)
     if muted_field is not None:

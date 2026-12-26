@@ -549,6 +549,33 @@
   opacity: 1;
 }
 
+/* A row's menu in a grid (sifti.grid.menu_column): as small as its button
+   would be, the browser's own select beneath. */
+.sifti-grid-menu {
+  height: 22px;
+  max-width: 100%;
+  padding: 0 4px;
+  border: 1px solid currentColor;
+  border-radius: var(--mantine-radius-sm, 4px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.sifti-grid-menu:hover,
+.sifti-grid-menu:focus-visible {
+  opacity: 1;
+}
+
+/* The filter row's boxes: shorter than their row (sifti.grid's FILTER_PX),
+   so there's room above and below them. */
+.sifti-grid .ag-floating-filter .ag-input-field-input {
+  height: 26px;
+  min-height: 26px;
+}
+
 .sifti-pin {
   display: inline-grid;
   place-items: center;

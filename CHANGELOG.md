@@ -17,6 +17,15 @@ break things, so such entries start with **Breaking:** and say what to change.
   sets the grid's `cellRendererData` (the column's action, the row's id)
   for a callback, leaving the row's selection alone. sifti.js's
   `SiftiAction` renderer; `.sifti-grid-action` in sifti.css.
+- `sifti.grid.menu_column(field, prompt=, header=, width=)`: a small menu
+  (the browser's own select, never clipped by the grid) in each row whose
+  `field` holds its choices; a choice sets `cellRendererData` (its value,
+  the row's id). sifti.js's `SiftiMenu`; `.sifti-grid-menu` in sifti.css.
+
+### Changed
+
+- The filter row is 40 px tall (`FILTER_PX`), its boxes 26 px, so there's
+  room above and below them and they don't read as the next row.
 
 ## 0.48.0 (2026-12-26)
 

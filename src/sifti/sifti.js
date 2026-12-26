@@ -371,6 +371,57 @@
     );
   };
 
+  // A row's menu (sifti.grid.menu_column): the browser's own select, so the
+  // grid never clips it, showing the column's prompt until a choice; a
+  // choice hands the grid its value (setData: cellRendererData, with the
+  // row's id), and the menu shows the prompt again. None where the cell
+  // holds no choices. Clicks stay in the menu (the row isn't selected).
+  gridFunctions.SiftiMenu = function (props) {
+    var React = window.React;
+    var choices = Array.isArray(props.value) ? props.value : [];
+    if (!choices.length) {
+      return null;
+    }
+    var keep = function (event) {
+      event.stopPropagation();
+    };
+    var options = [
+      React.createElement(
+        "option",
+        { key: "", value: "", disabled: true },
+        props.prompt || "\u22ef",
+      ),
+    ].concat(
+      choices.map(function (choice) {
+        var value = typeof choice === "object" ? choice.value : choice;
+        var label = typeof choice === "object" ? choice.label : choice;
+        return React.createElement(
+          "option",
+          { key: String(value), value: String(value) },
+          String(label),
+        );
+      }),
+    );
+    return React.createElement(
+      "select",
+      {
+        className: props.className || "sifti-grid-menu",
+        value: "",
+        onClick: keep,
+        onMouseDown: keep,
+        onKeyDown: keep,
+        onChange: function (event) {
+          var chosen = event.target.value;
+          event.target.value = "";
+          if (chosen) {
+            props.setData(chosen);
+          }
+        },
+      },
+      options,
+    );
+  };
+
   // Remembered docks (sifti.shell's Sheets(remember=True)): when the person
   // lets go of a dock's corner, its group's docks' widths are saved in their
   // profile, through the preference route. Only shown docks count, and only

@@ -172,7 +172,7 @@ def test_filters_add_a_row_under_the_headers():
     assert text["filter"] == "agTextColumnFilter"  # contains, ignoring case
     assert number["filter"] == "agNumberColumnFilter"  # comparisons
     assert grid.defaultColDef["floatingFilter"]
-    assert grid.dashGridOptions["floatingFiltersHeight"] == 30
+    assert grid.dashGridOptions["floatingFiltersHeight"] == 40  # room around its boxes
 
 
 def search_boxes(component):
@@ -288,3 +288,25 @@ def test_sifti_js_renders_the_action_columns_buttons():
     assert "props.setData(" in script  # cellRendererData, with the row's id
     css = (Path(sifti.__file__).parent / "sifti.css").read_text()
     assert f".{ACTION_CLASS} {{" in css
+
+
+def test_a_menu_column_offers_each_rows_choices():
+    from sifti.grid import MENU_CLASS, MENU_RENDERER, menu_column
+
+    column = menu_column("actions", prompt="Sweep…", header="Sweep")
+    assert column["cellRenderer"] == MENU_RENDERER
+    assert column["cellRendererParams"] == {"prompt": "Sweep…", "className": MENU_CLASS}
+    assert column["headerName"] == "Sweep" and column["filter"] is False
+
+
+def test_sifti_js_renders_the_menu_columns_menus():
+    from pathlib import Path
+
+    import sifti
+    from sifti.grid import MENU_CLASS, MENU_RENDERER
+
+    script = (Path(sifti.__file__).parent / "sifti.js").read_text()
+    assert f"gridFunctions.{MENU_RENDERER} = function" in script
+    css = (Path(sifti.__file__).parent / "sifti.css").read_text()
+    assert f".{MENU_CLASS} {{" in css
+    assert ".sifti-grid .ag-floating-filter .ag-input-field-input" in css

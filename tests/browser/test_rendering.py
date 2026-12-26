@@ -755,3 +755,63 @@ def test_a_rows_button_tells_a_callback_which_row(serve, page):
     )
     assert json.loads(page.locator("#asked").text_content()) == ["sweep", "c-2"]
     assert page.locator(".ag-row.ag-row-selected").count() == 0
+
+
+def test_a_rows_menu_tells_a_callback_the_choice_and_the_row(serve, page):
+    # A menu column: rows with choices get a menu, others none; a choice
+    # reaches a callback through cellRendererData, with the row's id; the
+    # row isn't selected, and the menu shows its prompt again.
+    pytest.importorskip("dash_ag_grid")
+    import json
+
+    from dash import Input, Output
+
+    from sifti.grid import MENU_CLASS, Grid, menu_column, text_column
+
+    rows = [
+        {"id": "c-1", "text": "Nothing to do", "actions": []},
+        {
+            "id": "c-2",
+            "text": "Swept",
+            "actions": [
+                {"value": "continue", "label": "Continue sweep"},
+                {"value": "clear", "label": "Clear sweep"},
+            ],
+        },
+    ]
+
+    def layout():
+        return html.Div(
+            [
+                Grid(
+                    rows,
+                    [menu_column("actions", prompt="Sweep…"), text_column("text")],
+                    id="grid",
+                    row_id="id",
+                    selection="multiple",
+                ),
+                html.Pre(id="asked"),
+            ],
+        )
+
+    def callbacks(app):
+        @app.callback(
+            Output("asked", "children"),
+            Input("grid", "cellRendererData"),
+            prevent_initial_call=True,
+        )
+        def asked(data):
+            return json.dumps([data["value"], data["rowId"]])
+
+    page.goto(serve(layout, callbacks))
+    page.locator('.ag-row[row-id="c-2"]').wait_for()
+    assert page.locator(f'.ag-row[row-id="c-1"] .{MENU_CLASS}').count() == 0
+    menu = page.locator(f'.ag-row[row-id="c-2"] .{MENU_CLASS}')
+    menu.select_option("clear")
+    page.wait_for_function(
+        "() => document.querySelector('#asked').textContent !== ''",
+        timeout=5000,
+    )
+    assert json.loads(page.locator("#asked").text_content()) == ["clear", "c-2"]
+    assert menu.input_value() == ""  # its prompt again
+    assert page.locator(".ag-row.ag-row-selected").count() == 0

@@ -191,27 +191,28 @@ def exit_after_lifespan(server: Any, grace: float | None = SHUTDOWN_GRACE) -> No
 
 # -------------------------------------------------------------- loading
 
-# A figure touching what sifti's charts draw: its traces and their nested
-# parts, and the layout's. Plotly loads each of these classes the first
-# time it's used (through modules' __getattr__), which takes Python's
-# import lock; done here, at startup, a request thread never has to.
+# Traces and a layout touching what sifti's charts draw, and their nested
+# parts. Plotly loads each of these classes the first time it's used
+# (through modules' __getattr__), which takes Python's import lock; done
+# here, at startup, a request thread never has to. Each trace takes only
+# properties its type has (a bar has no line), and each is made on its own,
+# so one Plotly doesn't know only skips itself.
+_MARKED = {
+    "marker": {"line": {"width": 1}, "colorbar": {"title": {"text": "x"}}},
+    "textfont": {"size": 10},
+    "hoverlabel": {"font": {"size": 10}},
+}
+_WARM_TRACES = [
+    {"type": "scatter", **_MARKED, "line": {"width": 1}},
+    {"type": "scattergl", **_MARKED, "line": {"width": 1}},
+    {"type": "bar", **_MARKED},
+    {"type": "histogram", **_MARKED},
+    {"type": "scatter3d", "marker": {"line": {"width": 1}}, "line": {"width": 1}},
+    {"type": "heatmap", "colorbar": {"title": {"text": "x"}}},
+    {"type": "choropleth", "colorbar": {"title": {"text": "x"}}},
+    {"type": "barpolar", "marker": {"line": {"width": 1}}},
+]
 _WARM_FIGURE = {
-    "data": [
-        {
-            "type": kind,
-            "marker": {"line": {"width": 1}, "colorbar": {"title": {"text": "x"}}},
-            "line": {"width": 1},
-            "textfont": {"size": 10},
-            "hoverlabel": {"font": {"size": 10}},
-        }
-        for kind in ("scatter", "scattergl", "bar", "histogram")
-    ]
-    + [
-        {"type": "scatter3d", "marker": {"line": {"width": 1}}, "line": {"width": 1}},
-        {"type": "heatmap", "colorbar": {"title": {"text": "x"}}},
-        {"type": "choropleth", "colorbar": {"title": {"text": "x"}}},
-        {"type": "barpolar", "marker": {"line": {"width": 1}}},
-    ],
     "layout": {
         "title": {"text": "x", "font": {"size": 12}},
         "font": {"size": 12},
@@ -245,11 +246,16 @@ _WARM_FIGURE = {
 
 def load_plotly() -> bool:
     """Load, at startup, the Plotly classes sifti's charts use (see
-    _WARM_FIGURE), so request threads find them loaded. False without
-    Plotly."""
+    _WARM_TRACES, _WARM_FIGURE), so request threads find them loaded. False
+    without Plotly. Never fails a start: whatever Plotly refuses is logged
+    (at debug) and skipped, since loading ahead is only a precaution."""
     try:
         import plotly.graph_objects as go
     except ImportError:
         return False
-    go.Figure(_WARM_FIGURE)
+    for part in [*({"data": [trace]} for trace in _WARM_TRACES), _WARM_FIGURE]:
+        try:
+            go.Figure(part)
+        except Exception as problem:  # noqa: BLE001  a precaution, never a failure
+            logger.debug("Plotly refused a figure loaded ahead: %s", problem)
     return True

@@ -171,3 +171,25 @@ def test_run_tells_the_reloaders_server_who_its_reloader_is(monkeypatch):
     assert calls[-1]["timeout_graceful_shutdown"] == lifecycle.GRACEFUL_SHUTDOWN
     server.run("app:create_app", debug=False, port=8123, host="localhost")
     assert lifecycle.PARENT_VARIABLE not in os.environ  # no reloader to watch
+
+
+def test_loading_plotly_ahead_never_fails_a_start(monkeypatch):
+    # A Plotly refusing every figure (say, an older one without a property):
+    # the start goes on; refusals are skipped, not raised.
+    import types
+
+    refusing = types.SimpleNamespace(
+        Figure=lambda part: (_ for _ in ()).throw(ValueError("Invalid property")),
+    )
+    monkeypatch.setitem(
+        sys.modules, "plotly", types.SimpleNamespace(graph_objects=refusing)
+    )
+    monkeypatch.setitem(sys.modules, "plotly.graph_objects", refusing)
+    assert lifecycle.load_plotly() is True
+
+
+def test_bars_and_histograms_are_given_no_line():
+    # Plotly's bar and histogram have no line (only their markers' lines).
+    kinds = {trace["type"]: trace for trace in lifecycle._WARM_TRACES}
+    assert "line" not in kinds["bar"] and "line" not in kinds["histogram"]
+    assert "line" in kinds["scatter"]

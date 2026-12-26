@@ -12,6 +12,10 @@
         row_id="claim_id",
     )
 
+A row can carry a button (`action_column`): its label in a field, none
+where the field is empty; a click sets the grid's `cellRendererData`, the
+column's action and the row's id, for a callback to act on that row.
+
 Built on Dash AG Grid: install with `pip install 'sifti[grid]'`. The grid's
 colors and font come from sifti's theme (dark ones included), through AG
 Grid's own style variables; sifti.css does what those can't (text that
@@ -58,6 +62,9 @@ MUTED_ROW = "sifti-grid-muted"
 # you type: a listener in the page, not a Dash callback, which Dash would hand
 # only to the first app that starts in a process.
 GRID_SEARCH = "sifti-grid-search"
+# A row's button (action_column): sifti.js's cell renderer, and its class.
+ACTION_RENDERER = "SiftiAction"
+ACTION_CLASS = "sifti-grid-action"
 
 # How much a hovered or selected row leans from the surface toward the text
 # color: enough to see, not enough to compete with the text.
@@ -154,6 +161,33 @@ def label_column(
         column["width"] = width
     column.update(options)
     return column
+
+
+def action_column(
+    field: str,
+    *,
+    action: str | None = None,
+    header: str = "",
+    width: int = 96,
+) -> dict[str, Any]:
+    """A column of buttons, one in each row whose `field` holds the
+    button's label (rows with none have no button). A click sets the grid's
+    cellRendererData: its value `action` (default: the field's name), its
+    rowId the row's id (the grid's row_id), so a callback reading
+    cellRendererData knows what to do and to which row. Never filtered."""
+    return {
+        "field": field,
+        "headerName": header,
+        "cellRenderer": ACTION_RENDERER,
+        "cellRendererParams": {"action": action or field, "className": ACTION_CLASS},
+        "width": width,
+        "maxWidth": width,
+        "resizable": False,
+        "filter": False,
+        "sortable": False,
+        "suppressHeaderMenuButton": True,
+        "cellStyle": {"display": "flex", "alignItems": "center"},
+    }
 
 
 def number_column(

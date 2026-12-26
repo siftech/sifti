@@ -702,3 +702,56 @@ def test_remembered_docks_open_as_left_and_as_wide(serve, page):
         )
     finally:
         profiles._reset()
+
+
+def test_a_rows_button_tells_a_callback_which_row(serve, page):
+    # An action column: rows naming a label get a button, others none; a
+    # click reaches a callback through cellRendererData, with the row's id,
+    # and leaves the row's selection alone.
+    pytest.importorskip("dash_ag_grid")
+    import json
+
+    from dash import Input, Output
+
+    from sifti.grid import ACTION_CLASS, Grid, action_column, text_column
+
+    rows = [
+        {"id": "c-1", "text": "Swept already", "sweep": None},
+        {"id": "c-2", "text": "Not swept yet", "sweep": "Sweep"},
+    ]
+
+    def layout():
+        return html.Div(
+            [
+                Grid(
+                    rows,
+                    [action_column("sweep", action="sweep"), text_column("text")],
+                    id="grid",
+                    row_id="id",
+                    selection="multiple",
+                ),
+                html.Pre(id="asked"),
+            ],
+        )
+
+    def callbacks(app):
+        @app.callback(
+            Output("asked", "children"),
+            Input("grid", "cellRendererData"),
+            prevent_initial_call=True,
+        )
+        def asked(data):
+            return json.dumps([data["value"], data["rowId"]])
+
+    page.goto(serve(layout, callbacks))
+    page.locator('.ag-row[row-id="c-2"]').wait_for()
+    assert page.locator(f'.ag-row[row-id="c-1"] .{ACTION_CLASS}').count() == 0
+    button = page.locator(f'.ag-row[row-id="c-2"] .{ACTION_CLASS}')
+    assert button.text_content() == "Sweep"
+    button.click()
+    page.wait_for_function(
+        "() => document.querySelector('#asked').textContent !== ''",
+        timeout=5000,
+    )
+    assert json.loads(page.locator("#asked").text_content()) == ["sweep", "c-2"]
+    assert page.locator(".ag-row.ag-row-selected").count() == 0

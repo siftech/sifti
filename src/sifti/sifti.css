@@ -530,6 +530,25 @@
    outlined until pinned, filled once it is (the same pushpin as siftflo's
    canvas draws). In a grid, an unpinned row's pin shows only while the row
    is hovered (or the pin has keyboard focus). */
+/* A row's button in a grid (sifti.grid.action_column): small, outlined,
+   in the text's color, so it reads as a control without shouting. */
+.sifti-grid-action {
+  padding: 0 8px;
+  height: 22px;
+  border: 1px solid currentColor;
+  border-radius: var(--mantine-radius-sm, 4px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  line-height: 20px;
+  cursor: pointer;
+  opacity: 0.8;
+}
+.sifti-grid-action:hover {
+  opacity: 1;
+}
+
 .sifti-pin {
   display: inline-grid;
   place-items: center;

@@ -348,6 +348,29 @@
     );
   };
 
+  // A row's button (sifti.grid.action_column): labeled with the cell's value,
+  // none where it's empty. A click hands the grid the column's action
+  // (dash-ag-grid's setData sets cellRendererData, with the row's id), and
+  // leaves the row's selection as it was.
+  gridFunctions.SiftiAction = function (props) {
+    var React = window.React;
+    if (props.value === null || props.value === undefined || props.value === "") {
+      return null;
+    }
+    return React.createElement(
+      "button",
+      {
+        type: "button",
+        className: props.className || "sifti-grid-action",
+        onClick: function (event) {
+          event.stopPropagation();
+          props.setData(props.action || props.colDef.field);
+        },
+      },
+      String(props.value),
+    );
+  };
+
   // Remembered docks (sifti.shell's Sheets(remember=True)): when the person
   // lets go of a dock's corner, its group's docks' widths are saved in their
   // profile, through the preference route. Only shown docks count, and only

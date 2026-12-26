@@ -262,3 +262,29 @@ def test_grid_options_add_to_and_override_the_grids_own():
     assert grid.dashGridOptions["suppressRowHoverHighlight"]
     assert grid.dashGridOptions["tooltipShowDelay"] == 0
     assert grid.dashGridOptions["enableCellTextSelection"]  # the rest stay
+
+
+def test_an_action_column_puts_a_button_in_the_rows_that_name_one():
+    from sifti.grid import ACTION_CLASS, ACTION_RENDERER, action_column
+
+    column = action_column("sweep", action="sweep-claim", header="Sweep")
+    assert column["field"] == "sweep" and column["cellRenderer"] == ACTION_RENDERER
+    assert column["cellRendererParams"] == {
+        "action": "sweep-claim",
+        "className": ACTION_CLASS,
+    }
+    assert column["filter"] is False and column["sortable"] is False
+    assert action_column("open")["cellRendererParams"]["action"] == "open"
+
+
+def test_sifti_js_renders_the_action_columns_buttons():
+    from pathlib import Path
+
+    import sifti
+    from sifti.grid import ACTION_CLASS, ACTION_RENDERER
+
+    script = (Path(sifti.__file__).parent / "sifti.js").read_text()
+    assert f"gridFunctions.{ACTION_RENDERER} = function" in script
+    assert "props.setData(" in script  # cellRendererData, with the row's id
+    css = (Path(sifti.__file__).parent / "sifti.css").read_text()
+    assert f".{ACTION_CLASS} {{" in css

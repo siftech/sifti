@@ -8,6 +8,16 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.49.0 (2026-12-26)
+
+### Added
+
+- `sifti.grid.action_column(field, action=, header=, width=)`: a button in
+  each row whose `field` holds its label (none where it's empty); a click
+  sets the grid's `cellRendererData` (the column's action, the row's id)
+  for a callback, leaving the row's selection alone. sifti.js's
+  `SiftiAction` renderer; `.sifti-grid-action` in sifti.css.
+
 ## 0.48.0 (2026-12-26)
 
 ### Added

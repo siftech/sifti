@@ -355,6 +355,11 @@ Grid(
   `".2f"`, `".0%"`), showing `None` blank. `at_least_field` names a field
   that, when true, marks a value as a lower bound ("≥ 42"). Other keywords
   are AG Grid column options, as they are.
+- **A button per row:** `action_column("sweep", action="sweep")` puts a
+  button in each row whose `sweep` field holds its label (none where it's
+  empty). A click sets the grid's `cellRendererData` (`value`, the action;
+  `rowId`, the row's id under `row_id`) for a callback to act on, and leaves
+  the row's selection alone.
 - **Rows:** a DataFrame or a list of dicts. Missing values (None, NaN, NaT)
   become `None` and dates ISO text, so rows travel as JSON (`grid_rows`).
   `row_id` names the field identifying a row, so a selection survives the

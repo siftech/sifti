@@ -32,6 +32,11 @@ How a point reads:
 - Labeled: the significant points first (strongest effect first), then the
   largest, `labels` in all (14), so the chart names what matters without
   turning into a word cloud.
+- Emphasized: the series (or, without a series column, the items) the
+  caller marks (those the person pinned, say) are drawn bold: each point
+  ringed in the page's text color, its label bold, starred, and named
+  ahead of the rest, its legend entry starred. Weight and a glyph, never a
+  color, so the series' colors keep meaning what they mean.
 
 percent=True draws shares rather than effects (raw values on both axes, as
 percentages), with the lines wherever the caller puts them (x_line, y_line:
@@ -43,7 +48,7 @@ Click data: [item, series] (series omitted without a series column).
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from typing import Any, Unpack
 
 import pandas as pd
@@ -59,6 +64,8 @@ LARGEST_GROWTH = 26  # how much more the largest point's diameter is
 UNSIZED = 12  # every point's diameter, without a size column
 FILL_OPACITY = 0.45
 LABELS = 14  # points labeled, at most
+EMPHASIS_LINE = 2.5  # an emphasized point's ring, in pixels (others' are 1.5)
+EMPHASIS_GLYPH = "★"  # before an emphasized point's label and legend entry
 AXIS_ROOM = 1.15  # an effects axis reaches this far past its farthest point
 REFERENCE_LINE_WIDTH = 1.5  # px: the lines at even odds, solid
 
@@ -103,24 +110,32 @@ def labeled_points(
     significant: pd.Series,
     sizes: Sequence[float],
     limit: int = LABELS,
+    first: pd.Series | None = None,
 ) -> set[Any]:
     """The index labels of the points to name: the significant ones first,
-    strongest effect first, then the largest, `limit` in all."""
+    strongest effect first, then the largest, `limit` in all; points
+    marked in `first` (emphasized ones) ahead of all, in the same order."""
     strength = frame[[x, y]].abs().max(axis=1)
     order = pd.DataFrame(
         {
+            "first": (
+                first.astype(bool)
+                if first is not None
+                else pd.Series(False, index=frame.index)
+            ),
             "significant": significant.astype(bool),
             "strength": strength,
             "size": list(sizes),
         },
         index=frame.index,
     )
-    ranked = pd.concat(
-        [
-            order[order["significant"]].sort_values("strength", ascending=False),
-            order[~order["significant"]].sort_values("size", ascending=False),
-        ],
-    )
+    pieces = []
+    for part in (order[order["first"]], order[~order["first"]]):
+        pieces.append(
+            part[part["significant"]].sort_values("strength", ascending=False),
+        )
+        pieces.append(part[~part["significant"]].sort_values("size", ascending=False))
+    ranked = pd.concat(pieces)
     return set(ranked.index[: max(limit, 0)])
 
 
@@ -148,6 +163,7 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
     labels: int = LABELS,
     legend_title: str | None = None,
     colors: ConceptColors | None = None,
+    emphasized: Collection[Any] = (),
     **style: Unpack[StyleKwargs],
 ) -> go.Figure:
     """Two effects of each (series, item), against the rest, as a plane (see
@@ -158,7 +174,9 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
     size: what sizes it. x_significant, y_significant: boolean columns,
     whether each effect survives correction (a point is filled if either
     does). x_floor, y_floor: boolean columns, whether each value is a lower
-    bound. hover: more columns for each point's hover text.
+    bound. hover: more columns for each point's hover text. emphasized:
+    series values (or, without a series, items) to draw bold (see the
+    module's notes).
 
     x_line, y_line: where the reference lines cross each axis (0, "like the
     rest", for effects; None for none), solid lines labeled x_line_label
@@ -187,6 +205,8 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
         point_sizes(frame[size]) if size is not None else [float(UNSIZED)] * len(frame)
     )
     frame["_sifti_size"] = sizes
+    marked = {str(value) for value in emphasized}
+    bold = frame[series if series is not None else item].astype(str).isin(marked)
     named = labeled_points(
         frame,
         x=x,
@@ -194,6 +214,7 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
         significant=significant,
         sizes=sizes,
         limit=labels,
+        first=bold,
     )
     groups = (
         [(name, frame[frame[series] == name]) for name in pd.unique(frame[series])]
@@ -210,9 +231,13 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
                 x=rows[x],
                 y=rows[y],
                 mode="markers+text",
-                name=name if name is not None else "",
+                name=(
+                    ""
+                    if name is None
+                    else f"{EMPHASIS_GLYPH} {name}" if name in marked else name
+                ),
                 text=[
-                    str(label) if index in named else ""
+                    _label(label, bold[index]) if index in named else ""
                     for index, label in zip(rows.index, rows[item], strict=True)
                 ],
                 textposition="top center",
@@ -230,7 +255,7 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
                         with_alpha(color, FILL_OPACITY) if filled[index] else color
                         for index in rows.index
                     ],
-                    "line": {"color": color, "width": 1.5},
+                    "line": _ring(color, bold.loc[rows.index], theme.app.text),
                 },
                 customdata=(
                     [[label, name] for label in rows[item]]
@@ -272,6 +297,22 @@ def EffectPlane(  # noqa: N802  (a chart, as sifti's others)
         legend={"title": {"text": legend_title or ""}},
     )
     return apply_style(figure, with_legend_space(style, series is not None))
+
+
+def _ring(color: str, bold: pd.Series, ink: str) -> dict[str, Any]:
+    """A series' points' outlines: in its color, 1.5 px; emphasized points
+    ringed in `ink` (the page's text color), heavier, point by point."""
+    if not bold.any():
+        return {"color": color, "width": 1.5}
+    return {
+        "color": [ink if marked else color for marked in bold],
+        "width": [EMPHASIS_LINE if marked else 1.5 for marked in bold],
+    }
+
+
+def _label(label: Any, emphasized: bool) -> str:
+    """A point's label: bold and starred when emphasized."""
+    return f"<b>{EMPHASIS_GLYPH} {label}</b>" if emphasized else str(label)
 
 
 def _palette(

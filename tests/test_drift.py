@@ -215,6 +215,31 @@ def test_faded_ribbons_and_thin_stretches():
     assert thin.thin[DAYS // 3]
 
 
+def test_emphasized_ribbons_are_outlined_and_starred_not_recolored():
+    pytest.importorskip("plotly")
+    from sifti.drift import EMPHASIS_GLYPH, EMPHASIS_WIDTH, DriftChart
+
+    days, ribbons = sample()
+    marked = ribbons.assign(emphasized=ribbons["ribbon"] == "rebate")
+    shapes = by_id(geometry())
+    assert not shapes["rebate"].emphasized
+    figure = DriftChart(days, marked, top_label="state media", bottom_label="rest")
+    legend = [trace for trace in figure.data if trace.showlegend]
+    rebate = next(trace for trace in legend if "Sanctions hurt" in trace.name)
+    talks = next(trace for trace in legend if "Ceasefire" in trace.name)
+    assert rebate.name.startswith(f"<b>{EMPHASIS_GLYPH} 1 · ")
+    assert rebate.line.width == EMPHASIS_WIDTH and talks.line.width == 0
+    plain = DriftChart(days, ribbons, top_label="state media", bottom_label="rest")
+    same = next(
+        trace
+        for trace in plain.data
+        if trace.showlegend and "Sanctions hurt" in trace.name
+    )
+    assert rebate.fillcolor == same.fillcolor  # its own color, unchanged
+    labels = [annotation.text for annotation in figure.layout.annotations]
+    assert any(text.startswith(f"<b>{EMPHASIS_GLYPH} 1 ") for text in labels)
+
+
 def test_impact_mode_splits_ribbons_at_their_centers():
     shapes = by_id(geometry(impact=True))
     shelling = shapes["shelling"]

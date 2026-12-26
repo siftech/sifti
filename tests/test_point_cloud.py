@@ -191,3 +191,27 @@ def test_a_space_colored_by_cluster_and_a_flat_map():
         continuous=False,
     )
     assert all(trace.type == "scattergl" for trace in flat.data)
+
+
+def test_emphasized_points_are_marked_and_labeled_in_the_texts_color():
+    theme = theme_named("light")
+    terrain = chart.PointCloudChart(
+        points(),
+        height="occurrences",
+        label="claim",
+        point_id="text_id",
+        emphasized=[10, 13],
+        theme=theme,
+    )
+    marks = terrain.data[-1]
+    assert marks.marker.symbol == "diamond-open"
+    assert marks.marker.color == theme.app.text
+    assert list(marks.text) == [
+        f"{chart.EMPHASIS_GLYPH} A claim long enough to need…",
+        f"{chart.EMPHASIS_GLYPH} Tall.",
+    ]
+    assert [row[0] for row in marks.customdata] == [10, 13]  # clicks as ever
+    flat = chart.PointCloudChart(points(), point_id="text_id", emphasized=["11"])
+    assert flat.data[-1].marker.symbol == "star-open"
+    plain = chart.PointCloudChart(points(), point_id="text_id")
+    assert len(plain.data) == len(flat.data) - 1

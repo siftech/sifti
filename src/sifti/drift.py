@@ -38,6 +38,10 @@ How it reads:
   its label); ribbons reaching the right edge are labeled there (two lines,
   then "…", the whole label on hover); those ending earlier show their key
   at their peak. The legend sits above the plot.
+- Emphasized: a ribbon its caller marks (one the person pinned, say) is
+  outlined in the page's text color, and its label and legend entry are
+  bold and starred: emphasis by weight and a glyph, never by color, so the
+  ribbons' colors keep meaning what they mean.
 - Hovering a ribbon, its legend entry, or its label fades the others
   (sifti.style.set_emphasis, done in the page by sifti.js); clicking a
   legend entry hides or shows its ribbon, and its label with it.
@@ -56,7 +60,8 @@ Frames:
   `top_total`, `bottom_hits`, `bottom_total` (the poles' documents a
   ribbon could be found in: its own reach), `hits`, `total` (everyone's);
   for interactions, the same ending `_interactions`; optional per ribbon:
-  `faded` (true to fade it all), `color`.
+  `faded` (true to fade it all), `emphasized` (true to draw it bold),
+  `color`.
 """
 
 from __future__ import annotations
@@ -101,6 +106,8 @@ RIGHT_LABEL_WIDTH = 24  # characters on a line of a right-edge label
 RIGHT_LABEL_LINES = 2
 LABEL_GAP = 0.17  # right-edge labels' least distance apart (two lines), in chart units
 OPACITY, FADED_OPACITY = 0.78, 0.3
+EMPHASIS_WIDTH = 2  # an emphasized ribbon's outline, in pixels
+EMPHASIS_GLYPH = "★"  # before an emphasized ribbon's key
 LIGHTENED = 0.55  # how far interactions' fill is mixed toward the page
 STRIP_SHARE = 0.16  # the collection strip's share of the plot's height
 
@@ -197,6 +204,12 @@ class RibbonShape:
     interactions_value: np.ndarray | None = None
     peak: int | None = None
     at_end: bool = False
+    emphasized: bool = False  # drawn bold: outlined, its label starred
+
+    @property
+    def key_text(self) -> str:
+        """Its key as labels show it: starred when emphasized."""
+        return f"{EMPHASIS_GLYPH} {self.key}" if self.emphasized else str(self.key)
 
 
 @dataclass
@@ -394,6 +407,9 @@ def _ribbon_shapes(
             else identity
         )
         faded = bool("faded" in rows.columns and rows["faded"].fillna(False).any())
+        emphasized = bool(
+            "emphasized" in rows.columns and rows["emphasized"].fillna(False).any(),
+        )
         top_rate, bottom_rate, thin = _rates(
             daily, gaps, height_bandwidth, min_documents
         )
@@ -430,6 +446,7 @@ def _ribbon_shapes(
                 key=key,
                 color=colors.get(identity, "#888888"),
                 faded=faded,
+                emphasized=emphasized,
                 center=center,
                 lower=center.copy(),
                 upper=center.copy(),
@@ -636,7 +653,17 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
     _month_stripes(figure, dates, theme)
     _poles(figure, geometry, page, measure, counted)
     for shape in geometry.ribbons:
-        _ribbon(figure, dates, shape, page, measure, counted, top_label, bottom_label)
+        _ribbon(
+            figure,
+            dates,
+            shape,
+            page,
+            measure,
+            counted,
+            top_label,
+            bottom_label,
+            ink=theme.app.text,
+        )
     _gaps(figure, geometry, theme)
     _strip(figure, geometry, theme, counted)
     _borders(figure, geometry.dates, theme)
@@ -805,13 +832,22 @@ def _ribbon(
     counted: str,
     top_label: str,
     bottom_label: str,
+    *,
+    ink: str = "#000000",
 ) -> None:
     """A ribbon: solid where both poles are thick enough, faded where thin
     (or all faded, if marked); in impact mode, interactions above its
-    center, lightened. One legend entry: its key and label."""
+    center, lightened; emphasized, outlined in `ink` (the page's text
+    color). One legend entry: its key and label (bold and starred when
+    emphasized)."""
     every = np.ones(len(dates), dtype=bool)
     solid = every & ~shape.thin & (not shape.faded)
-    name = f"{shape.key} · {_short(shape.label)}"
+    name = (
+        f"<b>{shape.key_text} · {_short(shape.label)}</b>"
+        if shape.emphasized
+        else f"{shape.key} · {_short(shape.label)}"
+    )
+    outline = {"width": EMPHASIS_WIDTH, "color": ink} if shape.emphasized else None
     group = f"ribbon-{shape.key}"
     for keep, opacity, legend in (
         (every, FADED_OPACITY, not solid.any()),
@@ -841,6 +877,7 @@ def _ribbon(
                 name=name,
                 group=group,
                 legend=legend,
+                line=outline,
             ),
             row=1,
             col=1,
@@ -854,7 +891,7 @@ def _ribbon(
         top = shape.top_rate[index]
         bottom = shape.bottom_rate[index]
         texts.append(
-            f"<b>{shape.key} · {shape.label}</b><br>{day:%Y-%m-%d}<br>"
+            f"<b>{shape.key_text} · {shape.label}</b><br>{day:%Y-%m-%d}<br>"
             f"{top_label}: {top:.1%} · {bottom_label}: {bottom:.1%}<br>"
             f"{shape.value[index]:.1f} {counted} {unit}"
             + (f" ({tr('thin')})" if shape.thin[index] or shape.faded else ""),
@@ -1015,7 +1052,11 @@ def _labels(figure: Any, geometry: DriftGeometry, theme: Any) -> None:
             y=place,
             xref="x",
             yref="y",
-            text=f"<b>{shape.key}</b> {wrap_label(shape.label)}",
+            text=(
+                f"<b>{shape.key_text} {wrap_label(shape.label)}</b>"
+                if shape.emphasized
+                else f"<b>{shape.key}</b> {wrap_label(shape.label)}"
+            ),
             hovertext=shape.label,
             name=f"ribbon-{shape.key}",  # its ribbon's group, for emphasis
             showarrow=False,
@@ -1030,7 +1071,7 @@ def _labels(figure: Any, geometry: DriftGeometry, theme: Any) -> None:
         figure.add_annotation(
             x=geometry.dates[shape.peak],
             y=float(shape.upper[shape.peak]),
-            text=f"<b>{shape.key}</b>",
+            text=f"<b>{shape.key_text}</b>",
             hovertext=shape.label,
             name=f"ribbon-{shape.key}",
             showarrow=False,

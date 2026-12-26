@@ -309,6 +309,10 @@ EffectPlane(
   hover.
 - **Labels** on the significant points first, strongest first, then the
   largest: `labels=14` in all.
+- **Emphasized** (`emphasized=`: series, or items without a series, the
+  person pinned, say): each point ringed in the page's text color, its
+  label bold, starred, and named ahead of the rest, its legend entry
+  starred. Weight and a glyph, never a color: the series keep theirs.
 - **Lines** at `x_line` and `y_line` (0, "like the rest", by default; None
   for none), solid, in the theme's muted text color. The vertical line's
   label sits just inside the plot's top, right of the line, clear of the
@@ -355,6 +359,9 @@ DriftChart(
 - **Smoothing:** a Gaussian kernel over days (`bandwidth`, 2 days;
   heights `height_bandwidth`, 7), numerators and denominators apart, then
   divided.
+- **Emphasized:** ribbons marked `emphasized` (pinned, say), outlined in
+  the page's text color, their labels and legend entries bold and
+  starred; their colors stay their own.
 - **Faded:** ribbons marked `faded` (a partial sample), and stretches
   where either pole has fewer than `min_documents` (10) in the height
   kernel's window. **Hatched:** gaps in collection (two or more days with
@@ -443,6 +450,9 @@ numbers to the vectors, which distorts distances.
   the lowest, a number for points at least that high, or ids. **Links** draw
   lines between related points: pairs of ids, or a frame with `source` and
   `target`. `log_height=True` for long-tailed measures.
+- **Emphasized** points (`emphasized=`, ids; pinned ones, say): marked in
+  the page's text color (an open diamond, or a star on a flat map) and
+  labeled, starred, with their label's first words. A glyph, never a color.
 - Hover shows the wrapped `label` and any `hover` columns; click data is
   `[point id, color value]`, with ids from `point_id=` (default: row
   positions). The camera stays where the user left it across updates

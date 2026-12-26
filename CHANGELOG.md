@@ -8,6 +8,24 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.47.0 (2026-12-25)
+
+### Added
+
+- Emphasis by weight and a glyph, never by color, for what a person marks
+  (pins, say):
+  - `DriftChart`: a ribbon with `emphasized` true is outlined in the page's
+    text color (`EMPHASIS_WIDTH`, 2 px), its labels and legend entry bold
+    and starred (`EMPHASIS_GLYPH`, ★).
+  - `EffectPlane(emphasized=...)`: those series (or, without a series, those
+    items) have each point ringed in the page's text color (2.5 px), their
+    labels bold, starred, and named ahead of the rest, their legend entries
+    starred. `labeled_points(first=...)` ranks marked points first.
+  - `PointCloudChart(emphasized=...)`: those points' ids marked in the
+    page's text color (an open diamond in a space or terrain, an open star
+    on a flat map) and labeled, starred, with their label's first words
+    (`short_label`); clicks on them read as on the point.
+
 ## 0.46.0 (2026-12-25)
 
 ### Added

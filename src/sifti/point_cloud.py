@@ -21,7 +21,7 @@ links draw lines between related points (strong agreement, say).
 from __future__ import annotations
 
 import textwrap
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any, Unpack
 
 import numpy as np
@@ -52,6 +52,9 @@ SCALE_CONTRAST = 1.5
 LABEL_WIDTH = 40
 # Over this many categories, the legend is hidden (it would be a wall).
 LEGEND_LIMIT = 20
+EMPHASIS_SIZE = 14  # an emphasized point's mark, in pixels
+EMPHASIS_GLYPH = "★"  # before an emphasized point's label
+EMPHASIZED_WORDS = 32  # characters of an emphasized point's label shown
 
 
 def PointCloudChart(
@@ -79,6 +82,7 @@ def PointCloudChart(
     flatten: float = 0.25,
     zoom: float = 1.0,
     lock_camera: bool = True,
+    emphasized: Collection[Any] = (),
     theme: Theme | None = None,
     **style: Unpack[StyleKwargs],
 ) -> Any:
@@ -106,7 +110,10 @@ def PointCloudChart(
     A terrain's height axis is always shown.
     flatten: the terrain's height relative to its width. zoom: the camera's
     distance (smaller is closer). lock_camera: keep the user's view across
-    updates.
+    updates. emphasized: ids of points to draw bold (those the person
+    pinned, say): marked in the page's text color (a ring, an open diamond
+    in a space or terrain, a star on a flat map) and labeled, starred, with
+    their label's first words; weight and a glyph, never a color.
 
     Click data: [id, color value].
 
@@ -230,6 +237,40 @@ def PointCloudChart(
                 showlegend=False,
             ),
         )
+    marked = {str(each) for each in emphasized}
+    bold = [row for row, identity in enumerate(ids) if str(identity) in marked]
+    if bold:
+        ink = active.app.text
+        names = frame[label] if label else None
+        figure.add_trace(
+            Points(
+                **coordinates(bold),
+                mode="markers+text",
+                marker={
+                    "symbol": "diamond-open" if three_d else "star-open",
+                    "size": EMPHASIS_SIZE,
+                    "color": ink,
+                    "line": {"color": ink, "width": 2},
+                },
+                text=[
+                    (
+                        f"{EMPHASIS_GLYPH} {short_label(names.iloc[row])}"
+                        if names is not None
+                        else EMPHASIS_GLYPH
+                    )
+                    for row in bold
+                ],
+                textposition="top center",
+                textfont={"color": ink, "size": 11},
+                hovertext=[texts[row] for row in bold],
+                hoverinfo="text",
+                customdata=[
+                    [ids[row], frame[color].iloc[row] if color else None]
+                    for row in bold
+                ],
+                showlegend=False,
+            ),
+        )
     figure.update_layout(
         **layout(
             mode,
@@ -247,6 +288,14 @@ def PointCloudChart(
 
 
 # ------------------------------------------------- the decisions, testable
+
+
+def short_label(text: Any, limit: int = EMPHASIZED_WORDS) -> str:
+    """A label's first words, at most `limit` characters, cut at a word."""
+    text = " ".join(str(text).split())
+    if len(text) <= limit:
+        return text
+    return text[: limit - 1].rsplit(" ", 1)[0] + "…"
 
 
 def readable_scale(

@@ -185,3 +185,31 @@ def test_shares_are_percentages_with_lines_where_the_caller_puts_them():
     (points,) = figure.data  # no series: one trace, no legend
     assert points.showlegend is False and len(points.x) == 6
     assert "lean: 90%" in points.hovertext[0]
+
+
+def test_emphasized_series_are_ringed_starred_and_named_first():
+    from sifti.effects import EMPHASIS_GLYPH, EMPHASIS_LINE
+
+    figure = plane(emphasized={"B"}, labels=1)
+    topic_a, topic_b = figure.data
+    assert topic_b.name == f"{EMPHASIS_GLYPH} B" and topic_a.name == "A"
+    # B's points: ringed in the text's color, heavier; A's as ever.
+    assert list(topic_b.marker.line.width) == [EMPHASIS_LINE, EMPHASIS_LINE]
+    assert len(set(topic_b.marker.line.color)) == 1
+    assert topic_a.marker.line.width == 1.5
+    # One label to give: B's, ahead of A's significant RU.
+    labeled = [text for text in [*topic_a.text, *topic_b.text] if text]
+    assert labeled == [f"<b>{EMPHASIS_GLYPH} RU</b>"]
+    # Colors stay the series' own.
+    assert topic_b.marker.color == plane().data[1].marker.color
+
+
+def test_without_series_emphasis_marks_items():
+    import pandas as pd
+
+    from sifti.effects import EffectPlane
+
+    data = pd.DataFrame({"x": [1.0, -1.0], "y": [0.5, 0.2], "item": ["RU", "GB"]})
+    (points,) = EffectPlane(data, x="x", y="y", item="item", emphasized=["GB"]).data
+    assert "GB" in points.text[1] and points.text[1].startswith("<b>")
+    assert not points.text[0].startswith("<b>")

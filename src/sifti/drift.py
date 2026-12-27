@@ -613,6 +613,9 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
     else assigned. unit: the word for what's counted (default "documents",
     or "interactions").
 
+    Click data: [ribbon] (a click on a ribbon: its `ribbon` value, as
+    sifti.clicks' click_values reads it).
+
     Arguments: days: each day's collection (date, collected, and each pole's total and
     engaged), as the module's notes describe; ribbons: each ribbon's hits per day and
     pole (date, ribbon, label, top_hits, bottom_hits, and their totals).
@@ -896,7 +899,11 @@ def _ribbon(
             f"{shape.value[index]:.1f} {counted} {unit}"
             + (f" ({tr('thin')})" if shape.thin[index] or shape.faded else ""),
         )
-    figure.add_trace(_hover_line(dates, shape.center, texts, group=group), row=1, col=1)
+    figure.add_trace(
+        _hover_line(dates, shape.center, texts, group=group, ribbon=shape.ribbon),
+        row=1,
+        col=1,
+    )
 
 
 def _area(
@@ -933,8 +940,10 @@ def _hover_line(
     texts: list[str],
     *,
     group: str | None = None,
+    ribbon: str | None = None,
 ) -> Any:
-    """An invisible line carrying hover text."""
+    """An invisible line carrying hover text, and its ribbon's identity as
+    click data (the ribbon's shapes skip hover, so clicks land here)."""
     import plotly.graph_objects as go
 
     return go.Scatter(
@@ -944,6 +953,7 @@ def _hover_line(
         line={"width": 0},
         hovertext=texts,
         hoverinfo="text",
+        customdata=None if ribbon is None else [[ribbon]] * len(dates),
         legendgroup=group,
         showlegend=False,
     )

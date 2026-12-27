@@ -64,6 +64,9 @@ UNMEASURED_PX = 600
 GRID_CLASS = "sifti-grid"
 SCROLLING_CELL = "sifti-scrolling-cell"
 MUTED_ROW = "sifti-grid-muted"
+FOUND_ROW = "sifti-grid-found"  # the row found_field marks (reveal_row's)
+# reveal_row's browser side: sifti.js's window.dash_clientside.sifti.reveal.
+REVEAL_NAMESPACE, REVEAL_FUNCTION = "sifti", "reveal"
 # The search box's id type and class: {"type": GRID_SEARCH, "grid": <the
 # grid's id, as the page writes it>}. sifti.js filters the grid it names as
 # you type: a listener in the page, not a Dash callback, which Dash would hand
@@ -377,6 +380,7 @@ def Grid(
     header_fill: str | None = None,
     hover: bool = True,
     muted_field: str | None = None,
+    found_field: str | None = None,
     grid_options: Mapping[str, Any] | None = None,
     theme: Theme | None = None,
     **panel_options: Any,
@@ -411,6 +415,9 @@ def Grid(
       the header's text is the theme's text color, so pick a fill it reads
       on (Theme.text_fill makes one from any color).
     * hover: shade the row under the mouse (the default).
+    * found_field: a field which, when true in a row, bands the row in the
+      theme's primary color: the row a page found for the person (a click
+      on a chart, say; see reveal_row).
     * muted_field: a field which, when true in a row, draws the row muted
       (lighter, italic): provisional, superseded, or otherwise to be read
       with care.
@@ -472,10 +479,13 @@ def Grid(
     if selection is not None:
         options["rowSelection"] = _row_selection(selection)
         options["selectionColumnDef"] = SELECTION_COLUMN  # just wide enough
-    if muted_field is not None:
-        options["rowClassRules"] = {
-            MUTED_ROW: f"params.data && !!params.data[{json.dumps(muted_field)}]",
-        }
+    rules = {
+        row_class: f"params.data && !!params.data[{json.dumps(field)}]"
+        for row_class, field in ((MUTED_ROW, muted_field), (FOUND_ROW, found_field))
+        if field is not None
+    }
+    if rules:
+        options["rowClassRules"] = rules
     options.update(grid_options or {})
 
     default_column: dict[str, Any] = {"sortable": sortable, "resizable": True}
@@ -537,6 +547,28 @@ def grid_dom_id(id: str | Mapping[str, Any]) -> str:
     if isinstance(id, str):
         return id
     return json.dumps(dict(id), sort_keys=True, separators=(",", ":"))
+
+
+def reveal_row(
+    grid_id: str | Mapping[str, Any], row_id: str, stamp: Any = None
+) -> dict:
+    """What a page asks to show one row of a grid: its search box emptied,
+    its filters cleared, the row scrolled to the middle (its page turned
+    to, if paginated) and flashed. The data for a store that a clientside
+    callback hands to sifti.js:
+
+        app.clientside_callback(
+            ClientsideFunction(REVEAL_NAMESPACE, REVEAL_FUNCTION),
+            Output("store_revealed", "data"),  # a store of the page's: unused
+            Input("store_reveal", "data"),  # reveal_row(...)'s
+        )
+
+    The grid needs a row_id (the row's id is its value there); one not
+    drawn yet (in a drawer just opening, say) is waited for, a couple of
+    seconds at most. stamp tells one request from the last, so the same row
+    can be revealed twice. To keep it marked after the flash, mark it with
+    the grid's found_field too."""
+    return {"grid": grid_dom_id(grid_id), "row": str(row_id), "stamp": stamp}
 
 
 def _search_box(grid_id: Any, placeholder: str | None, theme: Theme) -> Any:

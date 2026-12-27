@@ -8,6 +8,19 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.54.0 (2026-12-27)
+
+### Added
+
+- `Grid(found_field=)`: rows whose field is true are banded in the theme's
+  primary color (a tint and a bar at the left), the row a page found for
+  the person.
+- `grid.reveal_row(grid_id, row_id, stamp)` and sifti.js's
+  `dash_clientside.sifti.reveal`: one row shown, the grid's search box
+  emptied and its filters cleared, the row (waited for while the grid
+  draws) turned to, scrolled to the middle, and flashed.
+- `DriftChart`'s click data: [ribbon], a clicked ribbon's identity.
+
 ## 0.53.0 (2026-12-26)
 
 ### Added

@@ -282,6 +282,19 @@
   font-style: italic;
 }
 
+/* The row a grid's found_field marks: the row a page found for the person,
+   banded in the theme's primary color (a tint, and a bar at its left). */
+.sifti-grid .sifti-grid-found .ag-cell {
+  background: color-mix(
+    in srgb,
+    var(--mantine-primary-color-filled, #1f9e98) 14%,
+    transparent
+  );
+}
+.sifti-grid .sifti-grid-found .ag-cell:first-child {
+  box-shadow: inset 3px 0 0 var(--mantine-primary-color-filled, #1f9e98);
+}
+
 /* App shells (sifti.shell). The bar's colors come from its tone, as CSS
    variables on the bar (and on its menus, which open in portals): AppBar
    sets them from a theme's app style (bar_variables). */

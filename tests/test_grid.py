@@ -242,6 +242,24 @@ def test_muted_rows_are_marked_by_a_field():
     assert f".{GRID_CLASS} .{MUTED_ROW} .ag-cell" in CSS
 
 
+def test_a_found_row_is_banded_and_a_page_can_ask_to_reveal_it():
+    from pathlib import Path
+
+    import sifti
+    from sifti.grid import FOUND_ROW, REVEAL_FUNCTION, REVEAL_NAMESPACE, reveal_row
+
+    grid = the_grid(Grid(claims(), COLUMNS, found_field="found", muted_field="partial"))
+    rules = grid.dashGridOptions["rowClassRules"]
+    assert 'params.data["found"]' in rules[FOUND_ROW] and MUTED_ROW in rules
+    assert f".{GRID_CLASS} .{FOUND_ROW} .ag-cell" in CSS
+    assert reveal_row("claims", 42, 3) == {"grid": "claims", "row": "42", "stamp": 3}
+    assert reveal_row({"type": "g", "n": 1}, "a")["grid"] == '{"n":1,"type":"g"}'
+    script = (Path(sifti.__file__).parent / "sifti.js").read_text()
+    assert f"window.dash_clientside.{REVEAL_NAMESPACE}" in script
+    assert f"{REVEAL_FUNCTION}: reveal" in script
+    assert 'ensureNodeVisible(node, "middle")' in script
+
+
 def test_colors_follow_the_theme_dark_included():
     theme = Theme(app=DARK)
     grid = the_grid(Grid(claims(), COLUMNS, theme=theme))

@@ -355,6 +355,12 @@ Grid(
   `".2f"`, `".0%"`), showing `None` blank. `at_least_field` names a field
   that, when true, marks a value as a lower bound ("≥ 42"). Other keywords
   are AG Grid column options, as they are.
+- **A found row:** `Grid(found_field="found")` bands each row whose
+  `found` field is true, in the theme's primary color: the row a page found
+  for the person. `reveal_row(grid_id, row_id, stamp)` is what to hand a
+  clientside callback (`ClientsideFunction("sifti", "reveal")`) to show it:
+  the grid's search and filters cleared, the row scrolled to the middle
+  (waited for, if the grid's still drawing) and flashed.
 - **A link per row:** `text_column("text", href_field="href")` makes each
   row's text a link to the address in its `href` field (a path or an
   http(s) URL; plain text where there's none); `linked(column, "href")`

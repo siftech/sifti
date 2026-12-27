@@ -214,6 +214,80 @@
       .catch(function () {});
   }
 
+  // A grid's API, waited for while it's drawn (getApiAsync; older Dash AG
+  // Grids have only getApi): a promise of it, or of null.
+  function gridApi(grid) {
+    var grids = window.dash_ag_grid;
+    if (!grids) {
+      return Promise.resolve(null);
+    }
+    try {
+      return Promise.resolve(
+        grids.getApiAsync ? grids.getApiAsync(grid) : grids.getApi(grid),
+      ).catch(function () {
+        return null;
+      });
+    } catch (error) {
+      return Promise.resolve(null);
+    }
+  }
+
+  // The search box sifti made for a grid, if it has one.
+  function searchBoxOf(grid) {
+    var boxes = document.querySelectorAll("." + GRID_SEARCH);
+    for (var index = 0; index < boxes.length; index++) {
+      if (searchedGrid(boxes[index]) === grid) {
+        return boxes[index].querySelector("input");
+      }
+    }
+    return null;
+  }
+
+  // One row of a grid shown (sifti.grid.reveal_row): its search box emptied,
+  // its filters cleared, the row (waited for, while the grid draws or its
+  // rows arrive) turned to, scrolled to the middle, and flashed.
+  var REVEAL_TRIES = 25;
+  var REVEAL_WAIT = 100; // ms between tries: 2.5 s at most
+  function reveal(request) {
+    var noUpdate = window.dash_clientside ? window.dash_clientside.no_update : null;
+    if (!request || !request.grid || request.row === undefined) {
+      return noUpdate;
+    }
+    gridApi(request.grid).then(function (api) {
+      if (!api) {
+        return;
+      }
+      var box = searchBoxOf(request.grid);
+      if (box) {
+        box.value = "";
+      }
+      api.setGridOption("quickFilterText", "");
+      api.setFilterModel(null);
+      var tries = 0;
+      (function find() {
+        var node = api.getRowNode(String(request.row));
+        if (!node || node.rowIndex === null || node.rowIndex === undefined) {
+          if (++tries < REVEAL_TRIES) {
+            setTimeout(find, REVEAL_WAIT);
+          }
+          return;
+        }
+        if (api.getGridOption("pagination")) {
+          api.paginationGoToPage(
+            Math.floor(node.rowIndex / api.paginationGetPageSize()),
+          );
+        }
+        api.ensureNodeVisible(node, "middle");
+        api.flashCells({ rowNodes: [node] });
+      })();
+    });
+    return noUpdate;
+  }
+  window.dash_clientside = window.dash_clientside || {};
+  window.dash_clientside.sifti = Object.assign(window.dash_clientside.sifti || {}, {
+    reveal: reveal,
+  });
+
   document.addEventListener("input", function (event) {
     var input = event.target;
     if (!input || input.tagName !== "INPUT") {

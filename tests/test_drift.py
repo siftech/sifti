@@ -304,6 +304,11 @@ def test_the_chart_draws_with_plotly():
     texts = [annotation.text for annotation in figure.layout.annotations]
     assert any("Northland state media" in text for text in texts)
     assert "Shelling reported" in texts
+    # A click on a ribbon reads its identity (its hover line's click data).
+    clicked = {
+        trace.customdata[0][0] for trace in figure.data if trace.customdata is not None
+    }
+    assert clicked == set(ribbons["ribbon"].astype(str))
 
 
 def test_the_legend_sits_above_the_plot_clear_of_the_dates():

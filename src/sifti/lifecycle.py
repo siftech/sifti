@@ -30,17 +30,21 @@ Exiting at once skips Python's cleanup (atexit handlers, flushing files
 other than logs), which is the point: whatever would have been cleaned up
 is what's stuck. Logs are flushed first.
 
-**How jobs start (macOS).** A forked copy of a running server may not use
-Apple's system frameworks the server already started (Objective-C's fork
-safety): the first HTTP request a forked job makes (looking up the system's
-proxies) can crash it ("Python quit unexpectedly"), and every job after it.
-So on macOS, `prepare_job_processes()` starts background jobs from a clean
-helper process instead ("forkserver", as Linux's Python 3.14 does by
-default): each job is forked from that helper, which never touched those
-frameworks, and gets its callback and resources pickled (which sifti's
-background callbacks already require, `check_copyable`). The helper
-preloads a few heavy libraries, so jobs start quickly; set
-SIFTI_JOB_START (fork, spawn, or forkserver) to choose otherwise.
+**Jobs and the system's proxies (macOS).** A forked copy of a running
+server may not use Apple's system frameworks the server already started: a
+job's first HTTP request looks up the system's proxies (urllib's
+`_scproxy`, which requests uses too) and crashes the job ("Python quit
+unexpectedly") once the server has made a request of its own. So each job
+gets the server's proxy settings as environment variables
+(`proxy_environment()`, read in the server, set by `bound_job` before the
+job runs): urllib then reads the environment and never asks the system,
+and the job's requests go through the same proxies the server's would. A
+`no_proxy` value is always among them (the system's exceptions, or
+localhost), since it's what keeps urllib on the environment when no proxy
+is set. Starting jobs from a clean helper (a forkserver) was tried in
+0.55.0 and doesn't work: Dash's job function carries a ContextVar, which
+can't be pickled. SIFTI_JOB_START (fork, spawn, or forkserver) still picks
+how jobs start, for experiments.
 """
 
 from __future__ import annotations
@@ -51,7 +55,7 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -112,11 +116,64 @@ def watch_reloader(**options: Any) -> threading.Thread | None:
     return exit_with_parent(int(named), **options)
 
 
-def bound_job(job: Callable[..., Any], server: int, *args: Any, **kwargs: Any) -> Any:
+def bound_job(
+    job: Callable[..., Any],
+    server: int,
+    *args: Any,
+    environment: Mapping[str, str] | None = None,
+    **kwargs: Any,
+) -> Any:
     """Run a background job bound to the server process that started it
-    (`server`, its process id): it exits once the server is gone."""
+    (`server`, its process id): it exits once the server is gone.
+    environment: variables set before the job runs (the server's proxies,
+    on macOS: proxy_environment)."""
+    if environment:
+        os.environ.update(environment)
     exit_with_parent(server)
     return job(*args, **kwargs)
+
+
+def proxy_environment(platform: str | None = None) -> dict[str, str]:
+    """On macOS, this process's proxy settings (the system's, or the
+    environment's) as environment variables, for a job forked from it to
+    use instead of asking the system (see the module's notes): each
+    scheme's `<scheme>_proxy`, and always a `no_proxy` (the environment's,
+    else the system's exceptions, else localhost). Elsewhere, nothing."""
+    if (platform or sys.platform) != "darwin":
+        return {}
+    import urllib.request
+
+    try:
+        proxies = urllib.request.getproxies()  # safe here: not a forked copy
+    except Exception:  # a system without proxy settings to read
+        proxies = {}
+    found = {
+        f"{scheme}_proxy": str(url)
+        for scheme, url in proxies.items()
+        if scheme != "no" and url
+    }
+    bypass = (
+        os.environ.get("no_proxy")
+        or os.environ.get("NO_PROXY")
+        or ",".join(system_proxy_exceptions())
+    )
+    # Never empty: urllib reads the environment, not the system, only when
+    # some *_proxy variable has a value.
+    found["no_proxy"] = bypass or "localhost,127.0.0.1,::1"
+    return found
+
+
+def system_proxy_exceptions() -> list[str]:
+    """The hosts macOS's proxy settings bypass (none elsewhere, or where
+    they can't be read)."""
+    try:
+        from _scproxy import _get_proxy_settings  # macOS only
+    except ImportError:
+        return []
+    try:
+        return [str(host) for host in _get_proxy_settings().get("exceptions") or ()]
+    except Exception:
+        return []
 
 
 # ------------------------------------------------------------ job processes
@@ -129,12 +186,11 @@ JOB_PRELOAD = ("numpy", "pandas", "dash", "plotly")
 
 def job_start_method(platform: str | None = None) -> str | None:
     """How background jobs' processes start: SIFTI_JOB_START if set, else
-    "forkserver" on macOS (a forked server's jobs crash there; see the
-    module's notes), else None (the platform's own default)."""
+    None (the platform's own default: fork on macOS, where a forkserver
+    can't pickle Dash's jobs; see the module's notes). platform: unused,
+    kept for callers of 0.55.0."""
     chosen = os.environ.get(JOB_START_VARIABLE, "").strip().lower()
-    if chosen:
-        return chosen
-    return "forkserver" if (platform or sys.platform) == "darwin" else None
+    return chosen or None
 
 
 def prepare_job_processes(

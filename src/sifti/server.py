@@ -1251,9 +1251,9 @@ def background_manager(
 ) -> Any:
     """The background callback manager: diskcache in cache_dir (True), the
     one given, or none (False). sifti's own (True) binds each job to the
-    server process that started it (bound_manager), and on macOS starts
-    jobs from a clean helper process (sifti.lifecycle's
-    prepare_job_processes: a forked server's jobs crash there)."""
+    server process that started it, handing it the server's proxies on
+    macOS (bound_manager), and starts jobs as SIFTI_JOB_START asks, if set
+    (sifti.lifecycle's prepare_job_processes)."""
     if background is False or background is None:
         return None
     if background is not True:
@@ -1272,11 +1272,20 @@ def bound_manager(manager_class: type) -> type:
     """A background callback manager class whose jobs exit once the server
     process that started them is gone (sifti.lifecycle.bound_job): Dash
     never ends a job when its server stops, and a forked job holds the
-    server's port."""
+    server's port. On macOS each job also gets the server's proxy settings
+    as environment variables (proxy_environment), since a forked job asking
+    the system for them crashes."""
 
     class BoundManager(manager_class):  # type: ignore[misc, valid-type]
         def call_job_fn(self, key: Any, job_fn: Any, *args: Any, **kwargs: Any) -> Any:
-            bound = functools.partial(bound_job, job_fn, os.getpid())
+            from .lifecycle import proxy_environment
+
+            bound = functools.partial(
+                bound_job,
+                job_fn,
+                os.getpid(),
+                environment=proxy_environment(),
+            )
             return super().call_job_fn(key, bound, *args, **kwargs)
 
     BoundManager.__name__ = f"Bound{manager_class.__name__}"

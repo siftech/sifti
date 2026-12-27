@@ -8,6 +8,19 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.55.1 (2026-12-27)
+
+### Fixed
+
+- Background callbacks start again on macOS: 0.55.0's forkserver couldn't
+  pickle Dash's job function ("cannot pickle '_contextvars.ContextVar'
+  object"), so jobs fork again by default. The crash it meant to fix (a
+  forked job's first HTTP request asking macOS for its proxies) is fixed
+  instead by handing each job the server's proxy settings as environment
+  variables (`sifti.lifecycle.proxy_environment`, set by `bound_job`), so
+  urllib and requests read those and never ask the system.
+  `SIFTI_JOB_START` still picks how jobs start, for experiments.
+
 ## 0.55.0 (2026-12-27)
 
 ### Fixed

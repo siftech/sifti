@@ -210,29 +210,80 @@ class StandInMultiprocess:
         self.preload = list(names)
 
 
-def test_on_macos_jobs_start_from_a_clean_forkserver(monkeypatch):
-    """A forked server's jobs crash on macOS (Objective-C's fork safety),
-    so they start from a helper that preloads heavy libraries (those
-    installed) and gets the import path with them."""
+def test_jobs_start_as_the_platform_does_unless_told(monkeypatch):
+    """Forking stays the default on macOS too: a forkserver can't pickle
+    Dash's job function (a ContextVar in it). SIFTI_JOB_START still picks."""
     monkeypatch.delenv(lifecycle.JOB_START_VARIABLE, raising=False)
     stand_in = StandInMultiprocess()
-    method = lifecycle.prepare_job_processes(
-        stand_in,
-        platform="darwin",
-        preload=("numpy", "surely_not_installed_here"),
-    )
-    assert method == stand_in.method == "forkserver"
-    assert stand_in.preload == ["numpy"]
-    # Nothing installed to preload: still a list, which carries sys.path.
-    lifecycle.prepare_job_processes(stand_in, platform="darwin", preload=("nope_x",))
-    assert stand_in.preload == ["os"]
-
-
-def test_elsewhere_jobs_start_as_the_platform_does_unless_told(monkeypatch):
-    monkeypatch.delenv(lifecycle.JOB_START_VARIABLE, raising=False)
-    stand_in = StandInMultiprocess()
-    assert lifecycle.prepare_job_processes(stand_in, platform="linux") is None
+    for platform in ("darwin", "linux"):
+        assert lifecycle.prepare_job_processes(stand_in, platform=platform) is None
     assert stand_in.method is None  # untouched
     monkeypatch.setenv(lifecycle.JOB_START_VARIABLE, "Spawn")
-    assert lifecycle.prepare_job_processes(stand_in, platform="linux") == "spawn"
+    assert lifecycle.prepare_job_processes(stand_in) == "spawn"
     assert stand_in.method == "spawn" and stand_in.preload is None
+    monkeypatch.setenv(lifecycle.JOB_START_VARIABLE, "forkserver")
+    lifecycle.prepare_job_processes(stand_in, preload=("numpy", "nope_x"))
+    assert stand_in.preload == ["numpy"]  # those installed, never empty
+
+
+def test_on_macos_a_job_gets_the_servers_proxies_as_its_environment(monkeypatch):
+    """A forked job asking macOS for its proxies crashes, so the server
+    reads them and the job gets them as variables, always with a no_proxy
+    (which keeps urllib reading the environment, not the system)."""
+    import urllib.request
+
+    monkeypatch.delenv("no_proxy", raising=False)
+    monkeypatch.delenv("NO_PROXY", raising=False)
+    assert lifecycle.proxy_environment("linux") == {}
+    monkeypatch.setattr(urllib.request, "getproxies", lambda: {})
+    monkeypatch.setattr(lifecycle, "system_proxy_exceptions", lambda: [])
+    assert lifecycle.proxy_environment("darwin") == {
+        "no_proxy": "localhost,127.0.0.1,::1",
+    }
+    monkeypatch.setattr(
+        urllib.request,
+        "getproxies",
+        lambda: {"https": "http://proxy.example:3128", "no": "ignored"},
+    )
+    monkeypatch.setattr(lifecycle, "system_proxy_exceptions", lambda: ["*.local"])
+    assert lifecycle.proxy_environment("darwin") == {
+        "https_proxy": "http://proxy.example:3128",
+        "no_proxy": "*.local",
+    }
+    monkeypatch.setenv("no_proxy", "intranet.example")  # the environment's wins
+    assert lifecycle.proxy_environment("darwin")["no_proxy"] == "intranet.example"
+
+
+def test_a_bound_job_sets_its_environment_before_it_runs(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(lifecycle, "exit_with_parent", lambda server: None)
+    monkeypatch.delenv("no_proxy", raising=False)
+
+    def job(value):
+        seen["no_proxy"] = os.environ.get("no_proxy")
+        return value
+
+    environment = {"no_proxy": "localhost"}
+    assert lifecycle.bound_job(job, 1, 7, environment=environment) == 7
+    assert seen == {"no_proxy": "localhost"}
+    monkeypatch.delenv("no_proxy", raising=False)  # leave none behind
+
+
+def test_sifti_s_manager_hands_each_job_the_servers_proxies(monkeypatch):
+    import functools
+
+    from sifti import server
+
+    class Manager:
+        def call_job_fn(self, key, job_fn, *args, **kwargs):
+            return job_fn
+
+    monkeypatch.setattr(
+        lifecycle,
+        "proxy_environment",
+        lambda platform=None: {"no_proxy": "x"},
+    )
+    bound = server.bound_manager(Manager)().call_job_fn("key", print)
+    assert isinstance(bound, functools.partial) and bound.func is lifecycle.bound_job
+    assert bound.args == (print, os.getpid())
+    assert bound.keywords == {"environment": {"no_proxy": "x"}}

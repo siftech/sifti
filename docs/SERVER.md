@@ -193,16 +193,19 @@ them deliberately with `status=` if they're needed.
   side of fork", with no Python error; UMAP and clustering in a background
   callback, for instance). Values already set are left alone. Linux and
   containers are unaffected.
-- **macOS background jobs start from a clean helper** (a forkserver,
-  `sifti.lifecycle.prepare_job_processes`, set up with sifti's background
-  manager): a job forked from the running server crashes ("Python quit
-  unexpectedly") on its first HTTP request once the server has made one,
-  since the system's proxy lookup isn't safe in a forked copy, and no
-  environment variable short of `no_proxy='*'` (which ignores the system's
-  proxies) prevents it. Jobs are forked from a helper that never made a
-  request instead, as Linux's Python 3.14 does by default. The helper
-  preloads NumPy, pandas, Dash, and Plotly, so jobs start quickly. Set
-  `SIFTI_JOB_START` (`fork`, `spawn`, or `forkserver`) to choose otherwise.
+- **macOS background jobs get the server's proxies** as environment
+  variables (`sifti.lifecycle.proxy_environment`, handed over by sifti's
+  background manager and set by `bound_job` before the job runs): a job
+  forked from the running server crashes ("Python quit unexpectedly") on
+  its first HTTP request once the server has made one, since asking macOS
+  for the proxies isn't safe in a forked copy. With the variables set,
+  urllib (and requests) read the environment instead, and the job's
+  requests take the same proxies the server's would. A `no_proxy` is always
+  among them (the system's exceptions, or localhost): it's what keeps
+  urllib off the system when no proxy is set. (0.55.0 started jobs from a
+  forkserver instead, which can't pickle Dash's job function, a ContextVar
+  in it; `SIFTI_JOB_START`, `fork`, `spawn`, or `forkserver`, still picks
+  how jobs start, for experiments.)
 - **Nothing outlives the server** (`sifti.lifecycle`), so a stopped app
   never leaves a process holding its port ("Address already in use"):
   - with reloading, the process the reloader starts to serve exits once the
@@ -441,9 +444,10 @@ mount_dash(server, settings=settings, resources=MyApp(...), callbacks=[callbacks
 
 Dash runs each background job in a process of its own, which gets a
 **copy** of the resources: forked from the server, or pickled into a
-fresh process, depending on the platform and Python (fork on Linux before
-Python 3.14; forkserver, which pickles, on macOS with sifti's manager and
-on Linux from Python 3.14; spawn, which pickles too, on Windows). So:
+fresh process, depending on the platform and Python (fork on macOS with
+Dash's manager, and on Linux before Python 3.14; Python 3.14 starts
+Linux's workers with forkserver, which pickles, as Windows' spawn does).
+So:
 
 - **Shared state lives outside memory:** files, databases, services. A
   job's change to an in-memory list never reaches the server.
@@ -458,7 +462,7 @@ on Linux from Python 3.14; spawn, which pickles too, on Windows). So:
   over 10 MB is warned of, naming its largest part. It pickles as Dash's
   manager does (dill, when installed).
 - On macOS, forked processes need `ensure_fork_safety()` (which `run`
-  calls), and background jobs start from a forkserver (see above).
+  calls), and background jobs get the server's proxies (see above).
 - Workers that never saw the app (Celery's) aren't supported yet.
 
 ## Errors from API routes

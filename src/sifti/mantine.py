@@ -320,14 +320,12 @@ def ProgressPanel(
     in a Panel (panel_options: title, h, w, affix=, hidden=, ...).
 
     The timeline is plain rows drawn like Mantine's Timeline (sifti.css), not
-    dmc.Timeline: dmc 3 looks up each Timeline item's layout as it draws, and
-    an item a progress update has just replaced can be gone from Dash's store
-    by then ("Cannot read properties of undefined (reading 'props')"), which
-    crashed the panel when a chart drawing as its page loaded reported fast.
+    dmc.Timeline, whose items are components looked up as it draws.
 
     Fill it from a background callback: progress=progress_outputs(name),
-    running=progress_running(name) (clearing it as each run starts), and
-    log = progress_log(set_progress) inside it.
+    and log = progress_log(set_progress) inside it; running=
+    progress_running(name, after="clear") too, for a panel hidden between
+    runs (see progress_running).
 
     Arguments: name: the panel's name, its ids' key (progress_outputs(name),
     progress_running(name)); log_height: the steps' timeline's height before it scrolls;
@@ -372,21 +370,36 @@ def progress_outputs(name: str) -> list[Any]:
     ]
 
 
-def progress_running(name: str) -> list[tuple[Any, Any, Any]]:
-    """A background callback's running= entries clearing ProgressPanel(name)
-    as each run starts, and leaving its final timeline in place after:
+def progress_running(name: str, *, after: str = "keep") -> list[tuple[Any, Any, Any]]:
+    """A background callback's running= entries for ProgressPanel(name):
 
         running=[(Output("go", "loading"), True, False), *progress_running(name)]
 
-    Without them, a rerun's first moments show the previous run's steps,
-    which the new run's updates can then appear mixed with."""
-    from dash import Output, no_update
+    after="keep" (the default): none. The panel keeps its final steps after
+    a run, and the next run's first report replaces them all (each report
+    sends every step), so the old steps show only until then (about a
+    second: Dash's polling interval). after="clear": the panel cleared as
+    each run starts and again as it ends, for a panel hidden between runs
+    (a chart's, shown in its place while it draws), so it never opens on
+    the last run's steps.
 
+    Why "keep" sets nothing: running= can't leave a property as it is when
+    the run ends. Its third value is written into the page as it stands, and
+    no_update there arrives as the object {"_dash_no_update": ...}: as a
+    panel's children, React refuses it ("Objects are not valid as a React
+    child"), and dmc.Timeline crashed on it ("Cannot read properties of
+    undefined (reading 'props')"), both just as the run ended."""
+    from dash import Output
+
+    if after not in ("keep", "clear"):
+        raise ValueError(f'after is "keep" or "clear", not {after!r}')
+    if after == "keep":
+        return []
     ids = progress_ids(name)
     return [
-        (Output(ids.timeline, "children"), [], no_update),
-        (Output(ids.timeline, PROGRESS_ACTIVE), -1, no_update),
-        (Output(ids.bar, "value"), 0, no_update),
+        (Output(ids.timeline, "children"), [], []),
+        (Output(ids.timeline, PROGRESS_ACTIVE), -1, -1),
+        (Output(ids.bar, "value"), 0, 0),
     ]
 
 

@@ -567,20 +567,23 @@ def test_progress_panels_and_their_outputs_share_ids():
         (ids.timeline, "data-active"),
         (ids.bar, "value"),
     ]
-    # Cleared as each run starts, the final timeline left in place after.
-    from dash import no_update
-
+    # Kept: nothing set (running= can't leave a property as it is when the
+    # run ends; no_update there was written into the page and crashed it).
     from sifti.mantine import progress_running
 
+    assert progress_running("analysis") == []
+    # Cleared as each run starts and as it ends, for a panel hidden between.
     resets = [
         (output.component_id, output.component_property, starting, after)
-        for output, starting, after in progress_running("analysis")
+        for output, starting, after in progress_running("analysis", after="clear")
     ]
     assert resets == [
-        (ids.timeline, "children", [], no_update),
-        (ids.timeline, "data-active", -1, no_update),
-        (ids.bar, "value", 0, no_update),
+        (ids.timeline, "children", [], []),
+        (ids.timeline, "data-active", -1, -1),
+        (ids.bar, "value", 0, 0),
     ]
+    with pytest.raises(ValueError):
+        progress_running("analysis", after="hide")
 
 
 def test_progress_logs_report_through_set_progress():

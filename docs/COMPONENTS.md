@@ -941,7 +941,7 @@ ProgressPanel("analysis", title="Progress / Log", log_height=600)  # a Panel
     Input("run", "n_clicks"),
     background=True,
     progress=progress_outputs("analysis"),  # timeline rows, last ended, bar
-    running=progress_running("analysis"),  # cleared as each run starts
+    running=progress_running("analysis"),  # after="clear": hidden between runs
 )
 def run(set_progress, clicks):
     log = progress_log(set_progress)
@@ -973,8 +973,14 @@ and notebooks, with any `on_change`):
 `ProgressPanel` takes `Panel`'s options (`title`, `h`, `w`, `affix=`,
 `hidden=`, ...), plus `log_height` (the timeline's scrolling height) and
 `bar_size`. Its ids come from `progress_ids(name)`. The timeline is plain rows
-drawn like Mantine's Timeline (`sifti.css`), not `dmc.Timeline`, which dmc 3
-crashes on when progress replaces its items quickly.
+drawn like Mantine's Timeline (`sifti.css`), not `dmc.Timeline`.
+
+`progress_running(name)` sets nothing by default: the panel keeps a run's
+final steps, and the next run's first report replaces them. For a panel hidden
+between runs (shown in a chart's place while it draws), use
+`progress_running(name, after="clear")`, which empties it as each run starts
+and ends. Never put `no_update` as a `running=` entry's last value: Dash writes
+it into the page as an object, and the component showing it crashes.
 
 ### Pinning the input at the bottom
 

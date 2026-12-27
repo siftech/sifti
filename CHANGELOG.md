@@ -8,6 +8,27 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.56.1 (2026-12-27)
+
+### Fixed
+
+- A progress panel no longer crashes as its run ends ("Objects are not
+  valid as a React child (found: object with keys {_dash_no_update})").
+  `progress_running` left the panel as it was after a run by giving
+  `running=` `no_update` as the value for the end, but Dash writes that
+  value into the page as it stands, so the panel's children became the
+  object `{"_dash_no_update": ...}`. This, not a race, is what crashed
+  `dmc.Timeline` in 0.55 ("Cannot read properties of undefined (reading
+  'props')"); 0.56.0's plain rows only changed the message.
+
+### Changed
+
+- `progress_running(name)` sets nothing by default (`after="keep"`): the
+  panel keeps a run's final steps, and the next run's first report
+  replaces them, so the old steps show for about a second. For a panel
+  hidden between runs, `progress_running(name, after="clear")` empties it
+  as each run starts and ends.
+
 ## 0.56.0 (2026-12-27)
 
 ### Fixed

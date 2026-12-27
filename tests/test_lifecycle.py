@@ -193,3 +193,46 @@ def test_bars_and_histograms_are_given_no_line():
     kinds = {trace["type"]: trace for trace in lifecycle._WARM_TRACES}
     assert "line" not in kinds["bar"] and "line" not in kinds["histogram"]
     assert "line" in kinds["scatter"]
+
+
+class StandInMultiprocess:
+    """Records how jobs were told to start (the multiprocess package's
+    calls, as Dash's background manager would then use them)."""
+
+    def __init__(self):
+        self.method, self.preload = None, None
+
+    def set_start_method(self, method, force=False):
+        assert force  # Dash, or an import, may have chosen one already
+        self.method = method
+
+    def set_forkserver_preload(self, names):
+        self.preload = list(names)
+
+
+def test_on_macos_jobs_start_from_a_clean_forkserver(monkeypatch):
+    """A forked server's jobs crash on macOS (Objective-C's fork safety),
+    so they start from a helper that preloads heavy libraries (those
+    installed) and gets the import path with them."""
+    monkeypatch.delenv(lifecycle.JOB_START_VARIABLE, raising=False)
+    stand_in = StandInMultiprocess()
+    method = lifecycle.prepare_job_processes(
+        stand_in,
+        platform="darwin",
+        preload=("numpy", "surely_not_installed_here"),
+    )
+    assert method == stand_in.method == "forkserver"
+    assert stand_in.preload == ["numpy"]
+    # Nothing installed to preload: still a list, which carries sys.path.
+    lifecycle.prepare_job_processes(stand_in, platform="darwin", preload=("nope_x",))
+    assert stand_in.preload == ["os"]
+
+
+def test_elsewhere_jobs_start_as_the_platform_does_unless_told(monkeypatch):
+    monkeypatch.delenv(lifecycle.JOB_START_VARIABLE, raising=False)
+    stand_in = StandInMultiprocess()
+    assert lifecycle.prepare_job_processes(stand_in, platform="linux") is None
+    assert stand_in.method is None  # untouched
+    monkeypatch.setenv(lifecycle.JOB_START_VARIABLE, "Spawn")
+    assert lifecycle.prepare_job_processes(stand_in, platform="linux") == "spawn"
+    assert stand_in.method == "spawn" and stand_in.preload is None

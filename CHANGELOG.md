@@ -8,6 +8,19 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.55.0 (2026-12-27)
+
+### Fixed
+
+- On macOS, background jobs no longer crash ("Python quit unexpectedly")
+  once the server has made an HTTP request: a forked job's own first
+  request (the system's proxy lookup) wasn't safe in a forked copy. sifti's
+  background manager now starts jobs from a clean helper process (a
+  forkserver, preloading NumPy, pandas, Dash, and Plotly), as Linux's
+  Python 3.14 does by default (`sifti.lifecycle.prepare_job_processes`,
+  `job_start_method`). `SIFTI_JOB_START` (fork, spawn, forkserver) chooses
+  otherwise. Jobs' resources were already required to pickle.
+
 ## 0.54.0 (2026-12-27)
 
 ### Added

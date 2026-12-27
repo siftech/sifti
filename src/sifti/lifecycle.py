@@ -29,6 +29,18 @@ So sifti binds each to the life of the process that started it:
 Exiting at once skips Python's cleanup (atexit handlers, flushing files
 other than logs), which is the point: whatever would have been cleaned up
 is what's stuck. Logs are flushed first.
+
+**How jobs start (macOS).** A forked copy of a running server may not use
+Apple's system frameworks the server already started (Objective-C's fork
+safety): the first HTTP request a forked job makes (looking up the system's
+proxies) can crash it ("Python quit unexpectedly"), and every job after it.
+So on macOS, `prepare_job_processes()` starts background jobs from a clean
+helper process instead ("forkserver", as Linux's Python 3.14 does by
+default): each job is forked from that helper, which never touched those
+frameworks, and gets its callback and resources pickled (which sifti's
+background callbacks already require, `check_copyable`). The helper
+preloads a few heavy libraries, so jobs start quickly; set
+SIFTI_JOB_START (fork, spawn, or forkserver) to choose otherwise.
 """
 
 from __future__ import annotations
@@ -39,7 +51,7 @@ import sys
 import threading
 import time
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -105,6 +117,55 @@ def bound_job(job: Callable[..., Any], server: int, *args: Any, **kwargs: Any) -
     (`server`, its process id): it exits once the server is gone."""
     exit_with_parent(server)
     return job(*args, **kwargs)
+
+
+# ------------------------------------------------------------ job processes
+
+JOB_START_VARIABLE = "SIFTI_JOB_START"  # fork, spawn, or forkserver: overrides
+# Imported once by the forkserver helper, so each job needn't: heavy, and
+# safe to import anywhere (no app code, which may need a running app).
+JOB_PRELOAD = ("numpy", "pandas", "dash", "plotly")
+
+
+def job_start_method(platform: str | None = None) -> str | None:
+    """How background jobs' processes start: SIFTI_JOB_START if set, else
+    "forkserver" on macOS (a forked server's jobs crash there; see the
+    module's notes), else None (the platform's own default)."""
+    chosen = os.environ.get(JOB_START_VARIABLE, "").strip().lower()
+    if chosen:
+        return chosen
+    return "forkserver" if (platform or sys.platform) == "darwin" else None
+
+
+def prepare_job_processes(
+    multiprocess: Any = None,
+    *,
+    platform: str | None = None,
+    preload: Sequence[str] = JOB_PRELOAD,
+) -> str | None:
+    """Make background jobs (Dash's, which start through the multiprocess
+    package) start as job_start_method() says, before any job runs; the
+    method set, or None (the platform's default, untouched). With a
+    forkserver, its helper preloads `preload` (those installed), and gets
+    this process's import path with them, so jobs import the app as it
+    does."""
+    method = job_start_method(platform)
+    if method is None:
+        return None
+    if multiprocess is None:
+        try:
+            import multiprocess  # Dash's background jobs start with it
+        except ImportError:
+            return None
+    multiprocess.set_start_method(method, force=True)
+    if method == "forkserver":
+        import importlib.util
+
+        installed = [name for name in preload if importlib.util.find_spec(name)]
+        # Never empty: a preload list is what hands the helper sys.path.
+        multiprocess.set_forkserver_preload(installed or ["os"])
+    logger.info("background jobs start by %s", method)
+    return method
 
 
 # ------------------------------------------------------------ shutdown

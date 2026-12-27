@@ -1251,11 +1251,16 @@ def background_manager(
 ) -> Any:
     """The background callback manager: diskcache in cache_dir (True), the
     one given, or none (False). sifti's own (True) binds each job to the
-    server process that started it (bound_manager)."""
+    server process that started it (bound_manager), and on macOS starts
+    jobs from a clean helper process (sifti.lifecycle's
+    prepare_job_processes: a forked server's jobs crash there)."""
     if background is False or background is None:
         return None
     if background is not True:
         return background
+    from .lifecycle import prepare_job_processes
+
+    prepare_job_processes()
     diskcache = require("diskcache", extra="server")
     folder = Path(cache_dir)
     if not folder.is_absolute():

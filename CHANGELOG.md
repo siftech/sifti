@@ -8,6 +8,20 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.52.0 (2026-12-26)
+
+### Added
+
+- `action_column(colors=)`: a label's buttons drawn in its CSS color, on a
+  light tint of it, so one column can tell its rows apart (`{"Sweep":
+  teal, "Sweep++": orange}`).
+
+### Fixed
+
+- A row's button no longer sits in AG Grid's focus box once clicked (its
+  cell, `ACTION_CELL_CLASS`, takes no focus border and the keyboard skips
+  it), and it's centered in its column.
+
 ## 0.51.0 (2026-12-26)
 
 ### Changed

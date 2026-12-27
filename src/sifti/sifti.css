@@ -556,6 +556,16 @@
 .ag-root-wrapper .sifti-grid-action:hover {
   opacity: 1;
 }
+/* Its cell: clicking the button focuses the cell, and AG Grid would box it
+   (and the row's highlight would frame the button oddly); the button's own
+   hover is enough. */
+.ag-root-wrapper .ag-cell.sifti-grid-action-cell,
+.ag-root-wrapper .ag-cell.sifti-grid-action-cell.ag-cell-focus,
+.ag-root-wrapper .ag-cell.sifti-grid-action-cell:focus-within {
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+}
 
 /* A row's menu in a grid (sifti.grid.menu_column): as small as its button
    would be, the browser's own select beneath. */

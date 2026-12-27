@@ -82,6 +82,7 @@ SELECTION_COLUMN = {
 # renderers, and their classes.
 ACTION_RENDERER = "SiftiAction"
 ACTION_CLASS = "sifti-grid-action"
+ACTION_CELL_CLASS = "sifti-grid-action-cell"  # its cell: no focus border
 MENU_RENDERER = "SiftiMenu"
 MENU_CLASS = "sifti-grid-menu"
 
@@ -188,24 +189,40 @@ def action_column(
     action: str | None = None,
     header: str = "",
     width: int = 96,
+    colors: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     """A column of buttons, one in each row whose `field` holds the
     button's label (rows with none have no button). A click sets the grid's
     cellRendererData: its value `action` (default: the field's name), its
     rowId the row's id (the grid's row_id), so a callback reading
-    cellRendererData knows what to do and to which row. Never filtered."""
+    cellRendererData knows what to do and to which row. Never filtered.
+
+    `colors` maps labels to CSS colors: a button so labeled is drawn in its
+    color on a light tint of it (others stay in the text's color), so one
+    column can tell its rows apart, e.g. {"Sweep": teal, "Sweep++": orange}.
+    The cell takes no focus border, so a clicked button doesn't sit in a
+    box."""
+    params: dict[str, Any] = {"action": action or field, "className": ACTION_CLASS}
+    if colors:
+        params["colors"] = dict(colors)
     return {
         "field": field,
         "headerName": header,
         "cellRenderer": ACTION_RENDERER,
-        "cellRendererParams": {"action": action or field, "className": ACTION_CLASS},
+        "cellRendererParams": params,
+        "cellClass": ACTION_CELL_CLASS,
+        "suppressNavigable": True,  # the keyboard skips it; the button's a click
         "width": width,
         "maxWidth": width,
         "resizable": False,
         "filter": False,
         "sortable": False,
         "suppressHeaderMenuButton": True,
-        "cellStyle": {"display": "flex", "alignItems": "center"},
+        "cellStyle": {
+            "display": "flex",
+            "alignItems": "center",
+            "justifyContent": "center",
+        },
     }
 
 

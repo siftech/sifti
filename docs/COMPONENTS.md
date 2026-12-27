@@ -359,7 +359,9 @@ Grid(
   button in each row whose `sweep` field holds its label (none where it's
   empty). A click sets the grid's `cellRendererData` (`value`, the action;
   `rowId`, the row's id under `row_id`) for a callback to act on, and leaves
-  the row's selection alone.
+  the row's selection alone. `colors={"Sweep": teal, "Sweep++": orange}`
+  draws each label's buttons in its CSS color, on a light tint of it, so
+  one column tells its rows apart. The cell takes no focus box.
 - **Rows:** a DataFrame or a list of dicts. Missing values (None, NaN, NaT)
   become `None` and dates ISO text, so rows travel as JSON (`grid_rows`).
   `row_id` names the field identifying a row, so a selection survives the

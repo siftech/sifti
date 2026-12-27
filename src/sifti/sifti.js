@@ -351,23 +351,34 @@
   // A row's button (sifti.grid.action_column): labeled with the cell's value,
   // none where it's empty. A click hands the grid the column's action
   // (dash-ag-grid's setData sets cellRendererData, with the row's id), and
-  // leaves the row's selection as it was.
+  // leaves the row's selection as it was. A label with a color (the
+  // column's colors) is drawn in it, on a light tint of it.
   gridFunctions.SiftiAction = function (props) {
     var React = window.React;
     if (props.value === null || props.value === undefined || props.value === "") {
       return null;
     }
+    var label = String(props.value);
+    var color = props.colors && props.colors[label];
+    var style = color
+      ? {
+          color: color,
+          background: "color-mix(in srgb, " + color + " 14%, transparent)",
+          opacity: 1,
+        }
+      : undefined;
     return React.createElement(
       "button",
       {
         type: "button",
         className: props.className || "sifti-grid-action",
+        style: style,
         onClick: function (event) {
           event.stopPropagation();
           props.setData(props.action || props.colDef.field);
         },
       },
-      String(props.value),
+      label,
     );
   };
 

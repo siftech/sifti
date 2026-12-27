@@ -277,6 +277,16 @@ def test_an_action_column_puts_a_button_in_the_rows_that_name_one():
     assert action_column("open")["cellRendererParams"]["action"] == "open"
 
 
+def test_an_action_columns_labels_can_have_colors_and_its_cells_no_focus_box():
+    from sifti.grid import ACTION_CELL_CLASS, action_column
+
+    colors = {"Sweep": "#1f9e98", "Sweep++": "#e8590c"}
+    column = action_column("sweep", colors=colors)
+    assert column["cellRendererParams"]["colors"] == colors
+    assert column["cellClass"] == ACTION_CELL_CLASS
+    assert column["cellStyle"]["justifyContent"] == "center"
+
+
 def test_sifti_js_renders_the_action_columns_buttons():
     from pathlib import Path
 
@@ -288,6 +298,8 @@ def test_sifti_js_renders_the_action_columns_buttons():
     assert "props.setData(" in script  # cellRendererData, with the row's id
     css = (Path(sifti.__file__).parent / "sifti.css").read_text()
     assert f".{ACTION_CLASS} {{" in css
+    assert "props.colors" in script  # a label's color
+    assert "sifti-grid-action-cell.ag-cell-focus" in css
 
 
 def test_a_menu_column_offers_each_rows_choices():

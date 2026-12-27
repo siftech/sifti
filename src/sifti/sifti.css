@@ -117,10 +117,44 @@
   display: none !important;
 }
 
-/* Progress logs: compact steps (Mantine spaces timeline items generously,
-   which suits a few milestones but not a log of many steps). */
-.sifti-progress-timeline .mantine-Timeline-item:not(:first-of-type) {
-  margin-top: 8px;
+/* Progress logs: a timeline of plain rows, drawn like Mantine's Timeline
+   (dmc.Timeline crashes when progress replaces its items quickly; see
+   ProgressPanel), its steps compact: a bullet (a check, or a loader on the
+   running step), a line down to the next, colored from each ended step. */
+.sifti-progress-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sifti-progress-step {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.sifti-progress-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 20px;
+  bottom: -8px;
+  width: 2px;
+  background: var(--mantine-color-default-border);
+}
+.sifti-progress-step-ended:not(:last-child)::before {
+  background: var(--mantine-primary-color-filled);
+}
+.sifti-progress-step-bullet {
+  flex: 0 0 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--mantine-primary-color-filled);
+}
+.sifti-progress-step-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 /* Status lists (sifti.status): each row's mark is its marker, colored, with

@@ -284,6 +284,8 @@ def clicked_nugget(
 
 PROGRESS_BAR = "sifti-progress-bar"
 PROGRESS_TIMELINE = "sifti-progress-timeline"
+PROGRESS_STEP = "sifti-progress-step"  # a step's row (its class; sifti.css)
+PROGRESS_ACTIVE = "data-active"  # the timeline's last ended step, an attribute
 
 
 @dataclass(frozen=True)
@@ -317,6 +319,12 @@ def ProgressPanel(
     (when each started, how long it took, and a loader on the running one),
     in a Panel (panel_options: title, h, w, affix=, hidden=, ...).
 
+    The timeline is plain rows drawn like Mantine's Timeline (sifti.css), not
+    dmc.Timeline: dmc 3 looks up each Timeline item's layout as it draws, and
+    an item a progress update has just replaced can be gone from Dash's store
+    by then ("Cannot read properties of undefined (reading 'props')"), which
+    crashed the panel when a chart drawing as its page loaded reported fast.
+
     Fill it from a background callback: progress=progress_outputs(name),
     running=progress_running(name) (clearing it as each run starts), and
     log = progress_log(set_progress) inside it.
@@ -325,18 +333,18 @@ def ProgressPanel(
     progress_running(name)); log_height: the steps' timeline's height before it scrolls;
     bar_size: the progress bar's size (Mantine's).
     """
+    from dash import html
+
     from .dash import Panel
 
     ids = progress_ids(name)
     app = current_theme(theme).app
     log = dmc.ScrollArea(
-        dmc.Timeline(
+        html.Div(
             [],
             id=ids.timeline,
-            active=-1,
-            bulletSize=20,
-            lineWidth=2,
-            className=PROGRESS_TIMELINE,  # compact spacing (sifti.css)
+            className=PROGRESS_TIMELINE,  # drawn as a timeline (sifti.css)
+            **{PROGRESS_ACTIVE: -1},
         ),
         h=log_height,
         type="always",
@@ -353,13 +361,13 @@ def ProgressPanel(
 
 def progress_outputs(name: str) -> list[Any]:
     """A background callback's progress= outputs for ProgressPanel(name): the
-    timeline's items and active step, and the bar's value."""
+    timeline's steps and its last ended one, and the bar's value."""
     from dash import Output
 
     ids = progress_ids(name)
     return [
         Output(ids.timeline, "children"),
-        Output(ids.timeline, "active"),
+        Output(ids.timeline, PROGRESS_ACTIVE),
         Output(ids.bar, "value"),
     ]
 
@@ -377,7 +385,7 @@ def progress_running(name: str) -> list[tuple[Any, Any, Any]]:
     ids = progress_ids(name)
     return [
         (Output(ids.timeline, "children"), [], no_update),
-        (Output(ids.timeline, "active"), -1, no_update),
+        (Output(ids.timeline, PROGRESS_ACTIVE), -1, no_update),
         (Output(ids.bar, "value"), 0, no_update),
     ]
 
@@ -393,14 +401,13 @@ def progress_log(set_progress: Any, *, interval: float = 0.25) -> Any:
     )
 
 
-PROGRESS_STEP = "sifti-progress-step"  # timeline items' id type
-
-
 def progress_items(state: Any) -> tuple[list[Any], int, int]:
-    """A log's state as the panel's outputs: timeline items (a check and a
-    duration for each ended step, a loader on the running one), the
-    timeline's active position (its line colored through the ended steps),
-    and the bar's percent."""
+    """A log's state as the panel's outputs: timeline rows (a check and a
+    duration for each ended step, a loader on the running one; the line from
+    each ended step colored), the last ended step's position, and the bar's
+    percent."""
+    from dash import html
+
     from .i18n import format_number, tr
 
     items = []
@@ -413,22 +420,25 @@ def progress_items(state: Any) -> tuple[list[Any], int, int]:
         if step.seconds is not None and step.ended != step.started:
             seconds = format_number(step.seconds, decimals=2)
             when = tr("{time}; {seconds} s", time=when, seconds=seconds)
+        ended = step.ended is not None
+        # Plain rows with no ids, the bullet and texts ordinary children
+        # (not components in props): redrawn whenever they change, nothing
+        # for the browser to look up (see ProgressPanel).
         items.append(
-            dmc.TimelineItem(
-                dmc.Text(f"[{when}]", size="xs", c="dimmed"),
-                title=dmc.Text(step.message, size="xs", fw=500),
-                bullet=bullet,
-                # Keyed by run, step, and whether it has ended: an item drawn
-                # once isn't reliably redrawn when its content changes, so a
-                # new run's items, and a step that has just ended, are drawn
-                # afresh (else a step shown running keeps its loader and never
-                # shows its duration, and a rerun's items can show an old run's).
-                id={
-                    "type": PROGRESS_STEP,
-                    "run": state.run,
-                    "step": position,
-                    "ended": step.ended is not None,
-                },
+            html.Div(
+                [
+                    html.Div(bullet, className=f"{PROGRESS_STEP}-bullet"),
+                    html.Div(
+                        [
+                            dmc.Text(step.message, size="xs", fw=500),
+                            dmc.Text(f"[{when}]", size="xs", c="dimmed"),
+                        ],
+                        className=f"{PROGRESS_STEP}-body",
+                    ),
+                ],
+                className=(
+                    f"{PROGRESS_STEP} {PROGRESS_STEP}-ended" if ended else PROGRESS_STEP
+                ),
             ),
         )
     ended = sum(1 for step in state.steps if step.ended is not None)
@@ -854,7 +864,9 @@ __all__ = [
     "LikelihoodRing",
     "NUGGET_PIECES",
     "Nuggets",
+    "PROGRESS_ACTIVE",
     "PROGRESS_BAR",
+    "PROGRESS_STEP",
     "PROGRESS_TIMELINE",
     "ProgressIds",
     "ProgressPanel",

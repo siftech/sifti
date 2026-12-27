@@ -8,6 +8,28 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.56.0 (2026-12-27)
+
+### Fixed
+
+- `ProgressPanel` no longer crashes with "Cannot read properties of
+  undefined (reading 'props')" under dmc 3 (seen with Dash 4.5 and dmc
+  3.1, from a chart drawing as its page loads and reporting quickly). dmc
+  3's `Timeline` looks up each item's layout as it draws, and an item a
+  progress update had just replaced could be gone by then. The timeline
+  is now plain rows drawn like Mantine's (`sifti.css`): a check or a
+  loader, the message, when it started and how long it took, and a line
+  to the next step, colored from each ended one. `PROGRESS_STEP` is now
+  the rows' class.
+
+### Changed
+
+- **Breaking**, only for callers that name the props themselves:
+  `progress_outputs` and `progress_running` set the timeline's
+  `data-active` (`PROGRESS_ACTIVE`), not `active`, and the timeline is an
+  `html.Div`, not a `dmc.Timeline`. Callers using `progress_outputs`,
+  `progress_running`, and `progress_items` together change nothing.
+
 ## 0.55.1 (2026-12-27)
 
 ### Fixed

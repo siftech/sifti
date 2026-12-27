@@ -506,7 +506,7 @@ def test_every_panel_builder_takes_affix():
     assert pieces(floating, "Textarea")  # the whole input, inside
 
 
-def test_progress_states_render_as_timeline_items_and_a_percent():
+def test_progress_states_render_as_timeline_rows_and_a_percent():
     from datetime import datetime, timedelta
 
     from sifti.mantine import progress_items
@@ -524,11 +524,24 @@ def test_progress_states_render_as_timeline_items_and_a_percent():
     items, active, percent = progress_items(state)
     assert (active, percent) == (0, 42)  # the line colored through step 0
     first, running = items
-    assert first.title.children == "Loading 12,345 documents"
-    assert first.children.children == "[09:00:00; 2.50 s]"
-    assert type(first.bullet).__name__ == "DashIconify"  # a check
-    assert type(running.bullet).__name__ == "Loader"  # still running
-    assert running.children.children == "[09:00:02]"
+    (first_bullet, first_body), (running_bullet, running_body) = (
+        first.children,
+        running.children,
+    )
+    message, when = first_body.children
+    assert message.children == "Loading 12,345 documents"
+    assert when.children == "[09:00:00; 2.50 s]"
+    assert type(first_bullet.children).__name__ == "DashIconify"  # a check
+    assert type(running_bullet.children).__name__ == "Loader"  # still running
+    assert running_body.children[1].children == "[09:00:02]"
+    # The line from an ended step is colored (sifti.css), the running one's not.
+    assert "sifti-progress-step-ended" in first.className
+    assert "ended" not in running.className
+    # Plain rows: no Mantine Timeline items, no ids, no components in props
+    # (dmc 3's Timeline crashed when progress replaced them quickly).
+    assert not any(
+        getattr(piece, "id", None) for row in items for piece in pieces(row, "Div")
+    )
     finished = ProgressState(state.steps[:1], 1.0, True)
     assert progress_items(finished)[1:] == (0, 100)
 
@@ -539,8 +552,10 @@ def test_progress_panels_and_their_outputs_share_ids():
     ids = progress_ids("analysis")
     panel = ProgressPanel("analysis", title="Progress / Log", log_height=400)
     (bar,) = pieces(panel, "Progress")
-    (timeline,) = pieces(panel, "Timeline")
-    assert (bar.id, timeline.id) == (ids.bar, ids.timeline)
+    (timeline,) = [
+        div for div in pieces(panel, "Div") if getattr(div, "id", None) == ids.timeline
+    ]
+    assert bar.id == ids.bar and not pieces(panel, "Timeline")
     assert "sifti-progress-timeline" in timeline.className
     assert pieces(panel, "ScrollArea")[0].h == 400
     targets = [
@@ -549,7 +564,7 @@ def test_progress_panels_and_their_outputs_share_ids():
     ]
     assert targets == [
         (ids.timeline, "children"),
-        (ids.timeline, "active"),
+        (ids.timeline, "data-active"),
         (ids.bar, "value"),
     ]
     # Cleared as each run starts, the final timeline left in place after.
@@ -563,7 +578,7 @@ def test_progress_panels_and_their_outputs_share_ids():
     ]
     assert resets == [
         (ids.timeline, "children", [], no_update),
-        (ids.timeline, "active", -1, no_update),
+        (ids.timeline, "data-active", -1, no_update),
         (ids.bar, "value", 0, no_update),
     ]
 
@@ -844,21 +859,22 @@ def test_streams_without_reasoning_never_show_the_section():
     assert not [target for target, _ in updates if "thinking" in str(target)]
 
 
-def test_timeline_items_are_keyed_by_run_so_runs_never_share_items():
+def test_a_step_that_ends_shows_its_check_and_duration_at_once():
+    """The rows are plain, so they redraw as they change: no keys by run and
+    step, as dmc.Timeline's items needed (and dmc 3 crashed on)."""
     from sifti.mantine import progress_items
     from sifti.progress import ProgressLog
 
-    def item_ids(log):
+    def bullets(log):
         items, _, _ = progress_items(log.state)
-        return [item.id for item in items]
+        return [type(row.children[0].children).__name__ for row in items]
 
-    first, second = ProgressLog(), ProgressLog()  # a run, then a rerun
-    for log in (first, second):
-        log.step("Retrieving claim texts.")
-        log.step("Scoring 2,000 pairs")
-    before = item_ids(first)
-    assert not set(map(str, before)) & set(map(str, item_ids(second)))
-    first.step("Coloring nodes")
-    after = item_ids(first)
-    assert after[0] == before[0]  # ended before and after: the same item
-    assert after[1] != before[1] and after[1]["ended"]  # just ended: drawn afresh
+    log = ProgressLog()
+    log.step("Retrieving claim texts.")
+    log.step("Scoring 2,000 pairs")
+    assert bullets(log) == ["DashIconify", "Loader"]
+    log.step("Coloring nodes")
+    assert bullets(log) == ["DashIconify", "DashIconify", "Loader"]
+    rerun = ProgressLog()  # a rerun's rows are its own
+    rerun.step("Retrieving claim texts.")
+    assert bullets(rerun) == ["Loader"]

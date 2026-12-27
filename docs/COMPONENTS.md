@@ -940,7 +940,7 @@ ProgressPanel("analysis", title="Progress / Log", log_height=600)  # a Panel
     Output("results", "children"),
     Input("run", "n_clicks"),
     background=True,
-    progress=progress_outputs("analysis"),  # timeline items, active step, bar
+    progress=progress_outputs("analysis"),  # timeline rows, last ended, bar
     running=progress_running("analysis"),  # cleared as each run starts
 )
 def run(set_progress, clicks):
@@ -972,7 +972,9 @@ and notebooks, with any `on_change`):
 
 `ProgressPanel` takes `Panel`'s options (`title`, `h`, `w`, `affix=`,
 `hidden=`, ...), plus `log_height` (the timeline's scrolling height) and
-`bar_size`. Its ids come from `progress_ids(name)`.
+`bar_size`. Its ids come from `progress_ids(name)`. The timeline is plain rows
+drawn like Mantine's Timeline (`sifti.css`), not `dmc.Timeline`, which dmc 3
+crashes on when progress replaces its items quickly.
 
 ### Pinning the input at the bottom
 

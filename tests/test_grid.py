@@ -310,3 +310,13 @@ def test_sifti_js_renders_the_menu_columns_menus():
     css = (Path(sifti.__file__).parent / "sifti.css").read_text()
     assert f".{MENU_CLASS} {{" in css
     assert ".sifti-grid .ag-floating-filter .ag-input-field-input" in css
+
+
+def test_a_selectable_grids_checkbox_column_is_just_wide_enough():
+    from sifti.grid import SELECTION_PX
+
+    grid = the_grid(Grid(claims(), COLUMNS, row_id="claim_id", selection="multiple"))
+    column = grid.dashGridOptions["selectionColumnDef"]
+    assert column["width"] == column["maxWidth"] == SELECTION_PX
+    plain = the_grid(Grid(claims(), COLUMNS))
+    assert "selectionColumnDef" not in plain.dashGridOptions

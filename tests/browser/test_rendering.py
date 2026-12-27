@@ -755,6 +755,14 @@ def test_a_rows_button_tells_a_callback_which_row(serve, page):
     )
     assert json.loads(page.locator("#asked").text_content()) == ["sweep", "c-2"]
     assert page.locator(".ag-row.ag-row-selected").count() == 0
+    # It reads as a button (a border, not bare text), and the checkbox column
+    # is only as wide as its box needs.
+    border = button.evaluate("node => getComputedStyle(node).borderLeftWidth")
+    assert border == "1px"
+    from sifti.grid import SELECTION_PX
+
+    boxes = page.locator('.ag-header-cell[col-id="ag-Grid-SelectionColumn"]')
+    assert boxes.bounding_box()["width"] <= SELECTION_PX + 1
 
 
 def test_a_rows_menu_tells_a_callback_the_choice_and_the_row(serve, page):

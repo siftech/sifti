@@ -67,6 +67,17 @@ MUTED_ROW = "sifti-grid-muted"
 # you type: a listener in the page, not a Dash callback, which Dash would hand
 # only to the first app that starts in a process.
 GRID_SEARCH = "sifti-grid-search"
+# The checkbox column, when rows are selectable: as wide as its box needs,
+# not AG Grid's default, which left it looking like a column of its own.
+SELECTION_PX = 40
+SELECTION_COLUMN = {
+    "width": SELECTION_PX,
+    "minWidth": SELECTION_PX,
+    "maxWidth": SELECTION_PX,
+    "resizable": False,
+    "suppressHeaderMenuButton": True,
+}
+
 # A row's button (action_column) and menu (menu_column): sifti.js's cell
 # renderers, and their classes.
 ACTION_RENDERER = "SiftiAction"
@@ -410,6 +421,7 @@ def Grid(
         options["floatingFiltersHeight"] = FILTER_PX
     if selection is not None:
         options["rowSelection"] = _row_selection(selection)
+        options["selectionColumnDef"] = SELECTION_COLUMN  # just wide enough
     if muted_field is not None:
         options["rowClassRules"] = {
             MUTED_ROW: f"params.data && !!params.data[{json.dumps(muted_field)}]",

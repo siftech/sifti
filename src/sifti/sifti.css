@@ -532,7 +532,14 @@
    is hovered (or the pin has keyboard focus). */
 /* A row's button in a grid (sifti.grid.action_column): small, outlined,
    in the text's color, so it reads as a control without shouting. */
-.sifti-grid-action {
+.sifti-grid-action,
+.ag-root-wrapper .sifti-grid-action {
+  /* Outranks a theme's or reset's rules for buttons inside the grid, so it
+     always reads as a button, not as text. */
+  display: inline-flex;
+  align-items: center;
+  appearance: none;
+  -webkit-appearance: none;
   padding: 0 8px;
   height: 22px;
   border: 1px solid currentColor;
@@ -545,7 +552,8 @@
   cursor: pointer;
   opacity: 0.8;
 }
-.sifti-grid-action:hover {
+.sifti-grid-action:hover,
+.ag-root-wrapper .sifti-grid-action:hover {
   opacity: 1;
 }
 

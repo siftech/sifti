@@ -8,6 +8,16 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.51.0 (2026-12-26)
+
+### Changed
+
+- A selectable grid's checkbox column is 40 px (`SELECTION_PX`,
+  `selectionColumnDef`), just wide enough for its box, where AG Grid's
+  default made it look like a column of its own.
+- A row's button (`action_column`) outranks a theme's or reset's rules for
+  buttons inside the grid, so it always reads as a button, not as text.
+
 ## 0.50.0 (2026-12-26)
 
 The grid's row menus and roomier filter row, which reached `main` after

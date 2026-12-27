@@ -8,6 +8,17 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.53.0 (2026-12-26)
+
+### Added
+
+- A grid row's text can link to its page: `text_column(href_field=)`, or
+  `sifti.grid.linked(column, href_field)` on any column. The address is in
+  the row's own field (a path, or an http(s) URL; anything else, and an
+  empty field, shows plain text); `new_tab=True` opens it in a new tab, so
+  the grid's page stays as it was. The link is faintly underlined in the
+  text's color, and clicking it leaves the row's selection alone.
+
 ## 0.52.0 (2026-12-26)
 
 ### Added

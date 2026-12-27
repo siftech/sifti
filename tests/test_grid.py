@@ -302,6 +302,38 @@ def test_sifti_js_renders_the_action_columns_buttons():
     assert "sifti-grid-action-cell.ag-cell-focus" in css
 
 
+def test_a_text_column_can_link_each_rows_text_to_its_page():
+    from pathlib import Path
+
+    import sifti
+    from sifti.grid import LINK_CLASS, LINK_RENDERER, linked, text_column
+
+    column = text_column("text", "Claim", href_field="href", tooltip_field="tip")
+    assert column["cellRenderer"] == LINK_RENDERER
+    assert column["cellRendererParams"] == {
+        "hrefField": "href",
+        "className": LINK_CLASS,
+    }
+    assert column["tooltipField"] == "tip" and column["wrapText"] is True
+    assert "cellRenderer" not in text_column("text")  # plain without one
+    tabbed = text_column("text", href_field="href", new_tab=True)
+    assert tabbed["cellRendererParams"]["newTab"] is True
+    plain = {"field": "name", "cellRendererParams": {"keep": 1}}
+    made = linked(plain, "url")
+    assert made["cellRendererParams"] == {
+        "keep": 1,
+        "hrefField": "url",
+        "className": LINK_CLASS,
+    }
+    assert plain == {"field": "name", "cellRendererParams": {"keep": 1}}  # a copy
+    script = (Path(sifti.__file__).parent / "sifti.js").read_text()
+    assert f"gridFunctions.{LINK_RENDERER} = function" in script
+    assert "SAFE_HREF" in script  # never a javascript: address
+    assert 'props.newTab ? "_blank"' in script
+    css = (Path(sifti.__file__).parent / "sifti.css").read_text()
+    assert f".{LINK_CLASS}," in css
+
+
 def test_a_menu_column_offers_each_rows_choices():
     from sifti.grid import MENU_CLASS, MENU_RENDERER, menu_column
 

@@ -567,6 +567,22 @@
   box-shadow: none !important;
 }
 
+/* A cell's link to its row's page (sifti.grid.linked): the text's own
+   color, faintly underlined so it reads as a link without turning a column
+   of text blue; the theme's primary color on hover. */
+.sifti-grid-link,
+.ag-root-wrapper .sifti-grid-link {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 30%, transparent);
+  text-underline-offset: 2px;
+}
+.sifti-grid-link:hover,
+.ag-root-wrapper .sifti-grid-link:hover {
+  color: var(--mantine-primary-color-filled, inherit);
+  text-decoration-color: currentColor;
+}
+
 /* A row's menu in a grid (sifti.grid.menu_column): as small as its button
    would be, the browser's own select beneath. */
 .sifti-grid-menu {

@@ -355,6 +355,11 @@ Grid(
   `".2f"`, `".0%"`), showing `None` blank. `at_least_field` names a field
   that, when true, marks a value as a lower bound ("≥ 42"). Other keywords
   are AG Grid column options, as they are.
+- **A link per row:** `text_column("text", href_field="href")` makes each
+  row's text a link to the address in its `href` field (a path or an
+  http(s) URL; plain text where there's none); `linked(column, "href")`
+  does it to any column; `new_tab=True` opens each in a new tab, leaving
+  the grid's page as it was. Clicking leaves the row's selection alone.
 - **A button per row:** `action_column("sweep", action="sweep")` puts a
   button in each row whose `sweep` field holds its label (none where it's
   empty). A click sets the grid's `cellRendererData` (`value`, the action;

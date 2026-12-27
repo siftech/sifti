@@ -382,6 +382,34 @@
     );
   };
 
+  // A cell linking to its row's page (sifti.grid.linked): the cell's text, a
+  // link to the address in the row's hrefField, or plain text where there's
+  // none (or it isn't a path or an http(s) URL: never a script); in a new
+  // tab with newTab (and no hold on this page: noopener). Clicking it leaves
+  // the row's selection as it was.
+  var SAFE_HREF = /^(\/(?!\/)|https?:\/\/|[?#])/i;  // not //host
+  gridFunctions.SiftiLink = function (props) {
+    var React = window.React;
+    var text = props.value === null || props.value === undefined ? "" : String(props.value);
+    var href = props.data && props.hrefField ? props.data[props.hrefField] : null;
+    if (!href || !SAFE_HREF.test(String(href))) {
+      return text;
+    }
+    return React.createElement(
+      "a",
+      {
+        className: props.className || "sifti-grid-link",
+        href: String(href),
+        target: props.newTab ? "_blank" : undefined,
+        rel: props.newTab ? "noopener noreferrer" : undefined,
+        onClick: function (event) {
+          event.stopPropagation();
+        },
+      },
+      text,
+    );
+  };
+
   // A row's menu (sifti.grid.menu_column): the browser's own select, so the
   // grid never clips it, showing the column's prompt until a choice; a
   // choice hands the grid its value (setData: cellRendererData, with the

@@ -16,7 +16,9 @@ A row can carry a button (`action_column`: its label in a field, none
 where the field is empty) or a small menu (`menu_column`: its choices in a
 field, none where there are none); a click, or a choice, sets the grid's
 `cellRendererData`, the action and the row's id, for a callback to act on
-that row.
+that row. A text column can link each row's text to a page
+(`text_column(href_field=)`, or `linked` on any column): the row's own
+address, in a field of its own, none where it's empty.
 
 Built on Dash AG Grid: install with `pip install 'sifti[grid]'`. The grid's
 colors and font come from sifti's theme (dark ones included), through AG
@@ -85,6 +87,9 @@ ACTION_CLASS = "sifti-grid-action"
 ACTION_CELL_CLASS = "sifti-grid-action-cell"  # its cell: no focus border
 MENU_RENDERER = "SiftiMenu"
 MENU_CLASS = "sifti-grid-menu"
+# A cell linking to its row's page (linked, text_column(href_field=)).
+LINK_RENDERER = "SiftiLink"
+LINK_CLASS = "sifti-grid-link"
 
 # How much a hovered or selected row leans from the surface toward the text
 # color: enough to see, not enough to compete with the text.
@@ -131,6 +136,8 @@ def text_column(
     min_width: int = 160,
     flex: float = 1,
     tooltip_field: str | None = None,
+    href_field: str | None = None,
+    new_tab: bool = False,
     **options: Any,
 ) -> dict[str, Any]:
     """A column of text that wraps, taking the grid's spare width (flex).
@@ -138,8 +145,11 @@ def text_column(
     In a Grid with max_lines, its cells are that many lines tall, a longer
     text scrolling within its own cell; with max_lines=None, each row is as
     tall as its text. Filters by "contains", ignoring case. tooltip_field:
-    a field whose value shows on hovering a cell. Other keywords are AG
-    Grid column options, as they are (headerTooltip, pinned, ...)."""
+    a field whose value shows on hovering a cell. href_field: a field
+    holding each row's address, its text then a link there (linked; in a
+    new tab with new_tab). Other
+    keywords are AG Grid column options, as they are (headerTooltip,
+    pinned, ...)."""
     column: dict[str, Any] = {
         "field": field,
         "headerName": header if header is not None else field,
@@ -160,7 +170,30 @@ def text_column(
     if tooltip_field is not None:
         column["tooltipField"] = tooltip_field
     column.update(options)
-    return column
+    return linked(column, href_field, new_tab=new_tab) if href_field else column
+
+
+def linked(
+    column: dict[str, Any],
+    href_field: str,
+    *,
+    new_tab: bool = False,
+) -> dict[str, Any]:
+    """A copy of a column whose cells link to their row's page: the address
+    in the row's `href_field` (a path, or an http(s) URL); a row without one
+    shows its text alone. A link is a plain one (a new tab with the
+    browser's usual keys); new_tab: always in a new tab, so the page with
+    the grid stays as it was (its filters, scroll, an open drawer). Clicking
+    it leaves the row's selection alone. Filtering and sorting still read
+    the text."""
+    params = {
+        **column.get("cellRendererParams", {}),
+        "hrefField": href_field,
+        "className": LINK_CLASS,
+    }
+    if new_tab:
+        params["newTab"] = True
+    return {**column, "cellRenderer": LINK_RENDERER, "cellRendererParams": params}
 
 
 def label_column(

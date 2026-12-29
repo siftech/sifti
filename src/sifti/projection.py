@@ -338,6 +338,7 @@ def _umap(
         n_components=dims,
         random_state=seed,
         target_weight=target_weight,
+        **_legacy_layout(umap.UMAP),
     )
     with warnings.catch_warnings():
         # With a seed, UMAP warns that it runs single-threaded: expected.
@@ -345,6 +346,20 @@ def _umap(
         if target is None:
             return reducer.fit_transform(matrix)
         return reducer.fit_transform(matrix, y=np.asarray(target))
+
+
+def _legacy_layout(reducer: Any) -> dict[str, Any]:
+    """UMAP's 0.5 layout, asked for by name where UMAP offers the choice
+    (compatibility_layout, from its 0.6 releases, which warn when it's left
+    unset that their default will change): the same layouts as before, the
+    same for a seed, and no warning. Older UMAPs have only that layout."""
+    import inspect
+
+    try:
+        accepted = inspect.signature(reducer).parameters
+    except (TypeError, ValueError):  # no signature to read: ask for nothing
+        return {}
+    return {"compatibility_layout": True} if "compatibility_layout" in accepted else {}
 
 
 def _pca(matrix: np.ndarray, dims: int, *, metric: str, seed: int | None) -> Any:

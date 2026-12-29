@@ -8,6 +8,16 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.56.2 (2026-12-29)
+
+### Fixed
+
+- `projection.reduce` with UMAP 0.6 no longer warns, on every layout, that
+  UMAP's default layout will change (`compatibility_layout` left unset):
+  sifti asks for the 0.5 layout by name where UMAP offers the choice, so
+  layouts stay as they were, and the same for a seed. Older UMAPs, which
+  have only that layout, are asked for nothing new.
+
 ## 0.56.1 (2026-12-27)
 
 ### Fixed

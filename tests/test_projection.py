@@ -184,6 +184,37 @@ def test_umap_gets_the_settings_and_the_labels():
     assert result.info["supervised"] and result.info["source"] == {"model": "m"}
     with pytest.raises(ValueError, match="8 vectors but 2 target labels"):
         reduce(vectors, 2, target=[0, 1])
+    assert "compatibility_layout" not in received  # an older UMAP: not named
+
+
+def test_a_umap_offering_the_new_layout_is_asked_for_the_old_one():
+    """UMAP 0.6 warns that its default layout will change unless
+    compatibility_layout is set: sifti keeps the 0.5 layout (the same
+    layouts, the same for a seed), which also quiets the warning."""
+    made = {}
+
+    class UMAP:
+        def __init__(
+            self,
+            n_neighbors=15,
+            min_dist=0.1,
+            metric="euclidean",
+            n_components=2,
+            random_state=None,
+            target_weight=0.5,
+            compatibility_layout=None,
+        ):
+            made.update(compatibility_layout=compatibility_layout, n=n_components)
+
+        def fit_transform(self, matrix, y=None):
+            return np.zeros((len(matrix), made["n"]))
+
+    sys.modules["umap"] = types.SimpleNamespace(UMAP=UMAP)
+    try:
+        reduce(groups(4, 4, dims=6), 2)
+    finally:
+        del sys.modules["umap"]
+    assert made["compatibility_layout"] is True
 
 
 # --------------------------------------------------- the two HDBSCAN libraries

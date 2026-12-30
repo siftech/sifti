@@ -81,6 +81,7 @@ import numpy as np
 import pandas as pd
 
 from .colors import ConceptColors, assign_concept_colors, current_concept_colors
+from .events import add_key_events
 from .i18n import tr
 from .style import (
     StyleKwargs,
@@ -691,8 +692,9 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
     height_bandwidth: the smoothing kernels, in days. min_documents: fewer
     in either pole's height window fades a stretch. span: (start, end),
     the days drawn (smoothed over every day; span_of_interest suggests
-    one). events: {date, text}
-    marked by a line and a note at the top. colors: the ribbons' (a
+    one). events: key events, {date, end, label, note} (sifti.events: those
+    within the drawn days, as lines or bands, keyed beneath; "text" still
+    reads as a label). colors: the ribbons' (a
     ribbon's own `color` column wins), else the screen's concept colors,
     else assigned. unit: the word for what's counted (default "documents",
     or "interactions").
@@ -763,7 +765,7 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
         half_day = pd.Timedelta(hours=12)
         figure.update_xaxes(range=[dates[0] - half_day, dates[-1] + half_day])
     _labels(figure, geometry, theme)
-    _events(figure, events, theme)
+    _events(figure, events, geometry, theme)
     figure.update_yaxes(
         range=[-1.04, 1.04],
         showticklabels=False,
@@ -1176,23 +1178,20 @@ def _labels(figure: Any, geometry: DriftGeometry, theme: Any) -> None:
         )
 
 
-def _events(figure: Any, events: Sequence[Mapping[str, Any]], theme: Any) -> None:
-    """Each event: a dotted line, and its note at the top."""
-    for event in events:
-        when = pd.Timestamp(event["date"])
-        figure.add_vline(
-            x=when,
-            line={"color": theme.app.muted_text, "width": 1, "dash": "dot"},
-        )
-        figure.add_annotation(
-            x=when,
-            y=1.04,
-            xref="x",
-            yref="y",
-            text=str(event.get("text", "")),
-            showarrow=False,
-            yanchor="bottom",
-            font={"color": theme.app.muted_text, "size": 11},
+def _events(
+    figure: Any,
+    events: Sequence[Mapping[str, Any]],
+    geometry: DriftGeometry,
+    theme: Any,
+) -> None:
+    """The key events within the drawn days (sifti.events): lines or bands
+    over the drift (the strip below has its own axes), keyed beneath."""
+    if len(geometry.dates):
+        add_key_events(
+            figure,
+            events,
+            span=[geometry.dates[0], geometry.dates[-1]],
+            theme=theme,
         )
 
 

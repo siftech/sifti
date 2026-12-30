@@ -24,6 +24,7 @@ import plotly.graph_objects as go
 
 from .cells import holds_lists, missing_cell
 from .colors import ConceptColors, assign_concept_colors, current_concept_colors
+from .events import add_key_events
 from .i18n import format_number, tr
 from .polar import NICE_RADII, nice_radius
 from .style import (
@@ -453,6 +454,8 @@ def TimelineHistogram(
     stripe_height: int = 32,
     stripe_gap: int = 6,
     colors: ConceptColors | None = None,
+    events: Sequence[Mapping[str, Any]] = (),
+    events_key: bool = True,
     **style: Unpack[StyleKwargs],
 ) -> go.Figure:
     """Counts per time bin, optionally stacked by the categories in `color`.
@@ -491,6 +494,8 @@ def TimelineHistogram(
       rows (hover says which). Without members, the most common members show
       (up to `top`), with no "Others". The stripe then shows each member's
       share of all occurrences, and says so in hover.
+    * events=[{date, end, label, note}]: key events (sifti.events), those
+      within the axis's dates drawn as lines or bands, keyed beneath.
 
     Click data: plotly's histogram click gives the bin's x and the trace name
     (the category); selectedData gives the selected time span.
@@ -499,7 +504,9 @@ def TimelineHistogram(
     the bottom); barmode: "stack", "group", "overlay", or "relative": how categories
     share a bin; stripe: a 100%-stacked stripe beneath, each category's share of the
     whole period; stripe_height: the stripe's height, in pixels; stripe_gap: the space
-    between the date labels and the stripe, in pixels.
+    between the date labels and the stripe, in pixels; events: key events ({date, end,
+    label, note}: sifti.events), those within the axis's dates drawn, keyed beneath;
+    events_key: False draws them unkeyed (on a chart stacked above another).
     """
     theme = current_theme(style.get("theme"))
     style = adopt_graph_size(style)  # the stripe row is laid out in pixels
@@ -645,6 +652,14 @@ def TimelineHistogram(
         },
         yaxis={"title": None},
     )
+    # Key events (sifti.events): within the axis's dates, keyed beneath.
+    add_key_events(
+        figure,
+        events,
+        span=list(time_range or data_time_span(dated[time], edges)),
+        theme=theme,
+        key=events_key,
+    )
     _finish_timeline(
         figure,
         theme=theme,
@@ -692,6 +707,8 @@ def TimelineDensity(
     marginal_bounds: tuple[float, float] | None = None,
     marginal_zero_line: bool = True,
     marginal_baseline: bool = True,
+    events: Sequence[Mapping[str, Any]] = (),
+    events_key: bool = True,
     **style: Unpack[StyleKwargs],
 ) -> go.Figure:
     """A density map of `value` over time, colored with the theme's sequential
@@ -756,6 +773,9 @@ def TimelineDensity(
     * inner_title is written inside the plot's top-left corner, by default in
       black or white, whichever reads better on the color scale's backdrop.
 
+    events=[{date, end, label, note}]: key events (sifti.events), those
+    within the shown dates drawn as lines or bands, keyed beneath.
+
     Click data: none per point (it's a density).
 
     Arguments: value: the column of values the map shows the density of; coverage: with
@@ -776,7 +796,9 @@ def TimelineDensity(
     marginal_baseline: the marginal curve's own axis along its left edge; bin: the time
     bins counted in, "day", "week", "month", or "auto" (one picked from the span);
     marginal: a column right of the map with the values' distribution over the time
-    range.
+    range; events: key events ({date, end, label, note}: sifti.events), those within
+    the shown dates drawn, keyed beneath; events_key: False draws them unkeyed (on a
+    chart stacked above another that keys them).
     """
     theme = current_theme(style.get("theme"))
     dated, undated_count = dated_rows(data, time)
@@ -944,6 +966,16 @@ def TimelineDensity(
             line_dash="dash",
             line_color="rgba(255,255,255,0.5)",  # on the colorscale, not the app
         )
+    # Key events (sifti.events): within the shown dates, keyed beneath; light
+    # on the color scale's dark end.
+    add_key_events(
+        figure,
+        events,
+        span=list(shown_range),
+        theme=theme,
+        color=on_scale_color,
+        key=events_key,
+    )
     _finish_timeline(
         figure,
         theme=theme,

@@ -299,12 +299,23 @@ def test_the_chart_draws_with_plotly():
         events=[{"date": "2026-04-28", "text": "Shelling reported"}],
         impact=True,
     )
-    names = [trace.name for trace in figure.data if trace.showlegend]
+    names = [
+        trace.name
+        for trace in figure.data
+        if trace.showlegend and trace.legend != "legend2"
+    ]
     assert names[0].startswith("1 · Sanctions hurt Europe")
     assert len(names) == 4
     texts = [annotation.text for annotation in figure.layout.annotations]
     assert any("Northland state media" in text for text in texts)
-    assert "Shelling reported" in texts
+    # The event, in the key beneath (sifti.events), not on the plot.
+    keyed = [
+        trace.name
+        for trace in figure.data
+        if trace.legend == "legend2" and trace.showlegend
+    ]
+    assert keyed == ["1 Shelling reported (Apr 28, 2026)"]
+    assert "Shelling reported" not in texts
     # A click on a ribbon reads its identity (its hover line's click data).
     clicked = {
         trace.customdata[0][0] for trace in figure.data if trace.customdata is not None

@@ -326,6 +326,38 @@ Click data: `[item, series]`. `sifti.stats.g_test(table)` is the omnibus
 test to go with it: do the categories (rows) split their counts (columns)
 differently at all?
 
+## Key events
+
+`DriftChart`, `TimelineHistogram`, and `TimelineDensity` take `events=`:
+landmarks (an invasion, an election, a report) to read a chart against
+(`sifti.events`).
+
+```python
+events = [
+    {"date": "2022-02-24", "label": "Invasion begins"},
+    {"date": "2022-08-29", "end": "2022-10-01", "label": "Kharkiv counteroffensive",
+     "note": "Ukraine retakes most of Kharkiv oblast"},
+]
+TimelineHistogram(documents, events=events)
+```
+
+- An event without `end` is an instant: a dotted line across the plot; one
+  with `end`, a span: a faint band.
+- Each has a numbered marker on a lane at the plot's foot (numbered by
+  date); hovering it says its label, dates, and note.
+- Labels are in a key of their own beneath the chart ("Key events", plotly's
+  second legend), never on the plot, clear of the chart's legend above;
+  clicking an entry hides or shows its event. Timelines stacked as one can
+  key them under the last alone (`events_key=False` on the others).
+- Only events within the chart's dates are drawn (a span overlapping them,
+  cut to them); none given, nothing drawn.
+- One quiet color (the theme's muted text; on a density map, light on the
+  scale), so events never compete with the data's colors.
+
+`add_key_events(figure, events, span=, theme=)` draws them on any time
+chart; `key_events(events)` and `within(events, first, last)` read and
+pick them.
+
 ## Drift charts
 
 `DriftChart` (`sifti.drift`) shows how things drift between two sides over
@@ -340,7 +372,7 @@ DriftChart(
     ribbons,                    # one row per ribbon and day: its hits
     top_label="RU state media",
     bottom_label="everyone else",
-    events=[{"date": "2026-05-30", "text": "Shelling reported"}],
+    events=[{"date": "2026-05-30", "label": "Shelling reported"}],  # key events
 )
 ```
 

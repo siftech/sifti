@@ -8,6 +8,27 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.58.0 (2026-12-30)
+
+### Added
+
+- **Key events** (`sifti.events`): `DriftChart`, `TimelineHistogram`, and
+  `TimelineDensity` take `events=[{date, end, label, note}]`. Instants are
+  dotted lines, spans (with `end`) faint bands, each with a numbered marker
+  on a lane at the plot's foot (hover: label, dates, note), and the labels
+  in a "Key events" key beneath the chart (plotly's second legend), where a
+  click hides or shows an event. Only events within the chart's dates are
+  drawn. Timelines stacked as one can leave the key to the last
+  (`events_key=False` on the others). `add_key_events(figure, events,
+  span=, theme=, key=)` for other charts.
+  "Key events" is translated, as a draft for review, in each catalog.
+
+### Changed
+
+- `DriftChart(events=)` draws them so, in place of a line and a note at
+  the top (which sat among the legend's entries); `{date, text}` still
+  reads, as a label.
+
 ## 0.57.0 (2026-12-30)
 
 ### Added

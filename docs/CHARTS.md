@@ -369,6 +369,13 @@ DriftChart(
   what was collected each day; every other month is shaded. Lines in the
   page's text color run along the ceiling, the floor, and the strip's foot,
   over the data's days alone, and the date axis ends where the data does.
+- **A span:** `span=(start, end)` draws those days alone, smoothed over
+  every day (so the edges don't sag for want of the days beyond them) and
+  scaled to what's drawn. `span_of_interest(days)` suggests one: every day
+  less the stretches at either end, beyond a gap, holding under 1% of what
+  was collected (`least_share`), trimmed again and again: a few stray
+  documents years early no longer stretch the chart into hatching, and
+  gaps within the rest stay.
 - **Labels:** each ribbon has a key number and a legend entry (above the
   plot); ribbons reaching the right edge are labeled there (two lines,
   then "…", the whole label on hover), the others at their peak by their

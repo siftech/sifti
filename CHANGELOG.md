@@ -8,6 +8,19 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.57.0 (2026-12-30)
+
+### Added
+
+- `DriftChart(span=(start, end))` (and `drift_geometry(span=)`): draw those
+  days alone, smoothed over every day, so the edges don't sag, and scaled
+  to what's drawn.
+- `sifti.drift.span_of_interest(days, least_share=0.01)`: the days worth
+  drawing, every day less the stretches at either end, beyond a gap in
+  collection, holding under `least_share` of what was collected, trimmed
+  again and again (stray documents far outside a collection stretch a
+  chart into hatching); gaps within what's left stay.
+
 ## 0.56.2 (2026-12-29)
 
 ### Fixed

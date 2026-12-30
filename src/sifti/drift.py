@@ -34,6 +34,11 @@ How it reads:
   window. Hatched: gaps in collection (two or more days with nothing
   collected), never drawn as a dip to zero. A strip under the floor shows
   what was collected each day.
+- A span (span=(start, end)): everything is smoothed over every day,
+  then drawn between those days, scaled to what's drawn, so the edges
+  don't sag for want of the days beyond them. span_of_interest(days)
+  suggests one: the days without the thin stretches beyond gaps at either
+  end (a few stray documents years early, say).
 - Labels: each ribbon has a key number (its legend entry: the number and
   its label); ribbons reaching the right edge are labeled there (two lines,
   then "…", the whole label on hover); those ending earlier show their key
@@ -101,6 +106,10 @@ BANDWIDTH = 2.0  # days: flows and thicknesses
 HEIGHT_BANDWIDTH = 7.0  # days: heights, wider so thin ribbons don't jitter
 MIN_DOCUMENTS = 10  # in the height kernel's window, on either side
 GAP_DAYS = 2  # days running with nothing collected, to be a gap
+# span_of_interest: a stretch at either end, beyond a gap, holding less than
+# this share of everything collected is trimmed off (stray early or late
+# documents), again and again; gaps within what's left stay.
+EDGE_SHARE = 0.01
 ALIVE = 0.5  # a ribbon is drawn where its smoothed hits in a window reach this
 RIGHT_LABEL_WIDTH = 24  # characters on a line of a right-edge label
 RIGHT_LABEL_LINES = 2
@@ -249,6 +258,63 @@ def _span(days: pd.DataFrame, ribbons: pd.DataFrame) -> pd.DatetimeIndex:
     return pd.date_range(every.min(), every.max(), freq="D")
 
 
+def _kept(dates: pd.DatetimeIndex, span: tuple[Any, Any] | None) -> slice:
+    """The days of a span (start, end; inclusive, either None for open), as
+    a slice of dates: every day without a span, or when none of its days is
+    among them."""
+    if span is None or len(dates) == 0:
+        return slice(None)
+    start, end = span
+    first = 0 if start is None else int(dates.searchsorted(pd.Timestamp(start)))
+    after = (
+        len(dates)
+        if end is None
+        else int(dates.searchsorted(pd.Timestamp(end), side="right"))
+    )
+    if first >= after:
+        return slice(None)
+    return slice(first, after)
+
+
+def span_of_interest(
+    days: pd.DataFrame,
+    least_share: float = EDGE_SHARE,
+) -> tuple[pd.Timestamp, pd.Timestamp] | None:
+    """The days worth drawing (first, last): every day, less any stretch at
+    either end, beyond a gap in collection, holding under least_share of
+    everything collected, trimmed again and again (stray documents years
+    early or late stretch a chart into hatching). Gaps within what's left
+    stay: a meaningful collection can have a few. None for no days."""
+    dates = _span(days, None)
+    if len(dates) == 0:
+        return None
+    collected = _column(_daily(days, dates), "collected", "documents")
+    gaps = gap_days(collected)
+    runs: list[tuple[int, int]] = []  # each stretch between gaps (inclusive)
+    start = None
+    for index, gap in enumerate([*gaps, True]):
+        if not gap and start is None:
+            start = index
+        elif gap and start is not None:
+            runs.append((start, index - 1))
+            start = None
+    total = float(np.nansum(collected))
+    if not runs or total <= 0:
+        return dates[0], dates[-1]
+
+    def share(run: tuple[int, int]) -> float:
+        return float(np.nansum(collected[run[0] : run[1] + 1])) / total
+
+    while len(runs) > 1:
+        if share(runs[0]) < least_share:
+            runs.pop(0)
+        elif share(runs[-1]) < least_share:
+            runs.pop()
+        else:
+            break
+    return dates[runs[0][0]], dates[runs[-1][1]]
+
+
 def _column(frame: pd.DataFrame, name: str, weight: Weight) -> np.ndarray:
     """A count column, or its interactions' version, as floats (zeros when
     the frame lacks it)."""
@@ -299,12 +365,17 @@ def drift_geometry(
     bandwidth: float = BANDWIDTH,
     height_bandwidth: float = HEIGHT_BANDWIDTH,
     min_documents: float = MIN_DOCUMENTS,
+    span: tuple[Any, Any] | None = None,
 ) -> DriftGeometry:
     """A drift chart's geometry (see the module's notes): the poles' flows,
-    each ribbon's center and edges, the gaps, and where labels go."""
-    dates = _span(days, ribbons)
-    daily = _daily(days, dates)
-    gaps = gap_days(_column(daily, "collected", "documents"))
+    each ribbon's center and edges, the gaps, and where labels go. span:
+    (start, end), the days drawn (smoothed over every day, scaled to these:
+    see the module's notes)."""
+    every = _span(days, ribbons)
+    daily = _daily(days, every)
+    all_gaps = gap_days(_column(daily, "collected", "documents"))
+    keep = _kept(every, span)
+    dates, gaps = every[keep], all_gaps[keep]
     poles: dict[str, PoleShape] = {}
     flows: dict[str, np.ndarray] = {}
     interaction_flows: dict[str, np.ndarray] = {}
@@ -312,11 +383,14 @@ def drift_geometry(
         ("top", top_label, top_color),
         ("bottom", bottom_label, bottom_color),
     ):
-        flows[side] = _pole_flow(daily, side, measure, weight, bandwidth, gaps)
+        # Smoothed over every day, then cut to the span's.
+        flows[side] = _pole_flow(daily, side, measure, weight, bandwidth, all_gaps)[
+            keep
+        ]
         if impact:
             interaction_flows[side] = _pole_flow(
-                daily, side, measure, "interactions", bandwidth, gaps
-            )
+                daily, side, measure, "interactions", bandwidth, all_gaps
+            )[keep]
         poles[side] = PoleShape(side, label, color, flows[side], flows[side])
     # One scale for both poles (and their interactions), so their flows
     # compare: the largest reaches POLE_REACH.
@@ -336,8 +410,9 @@ def drift_geometry(
 
     shapes = _ribbon_shapes(
         ribbons,
-        dates,
-        gaps,
+        every,
+        all_gaps,
+        keep=keep,
         colors=colors,
         measure=measure,
         weight=weight,
@@ -351,7 +426,7 @@ def drift_geometry(
         gaps=_gap_ranges(dates, gaps),
         poles=poles,
         ribbons=shapes,
-        collected=np.where(gaps, 0.0, _column(daily, "collected", weight)),
+        collected=np.where(gaps, 0.0, _column(daily, "collected", weight)[keep]),
     )
     geometry.right_labels = _right_labels(shapes)
     return geometry
@@ -384,6 +459,7 @@ def _ribbon_shapes(
     dates: pd.DatetimeIndex,
     gaps: np.ndarray,
     *,
+    keep: slice = slice(None),
     colors: Mapping[str, str],
     measure: Measure,
     weight: Weight,
@@ -392,7 +468,9 @@ def _ribbon_shapes(
     height_bandwidth: float,
     min_documents: float,
 ) -> list[RibbonShape]:
-    """Each ribbon's center and edges, on one thickness scale for all."""
+    """Each ribbon's center and edges, on one thickness scale for all:
+    worked out over every day (dates, gaps), then cut to keep's (a span's
+    days), and scaled to those."""
     if ribbons is None or ribbons.empty:
         return []
     identities = list(dict.fromkeys(ribbons["ribbon"].astype(str)))
@@ -439,6 +517,9 @@ def _ribbon_shapes(
             if impact
             else None
         )
+        # Cut to the span's days (smoothed over every day, before).
+        center = center[keep]
+        value = np.where(alive, value, np.nan)[keep]
         shapes.append(
             RibbonShape(
                 ribbon=identity,
@@ -450,12 +531,12 @@ def _ribbon_shapes(
                 center=center,
                 lower=center.copy(),
                 upper=center.copy(),
-                top_rate=top_rate,
-                bottom_rate=bottom_rate,
-                value=np.where(alive, value, np.nan),
-                thin=thin,
+                top_rate=top_rate[keep],
+                bottom_rate=bottom_rate[keep],
+                value=value,
+                thin=thin[keep],
                 interactions_value=(
-                    np.where(alive, interactions_value, np.nan)
+                    np.where(alive, interactions_value, np.nan)[keep]
                     if interactions_value is not None
                     else None
                 ),
@@ -464,11 +545,11 @@ def _ribbon_shapes(
         # One scale, from documents: in impact mode interactions share it
         # (both are per 1,000, or a day), so a claim drawing more than its
         # share of attention shows a bigger top half, up to INTERACTIONS_MOST.
-        values.append(np.where(alive, value, np.nan))
+        values.append(value)
     finite = [np.nanmax(series) for series in values if np.isfinite(series).any()]
     most = max(finite, default=0.0)
     scale = RIBBON_MOST / most if most > 0 else 0.0
-    last = len(dates) - 1
+    last = len(dates[keep]) - 1
     for shape in shapes:
         thickness = np.nan_to_num(shape.value, nan=0.0) * scale
         if impact and shape.interactions_value is not None:
@@ -593,6 +674,7 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
     bandwidth: float = BANDWIDTH,
     height_bandwidth: float = HEIGHT_BANDWIDTH,
     min_documents: float = MIN_DOCUMENTS,
+    span: tuple[Any, Any] | None = None,
     events: Sequence[Mapping[str, Any]] = (),
     colors: ConceptColors | None = None,
     unit: str | None = None,
@@ -607,7 +689,9 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
     "count" (per day). weight: "documents" or "interactions". impact: each
     ribbon split, documents below, interactions above. bandwidth,
     height_bandwidth: the smoothing kernels, in days. min_documents: fewer
-    in either pole's height window fades a stretch. events: {date, text}
+    in either pole's height window fades a stretch. span: (start, end),
+    the days drawn (smoothed over every day; span_of_interest suggests
+    one). events: {date, text}
     marked by a line and a note at the top. colors: the ribbons' (a
     ribbon's own `color` column wins), else the screen's concept colors,
     else assigned. unit: the word for what's counted (default "documents",
@@ -641,6 +725,7 @@ def DriftChart(  # noqa: N802  (a chart, as sifti's others)
         bandwidth=bandwidth,
         height_bandwidth=height_bandwidth,
         min_documents=min_documents,
+        span=span,
     )
     counted = unit or (
         tr("interactions") if weight == "interactions" else tr("documents")

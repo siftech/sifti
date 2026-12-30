@@ -14,6 +14,7 @@ from sifti.drift import (
     drift_geometry,
     gap_days,
     smooth,
+    span_of_interest,
     window,
     wrap_label,
 )
@@ -397,3 +398,58 @@ def test_the_drift_chart_asks_for_emphasis_and_names_labels_for_their_ribbons():
     for note in named:
         key = note.name.removeprefix("ribbon-")
         assert note.text.startswith(f"<b>{key}</b>")  # its own ribbon's label
+
+
+def with_strays(days: pd.DataFrame) -> pd.DataFrame:
+    """The sample's days with two stray documents far outside them: one a
+    year early, one five months late (each a sliver beyond a long gap)."""
+    strays = pd.DataFrame(
+        {
+            "date": [START - pd.Timedelta(days=365), START + pd.Timedelta(days=330)],
+            "collected": [1.0, 1.0],
+        },
+    )
+    return pd.concat([strays.iloc[:1], days, strays.iloc[1:]], ignore_index=True)
+
+
+def test_the_span_of_interest_trims_thin_stretches_beyond_gaps_at_either_end():
+    days, _ = sample()
+    first, last = span_of_interest(with_strays(days))
+    assert first == START and last == START + pd.Timedelta(days=DAYS - 1)
+    # The week-long outage inside isn't trimmed: what's on either side of it
+    # holds far more than 1% of the documents.
+    assert span_of_interest(days) == (first, last)
+    # Nothing thin enough at either end: every day.
+    every = span_of_interest(with_strays(days), least_share=0)
+    assert every[0] == START - pd.Timedelta(days=365)
+    assert span_of_interest(days.iloc[0:0]) is None
+
+
+def test_a_span_draws_its_days_smoothed_over_every_day_and_scaled_to_them():
+    whole = geometry()
+    span = (START + pd.Timedelta(days=100), START + pd.Timedelta(days=170))
+    cut = geometry(span=span)
+    assert cut.dates[0] == span[0] and cut.dates[-1] == span[1]
+    assert len(cut.dates) == 71 and len(cut.collected) == 71
+    for shape in cut.ribbons:
+        assert len(shape.center) == len(shape.upper) == len(shape.thin) == 71
+    # Heights smoothed over every day: the same as the whole chart's there.
+    shelling = by_id(cut)["shelling"]
+    whole_shelling = by_id(whole)["shelling"]
+    assert np.allclose(
+        shelling.center,
+        whole_shelling.center[100:171],
+        equal_nan=True,
+    )
+    # Thicknesses scaled to what's drawn: the thickest within it reaches the
+    # most a ribbon may (the burst, at day 150, is inside).
+    widest = max(
+        float(np.nanmax(shape.upper - shape.lower))
+        for shape in cut.ribbons
+        if np.isfinite(shape.center).any()
+    )
+    assert widest == pytest.approx(RIBBON_MOST)
+    assert not cut.gaps  # the outage (days 70 to 76) is outside the span
+    assert geometry(span=(START - pd.Timedelta(days=900), None)).dates.equals(
+        whole.dates,
+    )

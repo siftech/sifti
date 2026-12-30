@@ -86,8 +86,10 @@ def test_drawn_as_lines_and_bands_with_markers_and_a_key_beneath():
         "key-event-3",
         "key-event-4",
     }
-    layout = drawn.layout
-    assert layout[f"yaxis{EVENT_AXIS}"]["range"] == [0, 1]
+    # As plain data: plotly keeps a range as a tuple, and every legend2
+    # property reads as present on its own objects.
+    layout = drawn.to_dict()["layout"]
+    assert list(layout[f"yaxis{EVENT_AXIS}"]["range"]) == [0, 1]
     assert layout["legend2"]["title"]["text"] == "Key events"
 
 
@@ -133,4 +135,4 @@ def test_a_chart_stacked_above_another_can_leave_the_key_to_it():
     )
     assert len(shown) == 2 and drawn.data  # drawn, with markers' hover
     assert not any(trace.showlegend for trace in drawn.data)
-    assert "legend2" not in drawn.layout
+    assert "legend2" not in drawn.to_dict()["layout"]

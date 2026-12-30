@@ -8,6 +8,14 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.58.1 (2026-12-30)
+
+### Fixed
+
+- The key events tests read the figure as plain data (`to_dict()`), as
+  plotly keeps an axis's range as a tuple and reads every property of its
+  own objects as present: two failed with real plotly.
+
 ## 0.58.0 (2026-12-30)
 
 ### Added

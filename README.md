@@ -73,6 +73,7 @@ What each release changed: [CHANGELOG.md](https://github.com/siftech/sifti/blob/
 | `sifti.flows` | siftflo's flow canvas for workflow and provenance graphs, themed like the rest, in the reader's language (`Flow`, `confidence_color`, `concept_color`; siftflo's graph classes and builders re-exported) | `sifti[flows]` |
 | `sifti.status` | status lists: rows marked ✓, ✗, ·, or an app's own status, with `names` as code (`StatusList`, `StatusItem`, `register_status`) | `sifti[dash]` |
 | `sifti.notifications` | brief messages from any callback: success, info, warning, error, and progress, customizable app-wide (`NotificationCenter`, `notify`) | `sifti[mantine]` |
+| `sifti.date_slider` | a range slider over dates that shows them as it's dragged and says its range once let go (`DateRangeSlider`, `released_id`, `released_value`) | `sifti[mantine]` |
 | `sifti.progress` | a long task's steps, durations, and fraction done (`ProgressLog`); shown by `sifti.mantine.ProgressPanel` | base |
 | `sifti.poles` | the poles a domain measures along, registered by the domain (`register_poles`) | base |
 | `sifti.named_colors` | an app's own palette by name, light and dark, as CSS variables and values (`register_colors`, `color_variable`, `color_named`) | base |

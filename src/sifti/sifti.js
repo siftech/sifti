@@ -762,6 +762,132 @@
     }
   });
 
+  // Date range sliders (sifti.date_slider). The thumb's label shows its
+  // date, not its seconds since 1970 (Mantine takes the label as a function,
+  // which Python names: {"function": "siftiEpochDate"}), in UTC, as an app
+  // reads the bounds: "2026-12-24".
+  window.dashMantineFunctions = Object.assign(window.dashMantineFunctions || {}, {
+    siftiEpochDate: function (seconds) {
+      return new Date(seconds * 1000).toISOString().slice(0, 10);
+    },
+  });
+
+  // The slider drags (its value follows), and once let go its range is
+  // written to its released holder, for a callback too slow to run at each
+  // step; only if the range changed. Let go: a drag or a click on the track
+  // (pointer up), or the keys that move a thumb (key up). Read from the
+  // page as Mantine drew it last (its hidden inputs, else its thumbs), so
+  // no Dash request is made while it's dragged, and a range the server set
+  // is never taken for one the person chose.
+  var DATE_SLIDER = "[data-sifti-date-slider]";
+  var SLIDER_KEYS = {
+    ArrowLeft: true,
+    ArrowRight: true,
+    ArrowUp: true,
+    ArrowDown: true,
+    Home: true,
+    End: true,
+    PageUp: true,
+    PageDown: true,
+  };
+  var sliding = null; // the slider being moved: its box, and its range before
+
+  function numbers(values) {
+    var found = [];
+    values.forEach(function (value) {
+      String(value || "")
+        .split(",")
+        .forEach(function (part) {
+          if (part.trim() !== "" && isFinite(Number(part))) {
+            found.push(Number(part));
+          }
+        });
+    });
+    return found;
+  }
+
+  function sliderRange(box) {
+    var hidden = numbers(
+      Array.prototype.map.call(box.querySelectorAll('input[type="hidden"]'), function (
+        input,
+      ) {
+        return input.value;
+      }),
+    );
+    if (hidden.length === 2) {
+      return hidden;
+    }
+    var thumbs = numbers(
+      Array.prototype.map.call(box.querySelectorAll('[role="slider"]'), function (thumb) {
+        return thumb.getAttribute("aria-valuenow");
+      }),
+    );
+    if (thumbs.length === 2) {
+      return thumbs.sort(function (first, second) {
+        return first - second;
+      });
+    }
+    return null;
+  }
+
+  function startSliding(target) {
+    var box = target && target.closest ? target.closest(DATE_SLIDER) : null;
+    if (box && !sliding) {
+      sliding = { box: box, before: JSON.stringify(sliderRange(box)) };
+    }
+  }
+
+  function stopSliding() {
+    var was = sliding;
+    sliding = null;
+    if (!was) {
+      return;
+    }
+    // Once Mantine has drawn the last step (it may draw after this event).
+    setTimeout(function () {
+      var range = sliderRange(was.box);
+      var setProps = window.dash_clientside && window.dash_clientside.set_props;
+      if (!range || JSON.stringify(range) === was.before || !setProps) {
+        return; // unmoved (or a disabled slider), or an older Dash
+      }
+      try {
+        setProps(JSON.parse(was.box.getAttribute("data-sifti-date-slider")), {
+          title: JSON.stringify(range),
+        });
+      } catch (error) {
+        // The slider's page gone since: nothing to tell.
+      }
+    }, 0);
+  }
+
+  document.addEventListener(
+    "pointerdown",
+    function (event) {
+      startSliding(event.target);
+    },
+    true,
+  );
+  document.addEventListener("pointerup", stopSliding, true);
+  document.addEventListener("pointercancel", stopSliding, true);
+  document.addEventListener(
+    "keydown",
+    function (event) {
+      if (SLIDER_KEYS[event.key]) {
+        startSliding(event.target);
+      }
+    },
+    true,
+  );
+  document.addEventListener(
+    "keyup",
+    function (event) {
+      if (SLIDER_KEYS[event.key]) {
+        stopSliding();
+      }
+    },
+    true,
+  );
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start);
   } else {

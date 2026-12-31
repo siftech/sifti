@@ -8,6 +8,20 @@ break things, so such entries start with **Breaking:** and say what to change.
 
 ## Unreleased
 
+## 0.59.0 (2026-12-31)
+
+### Added
+
+- `sifti.date_slider.DateRangeSlider`: a range slider over dates (seconds
+  since 1970), the same wherever an app uses one: the thumbs show their
+  dates as they're dragged (sifti.js's `siftiEpochDate` label), five m/d/y
+  marks in UTC, and a released holder (`released_id(name)`, `RELEASED`)
+  written once a drag, a click, or the arrow keys are let go, only when the
+  range changed, for callbacks too slow to run at each step. It always
+  drags: dash-mantine-components' `updatemode="mouseup"` left the thumbs
+  still until let go. Its browser side is tested under Node
+  (`tests/js/date_slider.test.js`), skipped without it.
+
 ## 0.58.1 (2026-12-30)
 
 ### Fixed

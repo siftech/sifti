@@ -140,6 +140,38 @@ Dash fires while nuggets are first drawn. For anything else in the callback
 context, `context_entries(type=..., piece=...)` (`sifti.dash`) gives
 matching inputs and states as `{id, property, value}` dicts.
 
+### Date range sliders
+
+A range slider over dates (`sifti.date_slider`), the same wherever an app
+uses one: values in seconds since 1970, the thumbs showing their dates as
+they're dragged, five m/d/y marks (UTC). It always drags
+(`updatemode="drag"`: dash-mantine-components' "mouseup" leaves the thumbs
+still until the pointer is let go). A callback reading the range when
+something else is pressed takes its `value` as State; one redrawing
+something slow listens to its released holder, written once the drag, a
+click on the track, or the arrow keys are let go, and only when the range
+changed (sifti.js; no request while it's dragged).
+
+```python
+from sifti.date_slider import (
+    RELEASED,
+    DateRangeSlider,
+    date_slider_id,
+    released_id,
+    released_value,
+)
+
+DateRangeSlider("drift", low, high, step=86_400, minRange=86_400)
+
+@callback(Output("chart", "children"), Input(released_id("drift"), RELEASED))
+def redraw(released):
+    span = released_value(released)  # [low, high], or None
+    ...
+```
+
+A callback setting the slider (`date_slider_id(name)`'s `value`) sets the
+released holder too (`released_text(value)`), so the two agree.
+
 ## Chat
 
 Compact message cards and a history to hold them (`sifti.mantine`):
